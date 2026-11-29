@@ -354,6 +354,7 @@
       </div>
       <button type="button" class="btn-search" id="btnCari" onclick="doSearch()">Cari</button>
       <button type="button" class="btn-reset" onclick="resetFilters()" title="Hapus filter kategori & sales">✕ Reset</button>
+      <button type="button" class="btn-reset" id="btnXls" onclick="exportExcel()" title="Unduh hasil pencarian ke Excel (siap print, tanpa warna)">⬇ Excel</button>
     </div>
 
     <div class="status-line" id="statusLine">
@@ -948,6 +949,128 @@
       return esc(p) || '—';
     }
 
+    /* ===== UNDUH EXCEL (siap print, tanpa warna latar; No. Faktur & nominal tebal) ===== */
+    let _exljs = null;
+    function loadExcelJS() {
+      if (window.ExcelJS) return Promise.resolve();
+      return _exljs || (_exljs = new Promise((ok, no) => {
+        const sc = document.createElement('script');
+        sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+        sc.onload = ok; sc.onerror = () => { _exljs = null; no(new Error('Gagal memuat ExcelJS (cek koneksi internet)')); };
+        document.head.appendChild(sc);
+      }));
+    }
+    async function exportExcel() {
+      if (!expPJ.length && !expUM.length) { alert('Belum ada hasil pencarian untuk diunduh. Cari toko dulu.'); return; }
+      const btn = document.getElementById('btnXls'), old = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Menyiapkan…';
+      try {
+        await loadExcelJS();
+        const wb = new ExcelJS.Workbook();
+        const q = document.getElementById('qToko').value.trim();
+        const bPJ = document.getElementById('qMonthPJBtn').textContent.trim();
+        const bUM = document.getElementById('qMonthUMBtn').textContent.trim();
+        const now = new Date();
+        const tglCetak = now.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
+        const thin = { style: 'thin', color: { argb: 'FF000000' } };
+        const box = { top: thin, left: thin, bottom: thin, right: thin };
+        const NUM = '#,##0';
+
+        function makeSheet(name, title, sub, cols, rows, totalLabelCols, totals) {
+          const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 3 }] });
+          const n = cols.length;
+          ws.columns = cols.map(c => ({ width: c.w }));
+          ws.mergeCells(1, 1, 1, n); ws.mergeCells(2, 1, 2, n);
+          ws.getCell(1, 1).value = title; ws.getCell(1, 1).font = { name: 'Calibri', size: 13, bold: true };
+          ws.getCell(2, 1).value = sub; ws.getCell(2, 1).font = { name: 'Calibri', size: 9 };
+          const h = ws.getRow(3);
+          cols.forEach((c, i) => {
+            const cell = h.getCell(i + 1);
+            cell.value = c.h; cell.font = { name: 'Calibri', size: 10, bold: true };
+            cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; cell.border = box;
+          });
+          h.height = 22;
+          rows.forEach(r => {
+            const row = ws.addRow(cols.map(c => c.v(r)));
+            row.height = 24;
+            cols.forEach((c, i) => {
+              const cell = row.getCell(i + 1);
+              cell.font = { name: 'Calibri', size: 10, bold: !!c.bold };
+              cell.border = box;
+              cell.alignment = { vertical: 'middle', horizontal: c.num ? 'right' : (c.left ? 'left' : 'center'), wrapText: !!c.left };
+              if (c.num) cell.numFmt = NUM;
+              if (c.text) cell.numFmt = '@';
+            });
+          });
+          /* baris total */
+          const tr = ws.addRow(cols.map((c, i) => i === 0 ? totals.label : (totals.vals[i] != null ? totals.vals[i] : '')));
+          tr.height = 22;
+          ws.mergeCells(tr.number, 1, tr.number, totalLabelCols);
+          cols.forEach((c, i) => {
+            const cell = tr.getCell(i + 1);
+            cell.font = { name: 'Calibri', size: 10, bold: true }; cell.border = box;
+            cell.alignment = { vertical: 'middle', horizontal: i === 0 ? 'left' : (c.num ? 'right' : 'center') };
+            if (c.num) cell.numFmt = NUM;
+          });
+          ws.pageSetup = {
+            paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+            horizontalCentered: true, printTitlesRow: '3:3',
+            margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.3, footer: 0.3 }
+          };
+          ws.headerFooter.oddFooter = '&LDicetak ' + tglCetak + '&RHalaman &P dari &N';
+          return ws;
+        }
+
+        if (expPJ.length) {
+          const sum = expPJ.reduce((t, r) => t + (r.total || 0), 0);
+          makeSheet('Penjualan', 'DATA PENJUALAN' + (q ? ' — ' + q : ''),
+            'Bulan: ' + bPJ + '  |  ' + expPJ.length + ' faktur  |  Dicetak: ' + tglCetak,
+            [
+              { h: 'Tanggal', w: 11, v: r => r.tgl },
+              { h: 'No. Faktur', w: 19, v: r => r.fk, bold: true, text: true },
+              { h: 'Produk', w: 14, v: r => r.produk },
+              { h: 'Total Faktur', w: 14, v: r => r.total, num: true, bold: true },
+              { h: 'Customer', w: 26, v: r => r.cust, left: true },
+              { h: 'Alamat', w: 26, v: r => r.alamat, left: true },
+              { h: 'Sales', w: 9, v: r => r.sales },
+              { h: 'Pembayaran', w: 12, v: r => r.bayar },
+              { h: 'Cek', w: 6, v: r => '' }
+            ], expPJ, 3,
+            { label: 'TOTAL (' + expPJ.length + ' faktur)', vals: { 3: sum } });
+        }
+        if (expUM.length) {
+          const sT = expUM.reduce((t, r) => t + r.tagihan, 0), sM = expUM.reduce((t, r) => t + (r.minyak || 0), 0), sR = expUM.reduce((t, r) => t + (r.rupa || 0), 0);
+          makeSheet('Uang Masuk', 'DATA UANG MASUK' + (q ? ' — ' + q : ''),
+            'Bulan: ' + bUM + '  |  ' + expUM.length + ' faktur  |  Dicetak: ' + tglCetak,
+            [
+              { h: 'Tgl', w: 8, v: r => r.tgl },
+              { h: 'Tgl Faktur', w: 12, v: r => r.tglFaktur },
+              { h: 'No. Faktur', w: 19, v: r => r.fk, bold: true, text: true },
+              { h: 'Ket', w: 10, v: r => r.ket },
+              { h: 'Nama Toko', w: 24, v: r => r.toko, left: true },
+              { h: 'Alamat', w: 24, v: r => r.alamat, left: true },
+              { h: 'Tagihan', w: 12, v: r => r.tagihan, num: true, bold: true },
+              { h: 'Minyak', w: 12, v: r => r.minyak, num: true, bold: true },
+              { h: 'Rupa', w: 12, v: r => r.rupa, num: true, bold: true },
+              { h: 'Section', w: 10, v: r => r.section },
+              { h: 'Cek', w: 6, v: r => '' }
+            ], expUM, 6,
+            { label: 'TOTAL (' + expUM.length + ' faktur)', vals: { 6: sT, 7: sM, 8: sR } });
+        }
+
+        const buf = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const safe = (q || 'hasil').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+        const ymd = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'Cari ' + safe + ' ' + ymd + '.xlsx';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      } catch (e) {
+        console.error(e); alert('Gagal membuat Excel: ' + (e.message || e));
+      } finally { btn.disabled = false; btn.textContent = old; }
+    }
+
     function doSearch() { doSearchCore(); markLinked(); fitTables(); }
     /* baris yang fakturnya ada di kedua tabel diberi latar biru */
     function markLinked() {
@@ -957,7 +1080,9 @@
       pj.forEach(t => t.classList.toggle('linked', !!fk(t) && fu.has(fk(t))));
       um.forEach(t => t.classList.toggle('linked', !!fk(t) && fp.has(fk(t)) && !t.querySelector('.badge-titip'))); /* TITIP = belum lunas, tidak diberi latar biru */
     }
+    let expPJ = [], expUM = [];   /* data yang sedang tampil, dipakai untuk unduh Excel */
     function doSearchCore() {
+      expPJ = []; expUM = [];
       const q = norm(document.getElementById('qToko').value);
       const monthPJs = [...pjMonthSel].sort();                       /* bulan tanggal faktur penjualan (boleh lebih dari satu) */
       const monthPJ = monthPJs.length ? monthPJs[monthPJs.length - 1] : '';   /* terbaru: petunjuk tahun */
@@ -1051,6 +1176,14 @@
           <td class="num" data-label="Total Faktur">${fmt(sumTotal)}</td>
           <td colspan="4"></td>
         </tr>`;
+        expPJ = [...groups.values()].map(g => {
+          const r = g.rows[0], cats = new Set(g.rows.map(x => x._cat));
+          return {
+            tgl: r.Tanggal || '', fk: g.k ? String(r['No. Faktur']).trim() : '',
+            produk: [['MINYAK FITRI', 'FITRI'], ['RUPA RUPA', 'RUPA RUPA']].filter(c => cats.has(c[0])).map(c => c[1]).join(' + '),
+            total: totG(g), cust: r.Customer || '', alamat: r.Alamat || '', sales: r.Sales || '', bayar: r.Pembayaran || ''
+          };
+        });
         bodyPJ.innerHTML = html;
         metaPJ.textContent = `${pjHit.length.toLocaleString('id-ID')} baris · ${groups.size} faktur`;
       }
@@ -1087,6 +1220,13 @@
         return String(a.faktur || '').localeCompare(String(b.faktur || ''));
       });
 
+      expUM = umHit.map(r => ({
+        tgl: r.tgl || '', tglFaktur: r.tglFaktur || '', fk: String(r.faktur || '').trim(), ket: r.ket || '',
+        toko: r.toko || '', alamat: r.alamat || '', tagihan: Number(r.tagihan) || 0,
+        minyak: (r.mCash == null && r.mTf == null) ? null : (Number(r.mCash) || 0) + (Number(r.mTf) || 0),
+        rupa: (r.rCash == null && r.rTf == null) ? null : (Number(r.rCash) || 0) + (Number(r.rTf) || 0),
+        section: r.section === 'PIUTANG' ? 'Piutang' : (r.section === 'DROPPING' ? 'Dropping' : (r.section || ''))
+      }));
       const bodyUM = document.getElementById('bodyUM');
       const metaUM = document.getElementById('metaUM');
       if (!umHit.length) {
