@@ -103,12 +103,18 @@
   .pager button { border:1px solid var(--border); background:var(--card); color:var(--primary); border-radius:5px; padding:.15rem .6rem; font-weight:700; cursor:pointer; }
   .pager button:disabled { opacity:.4; cursor:not-allowed; }
   .pager select { padding:.1rem .3rem; }
+  .mode { display:inline-flex; }
+  .mode .btn { border-radius:0; } .mode .btn:first-child { border-radius:6px 0 0 6px; } .mode .btn:last-child { border-radius:0 6px 6px 0; margin-left:-1px; }
+  .mode .btn.on { background:#2563eb; color:#fff; border-color:#2563eb; }
+  .hs.df { background:var(--df-bg); color:var(--df-tx); border:1px solid var(--df-tx); }
+  tr.r-df td:first-child { box-shadow:3px 0 0 var(--df-tx) inset; }
   @media (max-width:640px) { .duo { flex-direction:column; } .vs { display:none; } }
 </style>
 </head>
 <body>
 <div class="bar">
   <div class="msel" id="fMonth"><button type="button" class="msel-btn" id="fMonthBtn" title="Bulan tanggal faktur (bisa pilih beberapa)">Semua Bulan ▾</button><div class="msel-panel" id="fMonthPanel" hidden></div></div>
+  <span class="mode" id="fMode"><button type="button" class="btn on" data-m="B" title="Faktur yang belum ada uang masuk sama sekali & sudah jatuh tempo">Belum Masuk</button><button type="button" class="btn" data-m="T" title="Faktur yang sudah dibayar sebagian (titip): bandingkan bayar, sisa, dan tanggal UM terakhir">🤝 Titip</button></span>
   <select id="fSales" title="Sales"><option value="">Semua Sales</option></select>
   <input type="text" id="fQ" placeholder="Cari faktur / toko / sales…">
   <span class="acts">
@@ -118,20 +124,20 @@
 </div>
 
 <div class="head">
-  <div class="ttl">BELUM ADA UANG MASUK · SUDAH JATUH TEMPO</div>
-  <div class="sub">Rekonsiliasi tab CEK dengan tab AR. Jatuh tempo = tanggal faktur + 12 hari. Pasangan faktur dicocokkan lewat No. Faktur.</div>
+  <div class="ttl" id="ttl">BELUM ADA UANG MASUK · SUDAH JATUH TEMPO</div>
+  <div class="sub" id="sub">Rekonsiliasi tab CEK dengan tab AR. Jatuh tempo = tanggal faktur + 12 hari. Pasangan faktur dicocokkan lewat No. Faktur.</div>
 </div>
 <div class="duo">
   <div class="src cek">
     <div class="lab">DATA CEK</div>
-    <div class="big"><span id="nC">0</span> <small>faktur belum masuk &amp; jatuh tempo</small></div>
+    <div class="big"><span id="nC">0</span> <small id="sC">faktur belum masuk &amp; jatuh tempo</small></div>
     <div class="amt" id="aC">Rp 0</div>
     <div class="note" id="infoC"></div>
   </div>
   <div class="vs">⇄</div>
   <div class="src ar">
     <div class="lab">DATA AR</div>
-    <div class="big"><span id="nA">0</span> <small>faktur belum lunas (tanpa bayar) &amp; jatuh tempo</small></div>
+    <div class="big"><span id="nA">0</span> <small id="sA">faktur belum lunas (tanpa bayar) &amp; jatuh tempo</small></div>
     <div class="amt" id="aA">Rp 0</div>
     <div class="note" id="infoA"></div>
   </div>
@@ -139,10 +145,10 @@
 
 <div class="chips">
   <div class="chip on" data-f="ALL" title="Gabungan semua faktur yang muncul di CEK atau AR"><span>Semua</span><span class="v" id="vAll">0</span><span class="amt" id="aAll">Rp 0</span></div>
-  <div class="chip c-ok" data-f="MATCH" title="Ada di CEK dan di AR: keduanya menyatakan belum ada uang masuk & sudah jatuh tempo"><span>✓ Cocok (ada di keduanya)</span><span class="v" id="vMatch">0</span><span class="amt" id="aMatch">Rp 0</span></div>
-  <div class="chip c-ck" data-f="CEK" title="CEK menyatakan belum ada uang masuk (UM) & sudah jatuh tempo, tetapi AR tidak menyatakan belum lunas"><span>◀ CEK belum ada UM</span><span class="v" id="vCek">0</span><span class="amt" id="aCek">Rp 0</span></div>
-  <div class="chip c-ar" data-f="AR" title="AR menyatakan belum lunas & sudah jatuh tempo, tetapi di CEK faktur itu sudah ada uang masuk (titip / sudah masuk) atau statusnya lain"><span>AR belum lunas ▶</span><span class="v" id="vAr">0</span><span class="amt" id="aAr">Rp 0</span></div>
-  <div class="chip c-df" data-f="BEDA" title="Cocok di kedua sisi, tetapi nominal faktur CEK dan AR berbeda"><span>≠ Nominal beda</span><span class="v" id="vBeda">0</span><span class="amt" id="aBeda">Rp 0</span></div>
+  <div class="chip c-ok" data-f="MATCH" title="Ada di CEK dan di AR: keduanya menyatakan belum ada uang masuk & sudah jatuh tempo"><span id="lbMatch">✓ Cocok (ada di keduanya)</span><span class="v" id="vMatch">0</span><span class="amt" id="aMatch">Rp 0</span></div>
+  <div class="chip c-ck" data-f="CEK" title="CEK menyatakan belum ada uang masuk (UM) & sudah jatuh tempo, tetapi AR tidak menyatakan belum lunas"><span id="lbCek">◀ CEK belum ada UM</span><span class="v" id="vCek">0</span><span class="amt" id="aCek">Rp 0</span></div>
+  <div class="chip c-ar" data-f="AR" title="AR menyatakan belum lunas & sudah jatuh tempo, tetapi di CEK faktur itu sudah ada uang masuk (titip / sudah masuk) atau statusnya lain"><span id="lbAr">AR belum lunas ▶</span><span class="v" id="vAr">0</span><span class="amt" id="aAr">Rp 0</span></div>
+  <div class="chip c-df" data-f="BEDA" title="Cocok di kedua sisi, tetapi nominal faktur CEK dan AR berbeda"><span id="lbBeda">≠ Nominal beda</span><span class="v" id="vBeda">0</span><span class="amt" id="aBeda">Rp 0</span></div>
 </div>
 <div class="rule" id="cov">Memuat…</div>
 <div class="wrap"><table id="tb"><thead></thead><tbody></tbody></table></div>
@@ -205,6 +211,11 @@ function cekReady(w) {
   try { const c = w.document.getElementById('cov'); return !!c && c.textContent.indexOf('Data terbaca') >= 0 && Array.isArray(w.eval('INV')); } catch (e) { return false; }
 }
 async function waitCek(w, tries) { for (let i = 0; i < tries; i++) { if (cekReady(w)) return true; await sleep(400); } return false; }
+function umInfo(r) {
+  const us = (r.um || []).filter(x => x.titip_aksi !== 'BATAL'); let last = '';
+  us.forEach(x => { const d = x.tanggal_laporan_str || ''; if (d > last) last = d; });
+  return { lastUm: toDn(last), nUm: us.length };
+}
 function readCek(w) {
   const inv = w.eval('INV'), um = w.eval('UM_ROWS'), list = [];
   let lastUm = '', nUm = 0;
@@ -213,7 +224,7 @@ function readCek(w) {
     if (r.orph) continue;
     const dn = toDn(r.sk) != null ? toDn(r.sk) : toDn(r.tanggal);
     list.push({ faktur: r.faktur, k: nk(r.faktur), dn, total: Number(r.total) || 0, sales: r.sales || '', toko: r.customer || '', alamat: r.alamat || '',
-      prod: r.prod || '', cat: r.cat, paid: Number(r.paid) || 0 });
+      prod: r.prod || '', cat: r.cat, paid: Number(r.paid) || 0, ...umInfo(r) });
   }
   return { list, lastUm, nUm };
 }
@@ -255,7 +266,7 @@ async function loadAR() {
 }
 
 /* ===== bangun hasil rekonsiliasi ===== */
-let ROWS = [], CEKI = null, ARI = null, VIEW = [];
+let ROWS = [], ROWT = [], CEKI = null, ARI = null, VIEW = [];
 const stC = c => !c ? ['TIDAK ADA', 'na'] : c.cat === 'NONE' ? ['BELUM ADA UM', 'none'] : c.cat === 'OK' ? ['SUDAH MASUK', 'lunas'] : c.cat === 'TITIP' ? ['TITIP', 'titip'] : ['BEDA DATA', 'df'];
 const stA = a => !a ? ['TIDAK ADA', 'na'] : a.kat === 'belum' ? ['BELUM LUNAS', 'none'] : a.kat === 'titip' ? ['BAYAR TITIP', 'titip'] : ['SUDAH LUNAS', 'lunas'];
 function whyCekOnly(c, a, meta) {
@@ -297,6 +308,37 @@ function build(cek, ar) {
   return out;
 }
 
+/* ===== mode TITIP: faktur yang sudah dibayar sebagian, CEK vs AR ===== */
+function buildTitip(cek, ar) {
+  const cm = new Map(); cek.list.forEach(r => cm.set(r.k, r));
+  const keys = new Set();
+  cm.forEach((c, k) => { if (c.cat === 'TITIP') keys.add(k); });
+  ar.map.forEach((a, k) => { if (a.kat === 'titip') keys.add(k); });
+  const arDn = ar.meta && ar.meta.ts ? (() => { const t = new Date(ar.meta.ts); return isNaN(t) ? null : dnum(t.getFullYear(), t.getMonth(), t.getDate()); })() : null;
+  const out = [];
+  keys.forEach(k => {
+    const c = cm.get(k), a = ar.map.get(k);
+    const inA = !!(c && c.cat === 'TITIP'), inB = !!(a && a.kat === 'titip');
+    const dn = c && c.dn != null ? c.dn : (a ? a.dn : null);
+    const bayarC = c ? c.paid : null, sisaC = c ? Math.max(0, c.total - c.paid) : null;
+    const bayarA = a ? a.tp : null, sisaA = a ? a.sisa : null;
+    const beda = inA && inB && (Math.abs(bayarC - bayarA) > 1 || Math.abs(sisaC - sisaA) > 1);
+    const cat = inA && inB ? 'MATCH' : inA ? 'CEK' : 'AR';
+    const late = c && c.lastUm != null && arDn != null && c.lastUm > arDn ? ' · UM terakhir ' + dmyOf(c.lastUm) + ' sesudah AR diunggah (' + dmyOf(arDn) + '), AR kemungkinan belum diperbarui' : '';
+    let ket;
+    if (cat === 'MATCH') ket = beda ? 'Bayar beda: CEK ' + rp(bayarC) + ' (sisa ' + rp(sisaC) + ') vs AR ' + rp(bayarA) + ' (sisa ' + rp(sisaA) + '); selisih bayar ' + rp(Math.abs(bayarC - bayarA)) + late
+      : 'Titip sama di CEK dan AR: bayar ' + rp(bayarC) + ', sisa ' + rp(sisaC);
+    else if (cat === 'CEK') ket = 'CEK: titip ' + rp(bayarC) + ' (sisa ' + rp(sisaC) + '). ' + (!a ? (ar.meta ? 'Faktur tidak ada di AR' : 'Data AR belum ada') : a.kat === 'lunas' ? 'AR: SUDAH LUNAS' : 'AR: belum ada pembayaran') + late;
+    else ket = 'AR: titip ' + rp(bayarA) + ' (sisa ' + rp(sisaA) + '). ' + (!c ? 'Faktur tidak ada di CEK' : c.cat === 'NONE' ? 'CEK: belum ada UM' : c.cat === 'OK' ? 'CEK: sudah lunas ' + rp(c.paid) : 'CEK: status beda data');
+    out.push({ k, faktur: c ? c.faktur : a.faktur, dn, ym: ymOf(dn), od: odOf(dn), toko: (c && c.toko) || (a && a.toko) || '', sales: (c && c.sales) || (a && a.sales) || '',
+      prod: c && c.prod && c.prod !== '-' ? c.prod : (a ? String(a.sumber || '').toUpperCase().replace('-', ' ') : ''),
+      nomF: c ? c.total : (a ? a.nominal : null), bayarC, sisaC, lastUm: c ? c.lastUm : null, nUm: c ? c.nUm : 0, bayarA, sisaA, dnA: a ? a.dnLunas : null,
+      cat, beda, inA, inB, ket });
+  });
+  out.sort((x, y) => (x.dn == null ? 1 : y.dn == null ? -1 : x.dn - y.dn) || (x.k < y.k ? -1 : 1));
+  return out;
+}
+
 /* ===== filter bulan model centang ===== */
 let MS = new Set(), MS_MONTHS = [], msInit = false;
 const msName = m => MON[+m.slice(5) - 1] + ' ' + m.slice(0, 4);
@@ -327,56 +369,81 @@ document.addEventListener('click', e => { if (!e.target.closest('#fMonth')) $('f
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('fMonthPanel').hidden = true; });
 
 /* ===== tampilan ===== */
-let state = { f: 'ALL', page: 1, size: 100 };
+let state = { f: 'ALL', page: 1, size: 100, mode: 'B' };
 function populate() {
-  MS_MONTHS = [...new Set(ROWS.map(r => r.ym).filter(Boolean))].sort().reverse();
+  MS_MONTHS = [...new Set(ROWS.concat(ROWT).map(r => r.ym).filter(Boolean))].sort().reverse();
   MS = new Set([...MS].filter(m => MS_MONTHS.includes(m)));
   if (!msInit && MS_MONTHS.length) { MS = new Set([MS_MONTHS[0]]); msInit = true; }   /* pertama dibuka: bulan terkini */
   msRender();
   const ss = $('fSales'), pv = ss.value, mp = new Map();
-  ROWS.forEach(r => { const k = String(r.sales).trim().toUpperCase(); if (k && !mp.has(k)) mp.set(k, r.sales); });
+  ROWS.concat(ROWT).forEach(r => { const k = String(r.sales).trim().toUpperCase(); if (k && !mp.has(k)) mp.set(k, r.sales); });
   ss.innerHTML = '<option value="">Semua Sales</option>' + [...mp.entries()].sort((a, b) => a[1].localeCompare(b[1], 'id')).map(e => '<option value="' + esc(e[0]) + '">' + esc(e[1]) + '</option>').join('');
   ss.value = mp.has(pv) ? pv : '';
 }
 function baseRows() {
   const s = $('fSales').value, q = $('fQ').value.trim().toLowerCase();
-  return ROWS.filter(r => (!MS.size || MS.has(r.ym)) && (!s || String(r.sales).trim().toUpperCase() === s)
+  return (state.mode === 'T' ? ROWT : ROWS).filter(r => (!MS.size || MS.has(r.ym)) && (!s || String(r.sales).trim().toUpperCase() === s)
     && (!q || (r.faktur + ' ' + r.toko + ' ' + r.sales).toLowerCase().includes(q)));
 }
 const matchF = (r, f) => f === 'ALL' ? true : f === 'BEDA' ? r.beda : r.cat === f;
 const sumNom = a => a.reduce((t, r) => t + (r.nomC != null ? r.nomC : (r.nomA || 0)), 0);
+const SUB_B = 'Rekonsiliasi tab CEK dengan tab AR. Jatuh tempo = tanggal faktur + 12 hari. Pasangan faktur dicocokkan lewat No. Faktur.';
+const SUB_T = 'Faktur yang sudah dibayar sebagian (titip). Bandingkan bayar, sisa, dan tanggal UM terakhir di CEK dengan AR. Pasangan faktur dicocokkan lewat No. Faktur.';
+const dimC = '<span class="dim">-</span>';
 function render() {
+  const T = state.mode === 'T';
   const base = baseRows();
   const A = base.filter(r => r.inA), B = base.filter(r => r.inB);
-  $('nC').textContent = fmt(A.length); $('aC').textContent = rp(A.reduce((t, r) => t + (r.nomC || 0), 0));
-  $('nA').textContent = fmt(B.length); $('aA').textContent = rp(B.reduce((t, r) => t + (r.nomA || 0), 0));
+  document.querySelectorAll('#fMode .btn').forEach(b => b.classList.toggle('on', b.dataset.m === state.mode));
+  $('ttl').textContent = T ? 'TITIP · SUDAH DIBAYAR SEBAGIAN' : 'BELUM ADA UANG MASUK · SUDAH JATUH TEMPO';
+  $('sub').textContent = T ? SUB_T : SUB_B;
+  $('sC').textContent = T ? 'faktur titip (ada UM, belum lunas) · sisa' : 'faktur belum masuk & jatuh tempo';
+  $('sA').textContent = T ? 'faktur bayar titip · sisa' : 'faktur belum lunas (tanpa bayar) & jatuh tempo';
+  $('lbMatch').textContent = T ? '✓ Cocok (titip di keduanya)' : '✓ Cocok (ada di keduanya)';
+  $('lbCek').textContent = T ? '◀ Titip di CEK saja' : '◀ CEK belum ada UM';
+  $('lbAr').textContent = T ? 'Titip di AR saja ▶' : 'AR belum lunas ▶';
+  $('lbBeda').textContent = T ? '≠ Bayar / sisa beda' : '≠ Nominal beda';
+  const sm = T ? (a => a.reduce((t, r) => t + (r.sisaC != null ? r.sisaC : (r.sisaA || 0)), 0)) : sumNom;
+  $('nC').textContent = fmt(A.length); $('aC').textContent = T ? 'Sisa ' + rp(A.reduce((t, r) => t + (r.sisaC || 0), 0)) : rp(A.reduce((t, r) => t + (r.nomC || 0), 0));
+  $('nA').textContent = fmt(B.length); $('aA').textContent = T ? 'Sisa ' + rp(B.reduce((t, r) => t + (r.sisaA || 0), 0)) : rp(B.reduce((t, r) => t + (r.nomA || 0), 0));
   [['All', 'ALL'], ['Match', 'MATCH'], ['Cek', 'CEK'], ['Ar', 'AR'], ['Beda', 'BEDA']].forEach(p => {
     const l = base.filter(r => matchF(r, p[1]));
-    $('v' + p[0]).textContent = fmt(l.length); $('a' + p[0]).textContent = rp(sumNom(l));
+    $('v' + p[0]).textContent = fmt(l.length); $('a' + p[0]).textContent = (T ? 'Sisa ' : '') + rp(sm(l));
   });
   document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.f === state.f));
   VIEW = base.filter(r => matchF(r, state.f));
   const pages = Math.max(1, Math.ceil(VIEW.length / state.size));
   state.page = Math.min(Math.max(1, state.page), pages);
   const st = (state.page - 1) * state.size, rows = VIEW.slice(st, st + state.size);
-  $('tb').querySelector('thead').innerHTML =
+  const NC = T ? 16 : 14;
+  const h1 = ['No', 'Tgl Faktur', 'No. Faktur', 'Toko', 'Sales', 'Produk', 'OD (hari)', 'Nominal'].map(h => '<th class="c1">' + h + '</th>').join('');
+  $('tb').querySelector('thead').innerHTML = T ?
+    '<tr><th class="g1" colspan="8">FAKTUR</th><th class="g2" colspan="3">DATA CEK (UM)</th><th class="g3" colspan="3">DATA AR</th><th class="g4" colspan="2">HASIL REKON</th></tr>' +
+    '<tr>' + h1 + ['Bayar', 'Sisa', 'UM Terakhir'].map(h => '<th class="c2">' + h + '</th>').join('') + ['Bayar', 'Sisa', 'Tgl Bayar'].map(h => '<th class="c3">' + h + '</th>').join('') +
+    ['Hasil', 'Keterangan'].map(h => '<th class="c4">' + h + '</th>').join('') + '</tr>' :
     '<tr><th class="g1" colspan="8">FAKTUR</th><th class="g2" colspan="2">DATA CEK</th><th class="g3" colspan="2">DATA AR</th><th class="g4" colspan="2">HASIL REKON</th></tr>' +
-    '<tr>' + ['No', 'Tgl Faktur', 'No. Faktur', 'Toko', 'Sales', 'Produk', 'OD (hari)', 'Nominal'].map(h => '<th class="c1">' + h + '</th>').join('') +
-    ['Nominal', 'Status'].map(h => '<th class="c2">' + h + '</th>').join('') + ['Nominal', 'Status'].map(h => '<th class="c3">' + h + '</th>').join('') +
+    '<tr>' + h1 + ['Nominal', 'Status'].map(h => '<th class="c2">' + h + '</th>').join('') + ['Nominal', 'Status'].map(h => '<th class="c3">' + h + '</th>').join('') +
     ['Hasil', 'Keterangan'].map(h => '<th class="c4">' + h + '</th>').join('') + '</tr>';
   const body = $('tb').querySelector('tbody');
-  if (!ROWS.length && !CEKI) body.innerHTML = '<tr><td class="empty" colspan="14">Memuat data…</td></tr>';
-  else if (!rows.length) body.innerHTML = '<tr><td class="empty" colspan="14">Tidak ada faktur pada filter ini</td></tr>';
+  if (!ROWS.length && !ROWT.length && !CEKI) body.innerHTML = '<tr><td class="empty" colspan="' + NC + '">Memuat data…</td></tr>';
+  else if (!rows.length) body.innerHTML = '<tr><td class="empty" colspan="' + NC + '">Tidak ada faktur pada filter ini</td></tr>';
   else body.innerHTML = rows.map((r, k) => {
-    const hs = r.cat === 'MATCH' ? ['ok', '✓ Cocok'] : r.cat === 'CEK' ? ['ck', '◀ CEK belum ada UM'] : ['ar', 'AR belum lunas ▶'];
-    const nomA = r.nomA == null ? '<span class="dim">-</span>' : (r.beda ? '<span class="bad">' + fmt(r.nomA) + '</span>' : fmt(r.nomA));
-    return '<tr class="r-' + (r.cat === 'MATCH' ? 'ok' : r.cat === 'CEK' ? 'ck' : 'ar') + '">' +
+    const hs = r.cat === 'MATCH' ? (T && r.beda ? ['df', '≠ Bayar beda'] : ['ok', '✓ Cocok']) : r.cat === 'CEK' ? ['ck', T ? '◀ Titip di CEK saja' : '◀ CEK belum ada UM'] : ['ar', T ? 'Titip di AR saja ▶' : 'AR belum lunas ▶'];
+    const rc = T && r.beda ? 'df' : (r.cat === 'MATCH' ? 'ok' : r.cat === 'CEK' ? 'ck' : 'ar');
+    const common = '<tr class="r-' + rc + '">' +
       '<td class="ctr">' + (st + k + 1) + '</td><td class="ctr">' + dmyOf(r.dn) + '</td><td class="ctr">' + esc(r.faktur) + '</td><td>' + esc(r.toko) + '</td><td class="ctr">' + esc(r.sales) + '</td><td class="ctr">' + esc(r.prod) + '</td>' +
       '<td class="od' + (r.od > 14 ? ' o2' : '') + '">' + (r.od || '-') + '</td>' +
-      '<td class="num">' + (r.nomF == null ? '<span class="dim">-</span>' : fmt(r.nomF)) + '</td>' +
-      '<td class="num">' + (r.nomC == null ? '<span class="dim">-</span>' : fmt(r.nomC)) + '</td><td class="ctr"><span class="st ' + r.sc[1] + '">' + r.sc[0] + '</span></td>' +
-      '<td class="num">' + nomA + '</td><td class="ctr"><span class="st ' + r.sa[1] + '">' + r.sa[0] + '</span></td>' +
-      '<td class="ctr"><span class="hs ' + hs[0] + '">' + hs[1] + '</span></td><td class="ket">' + (r.beda ? '<span class="bad">' + esc(r.ket) + '</span>' : '<span class="dim">' + esc(r.ket) + '</span>') + '</td></tr>';
+      '<td class="num">' + (r.nomF == null ? dimC : fmt(r.nomF)) + '</td>';
+    const tail = '<td class="ctr"><span class="hs ' + hs[0] + '">' + hs[1] + '</span></td><td class="ket">' + (r.beda ? '<span class="bad">' + esc(r.ket) + '</span>' : '<span class="dim">' + esc(r.ket) + '</span>') + '</td></tr>';
+    if (T) {
+      const nb = v => v == null ? dimC : fmt(v), bd = v => v == null ? dimC : (r.beda ? '<span class="bad">' + fmt(v) + '</span>' : fmt(v));
+      return common + '<td class="num">' + nb(r.bayarC) + '</td><td class="num">' + nb(r.sisaC) + '</td>' +
+        '<td class="ctr">' + (r.lastUm == null ? dimC : dmyOf(r.lastUm) + (r.nUm > 1 ? ' <span class="dim">×' + r.nUm + '</span>' : '')) + '</td>' +
+        '<td class="num">' + bd(r.bayarA) + '</td><td class="num">' + bd(r.sisaA) + '</td><td class="ctr">' + (r.dnA == null ? dimC : dmyOf(r.dnA)) + '</td>' + tail;
+    }
+    const nomA = r.nomA == null ? dimC : (r.beda ? '<span class="bad">' + fmt(r.nomA) + '</span>' : fmt(r.nomA));
+    return common + '<td class="num">' + (r.nomC == null ? dimC : fmt(r.nomC)) + '</td><td class="ctr"><span class="st ' + r.sc[1] + '">' + r.sc[0] + '</span></td>' +
+      '<td class="num">' + nomA + '</td><td class="ctr"><span class="st ' + r.sa[1] + '">' + r.sa[0] + '</span></td>' + tail;
   }).join('');
   const opts = [50, 100, 200, 500].map(n => '<option value="' + n + '"' + (n === state.size ? ' selected' : '') + '>' + n + '</option>').join('');
   $('pg').innerHTML = '<span>Menampilkan <b>' + (VIEW.length ? st + 1 : 0) + '–' + Math.min(VIEW.length, st + state.size) + '</b> dari <b>' + fmt(VIEW.length) + '</b> faktur</span>' +
@@ -388,7 +455,7 @@ function infoLines() {
   $('infoC').textContent = c ? ('Posisi CEK saat ini · ' + fmt(c.list.length) + ' faktur · uang masuk terakhir ' + (c.lastUm ? dmyOf(toDn(c.lastUm)) : '-')) : 'Data CEK belum terbaca';
   $('infoA').textContent = a && a.meta ? ('Snapshot ' + msName(a.meta.latest) + ' · faktur ' + dmyOf(a.meta.minDn) + ' s/d ' + dmyOf(a.meta.maxDn) + ' · ' + fmt(a.meta.n) + ' faktur' +
     (a.meta.ts ? ' · diunggah ' + new Date(a.meta.ts).toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')) : 'Belum ada data AR (buka tab AR, lalu upload file piutang)';
-  $('cov').innerHTML = '<b>Cara baca:</b> “CEK belum ada UM” = CEK menyatakan belum ada uang masuk, tetapi AR tidak menyatakan belum lunas. Biasanya uang masuk sudah ada di AR dan belum diinput di UM. “AR belum lunas” = AR masih belum lunas, tetapi di CEK faktur itu sudah ada uang masuk (status TITIP / SUDAH MASUK, jadi tetap ada datanya di kolom DATA CEK). Biasanya AR belum diperbarui. ' +
+  $('cov').innerHTML = state.mode === 'T' ? '<b>Cara baca (Titip):</b> “Bayar” = total uang masuk yang tercatat, “UM Terakhir” = tanggal laporan UM paling akhir untuk faktur itu (×n = jumlah pembayaran). “Titip di CEK saja” = CEK mencatat pembayaran sebagian, tetapi AR belum (biasanya file AR belum diperbarui). “Titip di AR saja” = AR mencatat bayar, tetapi belum ada UM-nya di CEK. “Bayar / sisa beda” = keduanya titip, tetapi angkanya tidak sama. AR adalah snapshot, CEK mengikuti UM terbaru.' : '<b>Cara baca:</b> “CEK belum ada UM” = CEK menyatakan belum ada uang masuk, tetapi AR tidak menyatakan belum lunas. Biasanya uang masuk sudah ada di AR dan belum diinput di UM. “AR belum lunas” = AR masih belum lunas, tetapi di CEK faktur itu sudah ada uang masuk (status TITIP / SUDAH MASUK, jadi tetap ada datanya di kolom DATA CEK). Biasanya AR belum diperbarui. ' +
     'AR adalah snapshot, sedangkan CEK mengikuti UM terbaru, jadi selisih bisa muncul bila ada pembayaran sesudah file AR diunggah.';
 }
 
@@ -401,6 +468,7 @@ async function load(reloadCek) {
   CEKI = ok ? readCek(w) : null; ARI = ar;
   if (!ok) $('cov').innerHTML = '<b style="color:#e0a030">CEK belum selesai menghitung. Buka tab CEK sebentar, lalu tekan ↻ di sini.</b>';
   ROWS = CEKI ? build(CEKI, ARI) : [];
+  ROWT = CEKI ? buildTitip(CEKI, ARI) : [];
   populate(); state.page = 1; render();
   if (ok) infoLines(); else { infoLines(); }
 }
@@ -410,17 +478,25 @@ $('fQ').addEventListener('input', () => { state.page = 1; render(); });
 document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { state.f = c.dataset.f; state.page = 1; render(); }));
 $('pg').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (b && !b.disabled) { state.page = +b.dataset.p; render(); document.querySelector('.wrap').scrollTop = 0; } });
 $('pg').addEventListener('change', e => { if (e.target.id === 'pgSize') { state.size = +e.target.value; state.page = 1; render(); } });
+$('fMode').addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b || b.dataset.m === state.mode) return; state.mode = b.dataset.m; state.f = 'ALL'; state.page = 1; infoLines(); render(); });
 $('bReload').addEventListener('click', () => load(true));
 $('bXls').addEventListener('click', () => {
   if (typeof XLSX === 'undefined') { alert('Library Excel belum termuat (cek koneksi internet).'); return; }
-  const head = ['No', 'Tgl Faktur', 'No. Faktur', 'Toko', 'Sales', 'Produk', 'OD (hari)', 'Nominal Faktur', 'Nominal CEK', 'Status CEK', 'Nominal AR', 'Status AR', 'Hasil Rekon', 'Keterangan'];
-  const aoa = [['REKONSILIASI CEK ⇄ AR: BELUM ADA UANG MASUK & SUDAH JATUH TEMPO'], ['Filter: ' + msLabel() + ' · ' + (state.f === 'ALL' ? 'Semua' : state.f) + ' · dicetak ' + new Date().toLocaleDateString('id-ID')], head].concat(
-    VIEW.map((r, i) => [i + 1, dmyOf(r.dn), r.faktur, r.toko, r.sales, r.prod, r.od, r.nomF == null ? '' : r.nomF, r.nomC == null ? '' : r.nomC, r.sc[0], r.nomA == null ? '' : r.nomA, r.sa[0],
-      r.cat === 'MATCH' ? 'Cocok' : r.cat === 'CEK' ? 'CEK belum ada UM (AR tidak)' : 'AR belum lunas (CEK tidak)', r.ket]));
+  const T = state.mode === 'T', n = new Date();
+  const head = T ? ['No', 'Tgl Faktur', 'No. Faktur', 'Toko', 'Sales', 'Produk', 'OD (hari)', 'Nominal Faktur', 'Bayar CEK', 'Sisa CEK', 'UM Terakhir', 'Jml UM', 'Bayar AR', 'Sisa AR', 'Tgl Bayar AR', 'Hasil Rekon', 'Keterangan']
+    : ['No', 'Tgl Faktur', 'No. Faktur', 'Toko', 'Sales', 'Produk', 'OD (hari)', 'Nominal Faktur', 'Nominal CEK', 'Status CEK', 'Nominal AR', 'Status AR', 'Hasil Rekon', 'Keterangan'];
+  const v = x => x == null ? '' : x;
+  const rowsX = VIEW.map((r, i) => T ?
+    [i + 1, dmyOf(r.dn), r.faktur, r.toko, r.sales, r.prod, r.od, v(r.nomF), v(r.bayarC), v(r.sisaC), r.lastUm == null ? '' : dmyOf(r.lastUm), r.nUm || '', v(r.bayarA), v(r.sisaA), r.dnA == null ? '' : dmyOf(r.dnA),
+      r.cat === 'MATCH' ? (r.beda ? 'Bayar beda' : 'Cocok') : r.cat === 'CEK' ? 'Titip di CEK saja' : 'Titip di AR saja', r.ket] :
+    [i + 1, dmyOf(r.dn), r.faktur, r.toko, r.sales, r.prod, r.od, v(r.nomF), v(r.nomC), r.sc[0], v(r.nomA), r.sa[0],
+      r.cat === 'MATCH' ? 'Cocok' : r.cat === 'CEK' ? 'CEK belum ada UM (AR tidak)' : 'AR belum lunas (CEK tidak)', r.ket]);
+  const aoa = [[T ? 'REKONSILIASI CEK ⇄ AR: TITIP (DIBAYAR SEBAGIAN)' : 'REKONSILIASI CEK ⇄ AR: BELUM ADA UANG MASUK & SUDAH JATUH TEMPO'],
+    ['Filter: ' + msLabel() + ' · ' + (state.f === 'ALL' ? 'Semua' : state.f) + ' · dicetak ' + n.toLocaleDateString('id-ID')], head].concat(rowsX);
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = [5, 11, 18, 28, 10, 12, 9, 14, 14, 13, 14, 13, 14, 80].map(w => ({ wch: w }));
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'REKON');
-  const n = new Date(); XLSX.writeFile(wb, 'Rekon_CEK_AR_' + n.getFullYear() + p2(n.getMonth() + 1) + p2(n.getDate()) + '.xlsx');
+  ws['!cols'] = (T ? [5, 11, 18, 28, 10, 12, 9, 14, 12, 12, 12, 8, 12, 12, 12, 16, 80] : [5, 11, 18, 28, 10, 12, 9, 14, 14, 13, 14, 13, 14, 80]).map(w => ({ wch: w }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, T ? 'REKON_TITIP' : 'REKON');
+  XLSX.writeFile(wb, (T ? 'Rekon_Titip_CEK_AR_' : 'Rekon_CEK_AR_') + n.getFullYear() + p2(n.getMonth() + 1) + p2(n.getDate()) + '.xlsx');
 });
 
 load(false);
