@@ -169,7 +169,7 @@
     .msel.big .msel-btn { height: 32px; font-size: 0.84rem; min-width: 170px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .msel.big .msel-pop { left: 0; right: auto; top: 36px; }
     /* Uang Masuk: kolom lebar tetap, bila layar sempit tabel digeser ke kanan */
-    @media (min-width: 701px) { table.grid.grid-um { min-width: 1030px; } }
+    @media (min-width: 701px) { table.grid.grid-um { min-width: 1160px; } }
     table.grid.grid-um td.center .badge { white-space: nowrap; }
     td.pcell { cursor: pointer; }
     td.pcell:hover .pbadge { filter: brightness(1.08); box-shadow: 0 0 0 2px var(--accent); }
@@ -400,13 +400,14 @@
         <div class="table-wrap">
           <table class="grid grid-um">
             <colgroup>
-              <col style="width:72px"><col style="width:104px"><col style="width:92px"><col style="width:190px"><col style="width:190px">
+              <col style="width:72px"><col style="width:104px"><col style="width:130px"><col style="width:92px"><col style="width:190px"><col style="width:190px">
               <col style="width:104px"><col style="width:104px"><col style="width:84px"><col style="width:92px">
             </colgroup>
             <thead>
               <tr>
                 <th>Tgl</th>
                 <th>Tgl Faktur</th>
+                <th>No. Faktur</th>
                 <th>Ket</th>
                 <th>Nama Toko</th>
                 <th>Alamat</th>
@@ -1078,7 +1079,7 @@
       const bodyUM = document.getElementById('bodyUM');
       const metaUM = document.getElementById('metaUM');
       if (!umHit.length) {
-        bodyUM.innerHTML = `<tr><td colspan="9" class="empty-msg"><div class="icon">📭</div>Tidak ada data uang masuk yang cocok</td></tr>`;
+        bodyUM.innerHTML = `<tr><td colspan="10" class="empty-msg"><div class="icon">📭</div>Tidak ada data uang masuk yang cocok</td></tr>`;
         metaUM.textContent = '0 faktur';
       } else {
         let st = 0, smc = 0, smt = 0, src = 0, srt = 0;
@@ -1090,6 +1091,7 @@
           return `<tr data-fk="${esc(String(r.faktur || '').trim().toUpperCase())}">
             <td class="center" data-label="Tgl">${esc(r.tgl)}</td>
             <td class="center" data-label="Tgl Faktur">${esc(r.tglFaktur) || '—'}</td>
+            <td class="center" data-label="No. Faktur">${esc(r.faktur) || '—'}</td>
             <td class="center" data-label="Ket">${ketBadge(r.ket)}</td>
             <td data-label="Nama Toko">${esc(r.toko)}</td>
             <td data-label="Alamat">${esc(r.alamat)}</td>
@@ -1100,7 +1102,7 @@
           </tr>`;
         }).join('');
         html += `<tr class="total-row">
-          <td colspan="5">TOTAL (${umHit.length} faktur)</td>
+          <td colspan="6">TOTAL (${umHit.length} faktur)</td>
           <td class="num" data-label="Tagihan">${fmt(st)}</td>
           <td class="num" data-label="Minyak">${fmt(smc + smt)}</td>
           <td class="num" data-label="Rupa">${fmt(src + srt)}</td>
