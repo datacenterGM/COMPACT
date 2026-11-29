@@ -172,7 +172,7 @@
     @media (min-width: 701px) {
       table.grid.grid-um { min-width: 956px; }
       table.grid.grid-um th, table.grid.grid-um td { padding: 6px 4px; }
-      table.grid.grid-pj { min-width: 778px; }
+      table.grid.grid-pj { min-width: 862px; }
       table.grid.grid-pj td.fk { white-space: nowrap; overflow-wrap: normal; }
     }
     table.grid.grid-um td.center .badge { white-space: nowrap; }
@@ -378,7 +378,7 @@
           <table class="grid grid-pj">
             <colgroup>
               <col style="width:74px"><col style="width:170px"><col style="width:100px"><col style="width:82px">
-              <col style="width:150px"><col style="width:140px"><col style="width:62px">
+              <col style="width:150px"><col style="width:140px"><col style="width:62px"><col style="width:84px">
             </colgroup>
             <thead>
               <tr>
@@ -389,6 +389,7 @@
                 <th>Customer</th>
                 <th>Alamat</th>
                 <th>Sales</th>
+                <th>Pembayaran</th>
               </tr>
             </thead>
             <tbody id="bodyPJ"></tbody>
@@ -1001,7 +1002,7 @@
       const bodyPJ = document.getElementById('bodyPJ');
       const metaPJ = document.getElementById('metaPJ');
       if (!pjHit.length) {
-        bodyPJ.innerHTML = `<tr><td colspan="7" class="empty-msg"><div class="icon">📭</div>Tidak ada data penjualan yang cocok</td></tr>`;
+        bodyPJ.innerHTML = `<tr><td colspan="8" class="empty-msg"><div class="icon">📭</div>Tidak ada data penjualan yang cocok</td></tr>`;
         metaPJ.textContent = '0 baris';
       } else {
         // satu baris per faktur; kolom Produk hanya menampilkan kategori (FITRI / RUPA RUPA), klik -> modal detail
@@ -1041,19 +1042,22 @@
             <td data-label="Customer">${esc(r.Customer)}</td>
             <td data-label="Alamat">${esc(r.Alamat)}</td>
             <td class="center" data-label="Sales">${esc(r.Sales)}</td>
+            <td class="center" data-label="Pembayaran">${payBadge(r.Pembayaran)}</td>
           </tr>`;
         }).join('');
         html += `<tr class="total-row">
           <td colspan="2">TOTAL (${groups.size} faktur · ${pjHit.length} baris)</td>
           <td${qtyTxt ? ' data-label="Total Qty"' : ''}>${qtyTxt}</td>
           <td class="num" data-label="Total Faktur">${fmt(sumTotal)}</td>
-          <td colspan="3"></td>
+          <td colspan="4"></td>
         </tr>`;
         bodyPJ.innerHTML = html;
         metaPJ.textContent = `${pjHit.length.toLocaleString('id-ID')} baris · ${groups.size} faktur`;
       }
 
       // --- Uang Masuk ---
+      /* faktur yang tampil di tabel penjualan: baris UM dengan faktur sama ikut tampil walau nama toko/alamat di UM berbeda (mis. Cash Dropping) */
+      const pjFkSet = new Set(pjHit.map(r => String(r['No. Faktur'] || '').trim().toUpperCase()).filter(Boolean));
       let umHit = umRows.filter(r => {
         if (monthUMs.length) {
           // dukung tgl DD/MM/YYYY atau YYYY-MM-DD atau DD-MM
@@ -1071,7 +1075,9 @@
         if (salesSel.size && !salesSel.has(skey(r.sales))) return false;
         if (!q) return true;
         const blob = norm([r.toko, r.alamat, r.faktur, r.sales, r.ket, r.section, r.tglFaktur].join(' '));
-        return blob.includes(q);
+        if (blob.includes(q)) return true;
+        const fk = String(r.faktur || '').trim().toUpperCase();
+        return !!fk && pjFkSet.has(fk);
       });
       // Urut: tanggal termuda (terbaru) di atas — sama dengan penjualan
       umHit.sort((a, b) => {
