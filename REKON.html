@@ -444,7 +444,7 @@ function render() {
     if (T) {
       const nb = v => v == null ? dimC : fmt(v), bd = v => v == null ? dimC : (r.beda ? '<span class="bad">' + fmt(v) + '</span>' : fmt(v));
       return common + '<td class="num">' + nb(r.bayarC) + '</td><td class="num">' + nb(r.sisaC) + '</td>' +
-        '<td class="ctr">' + ul(r, u => u.dn == null ? '-' : dmyOf(u.dn)) + '</td><td class="num">' + ul(r, u => fmt(u.nom)) + '</td><td class="ctr">' + ul(r, u => esc(u.sec)) + '</td><td class="ketum">' + ul(r, u => u.ket ? esc(u.ket) : '<span class="dim">(kosong)</span>') + + '</td><td class="ctr"><span class="st ' + r.sc[1] + '">' + r.sc[0] + '</span></td>' +
+        '<td class="ctr">' + ul(r, u => u.dn == null ? '-' : dmyOf(u.dn)) + '</td><td class="num">' + ul(r, u => fmt(u.nom)) + '</td><td class="ctr">' + ul(r, u => esc(u.sec)) + '</td><td class="ketum">' + ul(r, u => u.ket ? esc(u.ket) : '<span class="dim">(kosong)</span>') + '</td><td class="ctr"><span class="st ' + r.sc[1] + '">' + r.sc[0] + '</span></td>' +
         '<td class="num">' + bd(r.bayarA) + '</td><td class="num">' + bd(r.sisaA) + '</td><td class="ctr">' + (r.dnA == null ? dimC : dmyOf(r.dnA)) + '</td><td class="ctr"><span class="st ' + r.sa[1] + '">' + r.sa[0] + '</span></td>' + tail;
     }
     const nomA = r.nomA == null ? dimC : (r.beda ? '<span class="bad">' + fmt(r.nomA) + '</span>' : fmt(r.nomA));
