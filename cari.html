@@ -976,25 +976,30 @@
         const box = { top: thin, left: thin, bottom: thin, right: thin };
         const NUM = '#,##0';
 
+        const C0 = 2, R0 = 4;   /* tabel mulai kolom B, baris 4 (kolom A & baris 1-3 dikosongkan) */
         function makeSheet(name, title, sub, cols, rows, totalLabelCols, totals) {
-          const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 3 }] });
-          const n = cols.length;
-          ws.columns = cols.map(c => ({ width: c.w }));
-          ws.mergeCells(1, 1, 1, n); ws.mergeCells(2, 1, 2, n);
-          ws.getCell(1, 1).value = title; ws.getCell(1, 1).font = { name: 'Calibri', size: 13, bold: true };
-          ws.getCell(2, 1).value = sub; ws.getCell(2, 1).font = { name: 'Calibri', size: 9 };
-          const h = ws.getRow(3);
+          const n = cols.length, lastCol = C0 + n - 1;
+          const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: R0 + 2 }] });
+          ws.getColumn(1).width = 8.43;
+          cols.forEach((c, i) => { ws.getColumn(C0 + i).width = c.w; });
+          ws.mergeCells(R0, C0, R0, lastCol); ws.mergeCells(R0 + 1, C0, R0 + 1, lastCol);
+          const t = ws.getCell(R0, C0); t.value = title; t.font = { name: 'Calibri', size: 13, bold: true };
+          const st = ws.getCell(R0 + 1, C0); st.value = sub; st.font = { name: 'Calibri', size: 9 };
+          const hr = R0 + 2;
+          const h = ws.getRow(hr);
           cols.forEach((c, i) => {
-            const cell = h.getCell(i + 1);
+            const cell = h.getCell(C0 + i);
             cell.value = c.h; cell.font = { name: 'Calibri', size: 10, bold: true };
             cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; cell.border = box;
           });
           h.height = 22;
+          let rn = hr;
           rows.forEach(r => {
-            const row = ws.addRow(cols.map(c => c.v(r)));
-            row.height = 24;
+            rn++;
+            const row = ws.getRow(rn); row.height = 24;
             cols.forEach((c, i) => {
-              const cell = row.getCell(i + 1);
+              const cell = row.getCell(C0 + i);
+              cell.value = c.v(r);
               cell.font = { name: 'Calibri', size: 10, bold: !!c.bold };
               cell.border = box;
               cell.alignment = { vertical: 'middle', horizontal: c.num ? 'right' : (c.left ? 'left' : 'center'), wrapText: !!c.left };
@@ -1003,28 +1008,37 @@
             });
           });
           /* baris total */
-          const tr = ws.addRow(cols.map((c, i) => i === 0 ? totals.label : (totals.vals[i] != null ? totals.vals[i] : '')));
-          tr.height = 22;
-          ws.mergeCells(tr.number, 1, tr.number, totalLabelCols);
+          rn++;
+          const tr = ws.getRow(rn); tr.height = 22;
           cols.forEach((c, i) => {
-            const cell = tr.getCell(i + 1);
+            const cell = tr.getCell(C0 + i);
+            if (i === 0) cell.value = totals.label; else if (totals.vals[i] != null) cell.value = totals.vals[i];
+          });
+          ws.mergeCells(rn, C0, rn, C0 + totalLabelCols - 1);
+          cols.forEach((c, i) => {
+            const cell = tr.getCell(C0 + i);
             cell.font = { name: 'Calibri', size: 10, bold: true }; cell.border = box;
-            cell.alignment = { vertical: 'middle', horizontal: i === 0 ? 'left' : (c.num ? 'right' : 'center') };
+            cell.alignment = { vertical: 'middle', horizontal: i === 0 ? 'center' : (c.num ? 'right' : 'center') };
             if (c.num) cell.numFmt = NUM;
           });
+          /* keterangan cetak di bawah tabel */
+          const f1 = rn + 4, f2 = rn + 5;
+          ws.getCell(f1, C0).value = 'Dicetak: ' + tglCetak; ws.getCell(f1, C0).font = { name: 'Calibri', size: 9 };
+          ws.getCell(f2, C0).value = location.href.split('?')[0]; ws.getCell(f2, C0).font = { name: 'Calibri', size: 9 };
           ws.pageSetup = {
             paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
-            horizontalCentered: true, printTitlesRow: '3:3',
+            horizontalCentered: true, printTitlesRow: hr + ':' + hr,
+            printArea: ws.getCell(R0, C0).address + ':' + ws.getCell(f2, lastCol).address,
             margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.3, footer: 0.3 }
           };
-          ws.headerFooter.oddFooter = '&LDicetak ' + tglCetak + '&RHalaman &P dari &N';
+          ws.headerFooter.oddFooter = '&RHalaman &P dari &N';
           return ws;
         }
 
         if (expPJ.length) {
           const sum = expPJ.reduce((t, r) => t + (r.total || 0), 0);
           makeSheet('Penjualan', 'DATA PENJUALAN' + (q ? ' — ' + q : ''),
-            'Bulan: ' + bPJ + '  |  ' + expPJ.length + ' faktur  |  Dicetak: ' + tglCetak,
+            'Bulan: ' + bPJ + '  |  ' + expPJ.length + ' faktur',
             [
               { h: 'Tanggal', w: 11, v: r => r.tgl },
               { h: 'No. Faktur', w: 19, v: r => r.fk, bold: true, text: true },
@@ -1041,7 +1055,7 @@
         if (expUM.length) {
           const sT = expUM.reduce((t, r) => t + r.tagihan, 0), sM = expUM.reduce((t, r) => t + (r.minyak || 0), 0), sR = expUM.reduce((t, r) => t + (r.rupa || 0), 0);
           makeSheet('Uang Masuk', 'DATA UANG MASUK' + (q ? ' — ' + q : ''),
-            'Bulan: ' + bUM + '  |  ' + expUM.length + ' faktur  |  Dicetak: ' + tglCetak,
+            'Bulan: ' + bUM + '  |  ' + expUM.length + ' faktur',
             [
               { h: 'Tgl', w: 8, v: r => r.tgl },
               { h: 'Tgl Faktur', w: 12, v: r => r.tglFaktur },
