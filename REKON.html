@@ -108,6 +108,7 @@
   .mode .btn.on { background:#2563eb; color:#fff; border-color:#2563eb; }
   .hs.df { background:var(--df-bg); color:var(--df-tx); border:1px solid var(--df-tx); }
   tr.r-df td:first-child { box-shadow:3px 0 0 var(--df-tx) inset; }
+  td.ketum { font-size:.72rem; white-space:nowrap; line-height:1.5; }
   @media (max-width:640px) { .duo { flex-direction:column; } .vs { display:none; } }
 </style>
 </head>
@@ -211,20 +212,24 @@ function cekReady(w) {
   try { const c = w.document.getElementById('cov'); return !!c && c.textContent.indexOf('Data terbaca') >= 0 && Array.isArray(w.eval('INV')); } catch (e) { return false; }
 }
 async function waitCek(w, tries) { for (let i = 0; i < tries; i++) { if (cekReady(w)) return true; await sleep(400); } return false; }
-function umInfo(r) {
-  const us = (r.um || []).filter(x => x.titip_aksi !== 'BATAL'); let last = '';
+function umInfo(r, kt) {
+  const us = (r.um || []).filter(x => x.titip_aksi !== 'BATAL').slice().sort((a, b) => (a.tanggal_laporan_str || '').localeCompare(b.tanggal_laporan_str || ''));
+  let last = '';
   us.forEach(x => { const d = x.tanggal_laporan_str || ''; if (d > last) last = d; });
-  return { lastUm: toDn(last), nUm: us.length };
+  return { lastUm: toDn(last), nUm: us.length,
+    ums: us.map(x => ({ dn: toDn(x.tanggal_laporan_str), nom: Number(x.total_bayar) || 0, sec: x.section === 'PIUTANG' ? 'Piutang' : x.section ? 'Cash Drop' : '-',
+      ket: (kt ? kt(x) : String(x.status || '')) || '' })) };
 }
 function readCek(w) {
   const inv = w.eval('INV'), um = w.eval('UM_ROWS'), list = [];
+  let kt = null; try { kt = w.eval('umKetText'); } catch (e) {}
   let lastUm = '', nUm = 0;
   for (const u of um) { if (u.titip_aksi === 'BATAL') continue; nUm++; const d = u.tanggal_laporan_str || ''; if (d > lastUm) lastUm = d; }
   for (const r of inv) {
     if (r.orph) continue;
     const dn = toDn(r.sk) != null ? toDn(r.sk) : toDn(r.tanggal);
     list.push({ faktur: r.faktur, k: nk(r.faktur), dn, total: Number(r.total) || 0, sales: r.sales || '', toko: r.customer || '', alamat: r.alamat || '',
-      prod: r.prod || '', cat: r.cat, paid: Number(r.paid) || 0, ...umInfo(r) });
+      prod: r.prod || '', cat: r.cat, paid: Number(r.paid) || 0, ...umInfo(r, kt) });
   }
   return { list, lastUm, nUm };
 }
@@ -332,7 +337,7 @@ function buildTitip(cek, ar) {
     else ket = 'AR: titip ' + rp(bayarA) + ' (sisa ' + rp(sisaA) + '). ' + (!c ? 'Faktur tidak ada di CEK' : c.cat === 'NONE' ? 'CEK: belum ada UM' : c.cat === 'OK' ? 'CEK: sudah lunas ' + rp(c.paid) : 'CEK: status beda data');
     out.push({ k, faktur: c ? c.faktur : a.faktur, dn, ym: ymOf(dn), od: odOf(dn), toko: (c && c.toko) || (a && a.toko) || '', sales: (c && c.sales) || (a && a.sales) || '',
       prod: c && c.prod && c.prod !== '-' ? c.prod : (a ? String(a.sumber || '').toUpperCase().replace('-', ' ') : ''),
-      nomF: c ? c.total : (a ? a.nominal : null), bayarC, sisaC, lastUm: c ? c.lastUm : null, nUm: c ? c.nUm : 0, bayarA, sisaA, dnA: a ? a.dnLunas : null,
+      nomF: c ? c.total : (a ? a.nominal : null), bayarC, sisaC, lastUm: c ? c.lastUm : null, nUm: c ? c.nUm : 0, ums: c ? (c.ums || []) : [], bayarA, sisaA, dnA: a ? a.dnLunas : null,
       sc: stC(c), sa: stA(a), cat, beda, inA, inB, ket });
   });
   out.sort((x, y) => (x.dn == null ? 1 : y.dn == null ? -1 : x.dn - y.dn) || (x.k < y.k ? -1 : 1));
@@ -388,8 +393,9 @@ function baseRows() {
 const matchF = (r, f) => f === 'ALL' ? true : f === 'BEDA' ? r.beda : r.cat === f;
 const sumNom = a => a.reduce((t, r) => t + (r.nomC != null ? r.nomC : (r.nomA || 0)), 0);
 const SUB_B = 'Rekonsiliasi tab CEK dengan tab AR. Jatuh tempo = tanggal faktur + 12 hari. Pasangan faktur dicocokkan lewat No. Faktur.';
-const SUB_T = 'Faktur yang sudah dibayar sebagian (titip). Bandingkan bayar, sisa, dan tanggal UM terakhir di CEK dengan AR. Pasangan faktur dicocokkan lewat No. Faktur.';
+const SUB_T = 'Faktur yang sudah dibayar sebagian (titip). Isi catatan UM (tanggal, nominal, jenis, KET) ditampilkan langsung, dibandingkan dengan AR. Pasangan faktur dicocokkan lewat No. Faktur.';
 const dimC = '<span class="dim">-</span>';
+const ul = (r, f) => (r.ums && r.ums.length) ? r.ums.map(f).join('<br>') : dimC;
 function render() {
   const T = state.mode === 'T';
   const base = baseRows();
@@ -415,11 +421,11 @@ function render() {
   const pages = Math.max(1, Math.ceil(VIEW.length / state.size));
   state.page = Math.min(Math.max(1, state.page), pages);
   const st = (state.page - 1) * state.size, rows = VIEW.slice(st, st + state.size);
-  const NC = T ? 18 : 14;
+  const NC = T ? 21 : 14;
   const h1 = ['No', 'Tgl Faktur', 'No. Faktur', 'Toko', 'Sales', 'Produk', 'OD (hari)', 'Nominal'].map(h => '<th class="c1">' + h + '</th>').join('');
   $('tb').querySelector('thead').innerHTML = T ?
-    '<tr><th class="g1" colspan="8">FAKTUR</th><th class="g2" colspan="4">DATA CEK (UM)</th><th class="g3" colspan="4">DATA AR</th><th class="g4" colspan="2">HASIL REKON</th></tr>' +
-    '<tr>' + h1 + ['Bayar', 'Sisa', 'UM Terakhir', 'Status'].map(h => '<th class="c2">' + h + '</th>').join('') + ['Bayar', 'Sisa', 'Tgl Bayar', 'Status'].map(h => '<th class="c3">' + h + '</th>').join('') +
+    '<tr><th class="g1" colspan="8">FAKTUR</th><th class="g2" colspan="7">DATA CEK (UM)</th><th class="g3" colspan="4">DATA AR</th><th class="g4" colspan="2">HASIL REKON</th></tr>' +
+    '<tr>' + h1 + ['Bayar', 'Sisa', 'Tgl UM', 'Nominal UM', 'Jenis', 'KET di UM', 'Status'].map(h => '<th class="c2">' + h + '</th>').join('') + ['Bayar', 'Sisa', 'Tgl Bayar', 'Status'].map(h => '<th class="c3">' + h + '</th>').join('') +
     ['Hasil', 'Keterangan'].map(h => '<th class="c4">' + h + '</th>').join('') + '</tr>' :
     '<tr><th class="g1" colspan="8">FAKTUR</th><th class="g2" colspan="2">DATA CEK</th><th class="g3" colspan="2">DATA AR</th><th class="g4" colspan="2">HASIL REKON</th></tr>' +
     '<tr>' + h1 + ['Nominal', 'Status'].map(h => '<th class="c2">' + h + '</th>').join('') + ['Nominal', 'Status'].map(h => '<th class="c3">' + h + '</th>').join('') +
@@ -438,7 +444,7 @@ function render() {
     if (T) {
       const nb = v => v == null ? dimC : fmt(v), bd = v => v == null ? dimC : (r.beda ? '<span class="bad">' + fmt(v) + '</span>' : fmt(v));
       return common + '<td class="num">' + nb(r.bayarC) + '</td><td class="num">' + nb(r.sisaC) + '</td>' +
-        '<td class="ctr">' + (r.lastUm == null ? dimC : dmyOf(r.lastUm) + (r.nUm > 1 ? ' <span class="dim">×' + r.nUm + '</span>' : '')) + '</td><td class="ctr"><span class="st ' + r.sc[1] + '">' + r.sc[0] + '</span></td>' +
+        '<td class="ctr">' + ul(r, u => u.dn == null ? '-' : dmyOf(u.dn)) + '</td><td class="num">' + ul(r, u => fmt(u.nom)) + '</td><td class="ctr">' + ul(r, u => esc(u.sec)) + '</td><td class="ketum">' + ul(r, u => u.ket ? esc(u.ket) : '<span class="dim">(kosong)</span>') + + '</td><td class="ctr"><span class="st ' + r.sc[1] + '">' + r.sc[0] + '</span></td>' +
         '<td class="num">' + bd(r.bayarA) + '</td><td class="num">' + bd(r.sisaA) + '</td><td class="ctr">' + (r.dnA == null ? dimC : dmyOf(r.dnA)) + '</td><td class="ctr"><span class="st ' + r.sa[1] + '">' + r.sa[0] + '</span></td>' + tail;
     }
     const nomA = r.nomA == null ? dimC : (r.beda ? '<span class="bad">' + fmt(r.nomA) + '</span>' : fmt(r.nomA));
@@ -455,7 +461,7 @@ function infoLines() {
   $('infoC').textContent = c ? ('Posisi CEK saat ini · ' + fmt(c.list.length) + ' faktur · uang masuk terakhir ' + (c.lastUm ? dmyOf(toDn(c.lastUm)) : '-')) : 'Data CEK belum terbaca';
   $('infoA').textContent = a && a.meta ? ('Snapshot ' + msName(a.meta.latest) + ' · faktur ' + dmyOf(a.meta.minDn) + ' s/d ' + dmyOf(a.meta.maxDn) + ' · ' + fmt(a.meta.n) + ' faktur' +
     (a.meta.ts ? ' · diunggah ' + new Date(a.meta.ts).toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')) : 'Belum ada data AR (buka tab AR, lalu upload file piutang)';
-  $('cov').innerHTML = state.mode === 'T' ? '<b>Cara baca (Titip):</b> “Bayar” = total uang masuk yang tercatat, “UM Terakhir” = tanggal laporan UM paling akhir untuk faktur itu (×n = jumlah pembayaran). “Titip di CEK saja” = di CEK statusnya TITIP, tetapi di AR faktur itu BELUM LUNAS atau SUDAH LUNAS (lihat kolom Status AR; angka AR tetap ditampilkan). “Titip di AR saja” = AR mencatat bayar sebagian, tetapi di CEK statusnya bukan titip. “Bayar / sisa beda” = keduanya titip, tetapi angkanya tidak sama. AR adalah snapshot, CEK mengikuti UM terbaru.' : '<b>Cara baca:</b> “CEK belum ada UM” = CEK menyatakan belum ada uang masuk, tetapi AR tidak menyatakan belum lunas. Biasanya uang masuk sudah ada di AR dan belum diinput di UM. “AR belum lunas” = AR masih belum lunas, tetapi di CEK faktur itu sudah ada uang masuk (status TITIP / SUDAH MASUK, jadi tetap ada datanya di kolom DATA CEK). Biasanya AR belum diperbarui. ' +
+  $('cov').innerHTML = state.mode === 'T' ? '<b>Cara baca (Titip):</b> “Bayar” = total uang masuk yang tercatat, “Tgl UM / Nominal UM / Jenis / KET di UM” = isi tiap catatan uang masuk faktur itu, satu baris per catatan (sama seperti tab CEK), jadi tidak perlu bolak-balik ke tab UM. “Titip di CEK saja” = di CEK statusnya TITIP, tetapi di AR faktur itu BELUM LUNAS atau SUDAH LUNAS (lihat kolom Status AR; angka AR tetap ditampilkan). “Titip di AR saja” = AR mencatat bayar sebagian, tetapi di CEK statusnya bukan titip. “Bayar / sisa beda” = keduanya titip, tetapi angkanya tidak sama. AR adalah snapshot, CEK mengikuti UM terbaru.' : '<b>Cara baca:</b> “CEK belum ada UM” = CEK menyatakan belum ada uang masuk, tetapi AR tidak menyatakan belum lunas. Biasanya uang masuk sudah ada di AR dan belum diinput di UM. “AR belum lunas” = AR masih belum lunas, tetapi di CEK faktur itu sudah ada uang masuk (status TITIP / SUDAH MASUK, jadi tetap ada datanya di kolom DATA CEK). Biasanya AR belum diperbarui. ' +
     'AR adalah snapshot, sedangkan CEK mengikuti UM terbaru, jadi selisih bisa muncul bila ada pembayaran sesudah file AR diunggah.';
 }
 
@@ -483,18 +489,18 @@ $('bReload').addEventListener('click', () => load(true));
 $('bXls').addEventListener('click', () => {
   if (typeof XLSX === 'undefined') { alert('Library Excel belum termuat (cek koneksi internet).'); return; }
   const T = state.mode === 'T', n = new Date();
-  const head = T ? ['No', 'Tgl Faktur', 'No. Faktur', 'Toko', 'Sales', 'Produk', 'OD (hari)', 'Nominal Faktur', 'Bayar CEK', 'Sisa CEK', 'UM Terakhir', 'Jml UM', 'Status CEK', 'Bayar AR', 'Sisa AR', 'Tgl Bayar AR', 'Status AR', 'Hasil Rekon', 'Keterangan']
+  const head = T ? ['No', 'Tgl Faktur', 'No. Faktur', 'Toko', 'Sales', 'Produk', 'OD (hari)', 'Nominal Faktur', 'Bayar CEK', 'Sisa CEK', 'Tgl UM', 'Nominal UM', 'Jenis UM', 'KET di UM', 'Status CEK', 'Bayar AR', 'Sisa AR', 'Tgl Bayar AR', 'Status AR', 'Hasil Rekon', 'Keterangan']
     : ['No', 'Tgl Faktur', 'No. Faktur', 'Toko', 'Sales', 'Produk', 'OD (hari)', 'Nominal Faktur', 'Nominal CEK', 'Status CEK', 'Nominal AR', 'Status AR', 'Hasil Rekon', 'Keterangan'];
   const v = x => x == null ? '' : x;
   const rowsX = VIEW.map((r, i) => T ?
-    [i + 1, dmyOf(r.dn), r.faktur, r.toko, r.sales, r.prod, r.od, v(r.nomF), v(r.bayarC), v(r.sisaC), r.lastUm == null ? '' : dmyOf(r.lastUm), r.nUm || '', r.sc[0], v(r.bayarA), v(r.sisaA), r.dnA == null ? '' : dmyOf(r.dnA), r.sa[0],
+    [i + 1, dmyOf(r.dn), r.faktur, r.toko, r.sales, r.prod, r.od, v(r.nomF), v(r.bayarC), v(r.sisaC), (r.ums || []).map(u => u.dn == null ? '' : dmyOf(u.dn)).join(' | '), (r.ums || []).map(u => fmt(u.nom)).join(' | '), (r.ums || []).map(u => u.sec).join(' | '), (r.ums || []).map(u => u.ket || '(kosong)').join(' | '), r.sc[0], v(r.bayarA), v(r.sisaA), r.dnA == null ? '' : dmyOf(r.dnA), r.sa[0],
       r.cat === 'MATCH' ? (r.beda ? 'Bayar beda' : 'Cocok') : r.cat === 'CEK' ? 'Titip di CEK saja' : 'Titip di AR saja', r.ket] :
     [i + 1, dmyOf(r.dn), r.faktur, r.toko, r.sales, r.prod, r.od, v(r.nomF), v(r.nomC), r.sc[0], v(r.nomA), r.sa[0],
       r.cat === 'MATCH' ? 'Cocok' : r.cat === 'CEK' ? 'CEK belum ada UM (AR tidak)' : 'AR belum lunas (CEK tidak)', r.ket]);
   const aoa = [[T ? 'REKONSILIASI CEK ⇄ AR: TITIP (DIBAYAR SEBAGIAN)' : 'REKONSILIASI CEK ⇄ AR: BELUM ADA UANG MASUK & SUDAH JATUH TEMPO'],
     ['Filter: ' + msLabel() + ' · ' + (state.f === 'ALL' ? 'Semua' : state.f) + ' · dicetak ' + n.toLocaleDateString('id-ID')], head].concat(rowsX);
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = (T ? [5, 11, 18, 28, 10, 12, 9, 14, 12, 12, 12, 8, 13, 12, 12, 12, 13, 16, 80] : [5, 11, 18, 28, 10, 12, 9, 14, 14, 13, 14, 13, 14, 80]).map(w => ({ wch: w }));
+  ws['!cols'] = (T ? [5, 11, 18, 28, 10, 12, 9, 14, 12, 12, 16, 16, 12, 24, 13, 12, 12, 12, 13, 16, 80] : [5, 11, 18, 28, 10, 12, 9, 14, 14, 13, 14, 13, 14, 80]).map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, T ? 'REKON_TITIP' : 'REKON');
   XLSX.writeFile(wb, (T ? 'Rekon_Titip_CEK_AR_' : 'Rekon_CEK_AR_') + n.getFullYear() + p2(n.getMonth() + 1) + p2(n.getDate()) + '.xlsx');
 });
