@@ -169,7 +169,12 @@
     .msel.big .msel-btn { height: 32px; font-size: 0.84rem; min-width: 170px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .msel.big .msel-pop { left: 0; right: auto; top: 36px; }
     /* Uang Masuk: kolom lebar tetap, bila layar sempit tabel digeser ke kanan */
-    @media (min-width: 701px) { table.grid.grid-um { min-width: 1160px; } }
+    @media (min-width: 701px) {
+      table.grid.grid-um { min-width: 956px; }
+      table.grid.grid-um th, table.grid.grid-um td { padding: 6px 4px; }
+      table.grid.grid-pj { min-width: 778px; }
+      table.grid.grid-pj td.fk { white-space: nowrap; overflow-wrap: normal; }
+    }
     table.grid.grid-um td.center .badge { white-space: nowrap; }
     td.pcell { cursor: pointer; }
     td.pcell:hover .pbadge { filter: brightness(1.08); box-shadow: 0 0 0 2px var(--accent); }
@@ -370,10 +375,10 @@
           <span class="panel-right"><div class="msel" id="qMonthPJ" title="Filter bulan tanggal faktur penjualan (bisa pilih lebih dari satu)"><button type="button" class="msel-btn" id="qMonthPJBtn">Semua Bulan</button><div class="msel-pop" id="qMonthPJPop"></div></div><span class="panel-meta" id="metaPJ">—</span></span>
         </div>
         <div class="table-wrap">
-          <table class="grid">
+          <table class="grid grid-pj">
             <colgroup>
-              <col style="width:12%"><col style="width:14%"><col style="width:19%"><col style="width:13%">
-              <col style="width:17%"><col style="width:17%"><col style="width:8%">
+              <col style="width:74px"><col style="width:170px"><col style="width:100px"><col style="width:82px">
+              <col style="width:150px"><col style="width:140px"><col style="width:62px">
             </colgroup>
             <thead>
               <tr>
@@ -400,8 +405,8 @@
         <div class="table-wrap">
           <table class="grid grid-um">
             <colgroup>
-              <col style="width:72px"><col style="width:104px"><col style="width:130px"><col style="width:92px"><col style="width:190px"><col style="width:190px">
-              <col style="width:104px"><col style="width:104px"><col style="width:84px"><col style="width:92px">
+              <col style="width:50px"><col style="width:84px"><col style="width:126px"><col style="width:68px"><col style="width:165px"><col style="width:165px">
+              <col style="width:78px"><col style="width:74px"><col style="width:74px"><col style="width:72px">
             </colgroup>
             <thead>
               <tr>
@@ -1030,7 +1035,7 @@
             .filter(c => cats.has(c[0])).map(c => `<span class="pbadge ${c[2]}">${c[1]}</span>`).join(' ');
           return `<tr data-fk="${esc(k)}" data-ik="${esc(gk)}">
             <td class="center" data-label="Tanggal">${esc(r.Tanggal)}</td>
-            <td data-label="No. Faktur"><span class="v">${esc(r['No. Faktur'])}${k ? `<a class="go" href="${cekUrl(String(r['No. Faktur']).trim(), '')}" title="Cek faktur ini di CEK">▲</a>` : ''}</span></td>
+            <td class="fk" data-label="No. Faktur"><span class="v">${esc(r['No. Faktur'])}${k ? `<a class="go" href="${cekUrl(String(r['No. Faktur']).trim(), '')}" title="Cek faktur ini di CEK">▲</a>` : ''}</span></td>
             <td class="pcell" data-label="Produk" title="Klik untuk lihat detail produk"><span class="v">${badges}</span></td>
             <td class="num" data-label="Total Faktur">${fmt(totG(g))}</td>
             <td data-label="Customer">${esc(r.Customer)}</td>
