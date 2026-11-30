@@ -228,6 +228,9 @@
     tr:hover td { background: var(--row-hover); }
     tr.linked td { background: rgba(59,130,246,.18); }          /* faktur ini ada di KEDUA tabel (penjualan & uang masuk) */
     tr.linked:hover td { background: rgba(59,130,246,.28); }
+    /* faktur cocok tapi nama toko di Uang Masuk beda dengan Penjualan = kemungkinan salah ketik di UM */
+    tr.mismatch td { background: rgba(244,114,182,.30) !important; }
+    tr.mismatch:hover td { background: rgba(244,114,182,.42) !important; }
     tr.total-row td {
       background: rgba(59,130,246,0.1); font-weight: 700;
       border-top: 2px solid var(--accent);
@@ -1092,7 +1095,24 @@
       const pj = [...document.querySelectorAll('#bodyPJ tr[data-fk]')], um = [...document.querySelectorAll('#bodyUM tr[data-fk]')];
       const fp = new Set(pj.map(fk).filter(Boolean)), fu = new Set(um.map(fk).filter(Boolean));
       pj.forEach(t => t.classList.toggle('linked', !!fk(t) && fu.has(fk(t))));
-      um.forEach(t => t.classList.toggle('linked', !!fk(t) && fp.has(fk(t)) && !t.querySelector('.badge-titip'))); /* TITIP = belum lunas, tidak diberi latar biru */
+      um.forEach(t => {
+        const isLinked = !!fk(t) && fp.has(fk(t)) && !t.querySelector('.badge-titip'); /* TITIP = belum lunas, tidak diberi latar biru */
+        /* nama toko UM beda dengan nama customer di Penjualan (faktur sama) -> merah muda. Dropping dikecualikan (memang boleh beda). */
+        const pjName = pjNameByFk.get(fk(t));
+        const bad = isLinked && pjName != null && t.dataset.sec !== 'DROPPING' && !sameStore(t.dataset.toko, pjName);
+        t.classList.toggle('mismatch', bad);
+        t.classList.toggle('linked', isLinked && !bad);
+        if (bad) t.title = 'Nama toko di UM (' + t.dataset.toko + ') beda dengan di Penjualan (' + pjName + ') — cek salah ketik di UM';
+        else t.removeAttribute('title');
+      });
+    }
+    let pjNameByFk = new Map();
+    /* bandingkan nama toko: abaikan huruf besar/kecil, spasi, tanda baca; boleh salah satu memuat yang lain */
+    function sameStore(a, b) {
+      const n = x => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const x = n(a), y = n(b);
+      if (!x || !y) return true;
+      return x === y || x.includes(y) || y.includes(x);
     }
     let expPJ = [], expUM = [];   /* data yang sedang tampil, dipakai untuk unduh Excel */
     function doSearchCore() {
@@ -1205,6 +1225,8 @@
       // --- Uang Masuk ---
       /* faktur yang tampil di tabel penjualan: baris UM dengan faktur sama ikut tampil walau nama toko/alamat di UM berbeda (mis. Cash Dropping) */
       const pjFkSet = new Set(pjHit.map(r => String(r['No. Faktur'] || '').trim().toUpperCase()).filter(Boolean));
+      pjNameByFk = new Map();
+      pjHit.forEach(r => { const k = String(r['No. Faktur'] || '').trim().toUpperCase(); if (k && !pjNameByFk.has(k)) pjNameByFk.set(k, String(r.Customer || '')); });
       let umHit = umRows.filter(r => {
         if (monthUMs.length) {
           // dukung tgl DD/MM/YYYY atau YYYY-MM-DD atau DD-MM
@@ -1253,7 +1275,7 @@
           smc += r.mCash || 0; smt += r.mTf || 0;
           src += r.rCash || 0; srt += r.rTf || 0;
           const sec = r.section === 'PIUTANG' ? 'Piutang' : (r.section === 'DROPPING' ? 'Dropping' : (r.section || '—'));
-          return `<tr data-fk="${esc(String(r.faktur || '').trim().toUpperCase())}">
+          return `<tr data-fk="${esc(String(r.faktur || '').trim().toUpperCase())}" data-toko="${esc(r.toko || '')}" data-sec="${esc(r.section || '')}">
             <td class="center" data-label="Tgl">${esc(r.tgl)}</td>
             <td class="center" data-label="Tgl Faktur">${esc(r.tglFaktur) || '—'}</td>
             <td class="center" data-label="No. Faktur">${esc(r.faktur) || '—'}</td>
