@@ -886,10 +886,8 @@
             <option value="PIUTANG">Piutang Tempo</option>
             <option value="DROPPING">Cash Dropping</option>
           </select>
-          <div class="filter-group" id="titipStatusGroup" aria-label="Filter status TITIP">
-            <button type="button" class="filter-btn active" data-val="all" onclick="setTitipStatusFilter('all')">Semua</button>
-            <button type="button" class="filter-btn" data-val="LUNAS" onclick="setTitipStatusFilter('LUNAS')">Lunas</button>
-            <button type="button" class="filter-btn" data-val="BELUM LUNAS" onclick="setTitipStatusFilter('BELUM LUNAS')">Belum Lunas</button>
+          <div class="filter-group" id="titipStatusGroup" style="display:none" aria-hidden="true">
+            <button type="button" class="filter-btn active" data-val="all"></button>
           </div>
         </div>
       </div>
@@ -905,7 +903,6 @@
             <th>Tagihan</th>
             <th>Total Bayar Awal</th>
             <th>Sisa Hutang</th>
-            <th class="text-left">Status</th>
             <th class="text-left">Sales</th>
             <th>Minyak Cash</th>
             <th>Minyak TF</th>
@@ -2544,12 +2541,9 @@ function toggleMenu(e) {
       if (fc) {
         res = fc.rows;
       } else {
-        // Daftar TITIP: Sisa Hutang = Tagihan - Bayar Awal (tanpa pencocokan susulan otomatis).
-        // Salinan baris dipakai agar indeks asli untuk tab Cek TITIP tidak berubah.
-        const idx = getTitipIndex().map(r => {
-          const hutang = Math.max(0, (Number(r.tagihan) || 0) - (Number(r._ownPaid) || 0));
-          return { ...r, _susulan: 0, _sisa: hutang, _status: hutang > 0 ? 'BELUM LUNAS' : 'LUNAS' };
-        });
+        // Daftar TITIP = catatan siapa saja yang titip. Status pelunasan/susulan ada di tab Cek TITIP.
+        // Salinan baris dipakai agar indeks asli untuk Cek TITIP tidak berubah.
+        const idx = getTitipIndex().map(r => ({ ...r, _hutang: Math.max(0, (Number(r.tagihan) || 0) - (Number(r._ownPaid) || 0)) }));
         let rows = key === 'all' ? idx : idx.filter(r => r._monthKey === key);
 
         // Opsi tanggal: mode semua bulan → "monthKey|tgl" agar tanggal sama di tahun berbeda tidak tercampur
@@ -2567,18 +2561,16 @@ function toggleMenu(e) {
         if (dateRaw.includes('|')) { const i = dateRaw.indexOf('|'); dateMk = dateRaw.slice(0, i); date = dateRaw.slice(i + 1); }
         if (dateRaw !== 'all') rows = rows.filter(r => r.tgl === date && (!dateMk || r._monthKey === dateMk));
         if (section !== 'all') rows = rows.filter(r => r.section === section);
-        if (statusFilter !== 'all') rows = rows.filter(r => r._status === statusFilter);
-        if (q) rows = rows.filter(r => (r._tq || (r._tq = [r.tgl,r.sales,r.faktur,r.toko,r.alamat,r.ket,r.section,r._monthLabel,r._status].join(' ').toLowerCase())).includes(q));
+        if (q) rows = rows.filter(r => (r._tq || (r._tq = [r.tgl,r.sales,r.faktur,r.toko,r.alamat,r.ket,r.section,r._monthLabel].join(' ').toLowerCase())).includes(q));
 
-        let own = 0, sus = 0, sisa = 0, tag = 0, lunas = 0, belum = 0, sebagian = 0;
+        let own = 0, hutang = 0, tag = 0;
         for (const r of rows) {
-          own += r._ownPaid; sus += r._susulan; sisa += r._sisa; tag += (Number(r.tagihan) || 0);
-          if (r._status === 'LUNAS') lunas++; else if (r._status === 'BELUM LUNAS') belum++;
+          own += r._ownPaid; hutang += r._hutang; tag += (Number(r.tagihan) || 0);
         }
         res = {
           rows, dateOpts, optSig,
           filters: { key, date, dateMk, section, statusFilter, q },
-          sum: { own, sus, sisa, tag, n: rows.length, lunas, belum, sebagian }
+          sum: { own, hutang, tag, n: rows.length }
         };
         _fcSet(sig, res, null);
       }
@@ -2599,7 +2591,7 @@ function toggleMenu(e) {
 
 
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="16" class="empty-rincian">Tidak ada transaksi TITIP pada filter ini.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="15" class="empty-rincian">Tidak ada transaksi TITIP pada filter ini.</td></tr>`;
         renderPagination('titipPagination','titip',0); return;
       }
       clampPage('titip', rows.length);
@@ -2615,8 +2607,7 @@ function toggleMenu(e) {
         <td class="text-left">${esc(r.alamat)}</td>
         <td>${fmtCell(r.tagihan)}</td>
         <td>${fmtCell(r._ownPaid)}</td>
-        <td>${fmtCell(r._sisa)}</td>
-        <td class="text-left">${esc(r._status)}</td>
+        <td>${fmtCell(r._hutang)}</td>
         <td class="text-left">${esc(r.sales)||'—'}</td>
         <td>${fmtCell(r.mCash)}</td>
         <td>${fmtCell(r.mTf)}</td>
@@ -3092,9 +3083,8 @@ function toggleMenu(e) {
       const dateText = filters.date === 'all' ? 'Semua Tanggal' : (filters.dateMk ? filters.date + ' (' + (store[filters.dateMk]?.label || filters.dateMk) + ')' : filters.date);
       const sectionText = filters.section === 'all' ? 'Semua Section'
         : (filters.section === 'PIUTANG' ? 'Piutang Tempo' : 'Cash Dropping');
-      const statusText = filters.statusFilter === 'all' ? 'Semua Status' : filters.statusFilter;
-      const statusFile = filters.statusFilter === 'all' ? 'SemuaStatus'
-        : filters.statusFilter.replace(/\s+/g, '_');
+      const statusText = 'Semua Titip';
+      const statusFile = 'SemuaTitip';
       const monthFile = filters.key === 'all' ? 'SemuaBulan'
         : ((store[filters.key]?.label || filters.key).replace(/\s+/g, '_'));
       const dateFile = filters.date === 'all' ? 'SemuaTgl' : (filters.dateMk ? filters.dateMk + '_' + filters.date : filters.date);
@@ -3112,13 +3102,12 @@ function toggleMenu(e) {
       aoa.push(['Dicetak: ' + tglCetak + '  |  Jumlah faktur: ' + sum.n
         + '  |  Tagihan: ' + sum.tag
         + '  |  Bayar awal: ' + sum.own
-        + '  |  Sisa Hutang: ' + sum.sisa
-        + '  |  Lunas: ' + sum.lunas + '  Belum Lunas: ' + sum.belum]);
+        + '  |  Sisa Hutang: ' + sum.hutang]);
       aoa.push([]); // baris kosong pemisah
 
       const header = [
         'No', 'Bulan', 'Tgl Titip', 'Ket', 'No Faktur', 'Nama Toko', 'Alamat',
-        'Tagihan', 'Total Bayar Awal', 'Sisa Hutang', 'Status',
+        'Tagihan', 'Total Bayar Awal', 'Sisa Hutang',
         'Sales', 'Minyak Cash', 'Minyak TF', 'Rupa Cash', 'Rupa TF', 'Section'
       ];
       aoa.push(header);
@@ -3137,8 +3126,7 @@ function toggleMenu(e) {
           r.alamat || '',
           Number(r.tagihan) || 0,
           r._ownPaid || 0,
-          r._sisa || 0,
-          r._status || '',
+          r._hutang || 0,
           r.sales || '',
           r.mCash || 0,
           r.mTf || 0,
@@ -3149,24 +3137,24 @@ function toggleMenu(e) {
       });
       aoa.push([
         '', 'TOTAL', '', '', '', '', '',
-        sum.tag, sum.own, sum.sisa, '',
+        sum.tag, sum.own, sum.hutang,
         '', '', '', '', '', ''
       ]);
 
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.aoa_to_sheet(aoa);
 
-      // Merge judul & baris info (17 kolom = A..Q)
+      // Merge judul & baris info (16 kolom = A..P)
       ws['!merges'] = [
-        { s: { r: 0, c: 0 }, e: { r: 0, c: 16 } },
-        { s: { r: 1, c: 0 }, e: { r: 1, c: 16 } },
+        { s: { r: 0, c: 0 }, e: { r: 0, c: 15 } },
+        { s: { r: 1, c: 0 }, e: { r: 1, c: 15 } },
       ];
       let infoRow = 2;
       if (filters.q) {
-        ws['!merges'].push({ s: { r: 2, c: 0 }, e: { r: 2, c: 16 } });
+        ws['!merges'].push({ s: { r: 2, c: 0 }, e: { r: 2, c: 15 } });
         infoRow = 3;
       }
-      ws['!merges'].push({ s: { r: infoRow, c: 0 }, e: { r: infoRow, c: 16 } });
+      ws['!merges'].push({ s: { r: infoRow, c: 0 }, e: { r: infoRow, c: 15 } });
 
       // Lebar kolom (mendekati print landscape A4)
       ws['!cols'] = [
@@ -3180,7 +3168,6 @@ function toggleMenu(e) {
         { wch: 12 },  // Tagihan
         { wch: 13 },  // Bayar awal
         { wch: 12 },  // Sisa Hutang
-        { wch: 16 },  // Status
         { wch: 12 },  // Sales
         { wch: 11 },  // M Cash
         { wch: 10 },  // M TF
@@ -3217,16 +3204,13 @@ function toggleMenu(e) {
         ['Bulan', monthText],
         ['Tanggal', dateText],
         ['Section', sectionText],
-        ['Status', statusText],
         ['Pencarian', filters.q || '—'],
         ['Dicetak', tglCetak],
         [],
         ['Jumlah Faktur', sum.n],
         ['Total Tagihan', sum.tag],
         ['Total Bayar Awal', sum.own],
-        ['Total Sisa Hutang', sum.sisa],
-        ['Lunas', sum.lunas],
-        ['Belum Lunas', sum.belum]
+        ['Total Sisa Hutang', sum.hutang]
       ];
       const wsRing = XLSX.utils.aoa_to_sheet(ringkas);
       wsRing['!cols'] = [{ wch: 22 }, { wch: 28 }];
