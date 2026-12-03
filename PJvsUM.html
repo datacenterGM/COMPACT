@@ -12,6 +12,7 @@
     --c-belum:#ffcdd2; --c-laporan:#eeeeee; --c-nomor:#fff59d; --c-beda:#ffcc80;
     --c-belum-t:#b71c1c; --c-laporan-t:#616161; --c-nomor-t:#5f4b00; --c-beda-t:#7a3d00;
     --c-cicil:#e0e7ff; --c-cicil-t:#3730a3;
+    --c-ok:#c8e6c9; --c-ok-t:#1b5e20;
   }
   html[data-theme="dark"] {
     --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e;
@@ -20,6 +21,7 @@
     --c-belum:#4a1d22; --c-laporan:#232a33; --c-nomor:#4d4410; --c-beda:#5a3410;
     --c-belum-t:#ffb4ab; --c-laporan-t:#9aa4af; --c-nomor-t:#ffeb8a; --c-beda-t:#ffcf99;
     --c-cicil:#1e2a5a; --c-cicil-t:#c7d2fe;
+    --c-ok:#173a22; --c-ok-t:#a5e8b5;
     color-scheme: dark;
   }
   * { box-sizing:border-box; margin:0; padding:0; }
@@ -49,6 +51,7 @@
   .lg.nomor { background:var(--c-nomor); color:var(--c-nomor-t); }
   .lg.beda { background:var(--c-beda); color:var(--c-beda-t); }
   .lg.cicil { background:var(--c-cicil); color:var(--c-cicil-t); }
+  .lg.dicek { background:var(--c-ok); color:var(--c-ok-t); }
 
   .wrap { flex:1 1 auto; min-height:0; overflow:auto; background:var(--card); }
   table { border-collapse:collapse; width:100%; font-size:.8rem; }
@@ -69,7 +72,34 @@
   td.cek { background:var(--c-nomor); color:var(--c-nomor-t); font-weight:700; }
   td.cicil { background:var(--c-cicil); color:var(--c-cicil-t); font-weight:700; }
   td.tbelum { background:var(--c-laporan); color:var(--c-laporan-t); font-weight:700; }
+  td.dicek { background:var(--c-ok); color:var(--c-ok-t); font-weight:700; }
   tr.tp { cursor:pointer; }
+  .ov { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:200; display:none; align-items:center; justify-content:center; padding:12px; }
+  .ov.show { display:flex; }
+  .md { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:10px; width:min(760px,100%); max-height:92vh; display:flex; flex-direction:column; box-shadow:0 10px 40px rgba(0,0,0,.4); }
+  .mh { display:flex; align-items:center; justify-content:space-between; padding:.65rem .9rem; border-bottom:1px solid var(--border); font-size:.95rem; }
+  .mx { border:0; background:transparent; color:var(--muted); font-size:1.1rem; cursor:pointer; padding:2px 8px; border-radius:6px; }
+  .mx:hover { background:rgba(127,127,127,.2); }
+  .mb { padding:.8rem .9rem; overflow:auto; font-size:.82rem; line-height:1.5; }
+  .mf { display:flex; gap:.5rem; flex-wrap:wrap; justify-content:flex-end; padding:.65rem .9rem; border-top:1px solid var(--border); }
+  .kv { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.2rem .9rem; margin-bottom:.7rem; }
+  .kv div span { color:var(--muted); font-size:.74rem; display:block; }
+  .chips { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:.7rem; }
+  .chip { border:1px solid var(--border); border-radius:8px; padding:.3rem .7rem; min-width:120px; }
+  .chip span { display:block; color:var(--muted); font-size:.72rem; }
+  .chip b { font-size:.95rem; font-variant-numeric:tabular-nums; }
+  .hint { border-radius:8px; padding:.5rem .7rem; margin-bottom:.7rem; background:var(--c-nomor); color:var(--c-nomor-t); }
+  .hint.ok { background:var(--c-ok); color:var(--c-ok-t); }
+  .hint.warn { background:var(--c-beda); color:var(--c-beda-t); }
+  .mt { width:100%; border-collapse:collapse; margin-bottom:.8rem; font-size:.8rem; }
+  .mt th { background:var(--pj); color:#fff; padding:.28rem .5rem; font-weight:600; text-align:center; position:static; border:0; }
+  .mt td { padding:.25rem .5rem; border-bottom:1px solid var(--cell-line); border-right:0; }
+  .mt tfoot td { position:static; border-top:2px solid var(--tot-fg); }
+  .mb label { display:block; font-weight:600; margin-bottom:.25rem; }
+  .mb textarea { width:100%; min-height:78px; resize:vertical; padding:.45rem .55rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text); font:inherit; outline:none; }
+  .mb textarea:focus { border-color:var(--pj); }
+  .btn-ok { background:#1b7a3d; color:#fff; } .btn-ok:hover { background:#14612f; }
+  .btn-w { background:#b45309; color:#fff; } .btn-w:hover { background:#92400e; }
   tr.det td { background:var(--c-cicil); color:var(--c-cicil-t); white-space:normal; padding:.35rem .75rem; font-size:.78rem; }
   tfoot td { position:sticky; bottom:0; z-index:4; background:var(--tot-bg); color:var(--tot-fg); font-weight:700; border-top:2px solid var(--tot-fg); }
   tfoot td.gap { background:var(--bg) !important; border-top:0 !important; }
@@ -122,6 +152,7 @@
     <option value="BELUM">Belum ada di Uang Masuk</option>
     <option value="CEK">Perlu dicek (nomor / nominal beda)</option>
     <option value="CICIL">Cicilan / dibayar sebagian (Tempo)</option>
+    <option value="DICEKOK">Sudah dicek &amp; lunas</option>
   </select>
   <input type="search" id="fQ" placeholder="Cari customer / faktur / sales / toko UM...">
   <span class="sp"></span>
@@ -131,6 +162,7 @@
 <div class="info" id="info">Memuat data…</div>
 <div class="wrap" id="wrap"><div class="msg">Memuat data…</div></div>
 <div class="pg" id="pg"></div>
+<div class="ov" id="mdl"><div class="md" id="mdBox"></div></div>
 <div id="toast"></div>
 
 <script>
@@ -139,7 +171,11 @@ const PAGE = 100;
 let allData = [], batalMap = {}, payMap = {}, invTotals = new Map();
 let cekUM = null, cekCache = null;
 let curList = [], curPage = 1, curMeta = null, curBy = false;
-const openRows = new Set();
+/* Tanda "sudah dicek & lunas" + catatan: disimpan di browser ini (localStorage), tidak mengubah data PJ / UM */
+const REV_KEY = 'pjum_review_v1';
+function loadReviews() { try { return JSON.parse(localStorage.getItem(REV_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function saveReviews() { try { localStorage.setItem(REV_KEY, JSON.stringify(reviews)); return true; } catch (e) { toast('Gagal menyimpan: penyimpanan browser tidak tersedia'); return false; } }
+let reviews = loadReviews();
 let loaded = false;
 
 const MINYAK_RE = /FITRI/i;
@@ -521,7 +557,21 @@ function buildFakturRows(pay, rows, byPay) {
       e.flag = !mt.sc.amtEq ? 'beda' : (!mt.sc.numExact ? 'nomor' : 'ok');
     } else e.flag = e.tk > um.last ? 'laporan' : 'belum';
   });
+  out.forEach(applyReview);
   return (isTmp && byPay) ? out.filter(e => e.inPer) : out;
+}
+/* Tanda dicek hanya berlaku selama angka faktur / pembayaran / status masih sama seperti saat ditandai. Kalau data berubah → muncul lagi di "Perlu dicek". */
+function revSig(e) { return [Math.round(e.tot), Math.round(e.paid !== undefined ? e.paid : (e.um ? e.um.tot : 0)), e.flag || ''].join('|'); }
+function applyReview(e) {
+  e.sig = revSig(e);
+  const rv = e.k ? reviews[e.k] : null;
+  e.rv = rv || null;
+  if (!rv || rv.st !== 'lunas') return;
+  if (rv.sig !== e.sig) { e.stale = true; if (e.ket) e.ket += ' ⚠ data berubah sejak dicek'; return; }
+  e.reviewed = rv; e.flagAsli = e.flag; e.ketAsli = e.ket;
+  e.flag = 'dicek';
+  if (e.sisa !== undefined) { e.sisaAsli = e.sisa; e.sisa = 0; }
+  e.ket = '✔ SUDAH DICEK — LUNAS' + (rv.note ? ' — ' + rv.note : '');
 }
 
 function computeList() {
@@ -544,6 +594,7 @@ function computeList() {
   else if (stat === 'BELUM') list = list.filter(e => e.flag === 'belum' || e.flag === 'laporan' || e.flag === 'tbelum');
   else if (stat === 'CEK') list = list.filter(e => e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih');
   else if (stat === 'CICIL') list = list.filter(e => e.flag === 'cicil');
+  else if (stat === 'DICEKOK') list = list.filter(e => e.flag === 'dicek');
   if (q) {
     const words = q.split(' ').filter(Boolean);
     const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -573,15 +624,16 @@ function render() {
   const list = computeList();
   curList = list;
   const T = $('fPay').value === 'TEMPO';
-  let sPJ = 0, sM = 0, sR = 0, sU = 0, sSisa = 0, nAda = 0, nBelum = 0, nCek = 0, nLunas = 0, nCicil = 0, nTB = 0;
+  let sPJ = 0, sM = 0, sR = 0, sU = 0, sSisa = 0, nAda = 0, nBelum = 0, nCek = 0, nLunas = 0, nCicil = 0, nTB = 0, nDicek = 0;
   list.forEach(e => {
     sPJ += e.tot;
     if (e.um) { nAda++; sM += e.um.mny || 0; sR += e.um.rpa || 0; sU += e.um.tot || 0; }
     if (e.flag === 'belum' || e.flag === 'laporan') nBelum++;
     if (e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih') nCek++;
+    if (e.flag === 'dicek') nDicek++;
     if (T) {
       if (e.sisa > 1) sSisa += e.sisa;
-      if (e.flag === 'cicil') nCicil++; else if (e.flag === 'tbelum') nTB++; else if (e.flag === 'ok' || e.flag === 'nomor') nLunas++;
+      if (e.flag === 'cicil') nCicil++; else if (e.flag === 'tbelum') nTB++; else if (e.flag === 'ok' || e.flag === 'nomor' || e.flag === 'dicek') nLunas++;
     }
   });
   const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
@@ -591,8 +643,9 @@ function render() {
     (curBy ? '<br>Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur yang dibayar pada periode terpilih (faktur boleh dari bulan lain). Kolom Total = pembayaran di periode ini; Sisa Piutang = sisa sampai data UM terakhir.' : '');
   else infoUM = ' · Ada di Uang Masuk: <b>' + nAda.toLocaleString('id-ID') + '</b> (Rp ' + Math.round(sU).toLocaleString('id-ID') + ') · Belum ada: <b>' + nBelum.toLocaleString('id-ID') + '</b> · Perlu dicek: <b>' + nCek.toLocaleString('id-ID') + '</b> · Laporan UM terakhir: <b>' + cekFmtIso(cekUM.last) + '</b>';
   const legend = T
-    ? '<span class="lg cicil">Biru = cicilan / dibayar sebagian</span><span class="lg beda">Oranye = kelebihan bayar</span><span class="lg nomor">Kuning = nomor UM beda ketik</span><span class="lg laporan">Abu-abu = belum bayar</span><span class="lg">Klik baris = rincian pembayaran</span>'
-    : '<span class="lg nomor">Kuning = nomor faktur UM beda ketik</span><span class="lg beda">Oranye = nominal UM beda (Customer &amp; Toko kuning = cek manual)</span><span class="lg belum">Merah muda = belum ada di UM</span><span class="lg laporan">Abu-abu = belum ada laporan UM</span>';
+    ? '<span class="lg cicil">Biru = cicilan / dibayar sebagian</span><span class="lg beda">Oranye = kelebihan bayar</span><span class="lg nomor">Kuning = nomor UM beda ketik</span><span class="lg laporan">Abu-abu = belum bayar</span><span class="lg dicek">Hijau = sudah dicek &amp; lunas</span><span class="lg">Klik baris = rincian, catatan &amp; tandai dicek</span>'
+    : '<span class="lg nomor">Kuning = nomor faktur UM beda ketik</span><span class="lg beda">Oranye = nominal UM beda (Customer &amp; Toko kuning = cek manual)</span><span class="lg belum">Merah muda = belum ada di UM</span><span class="lg laporan">Abu-abu = belum ada laporan UM</span><span class="lg dicek">Hijau ✔ = sudah dicek &amp; lunas</span><span class="lg">Klik baris = rincian &amp; catatan</span>';
+  if (nDicek) infoUM += ' · Sudah dicek &amp; lunas: <b>' + nDicek.toLocaleString('id-ID') + '</b>';
   info.innerHTML = 'Faktur: <b>' + list.length.toLocaleString('id-ID') + '</b> · Total PJ: <b>' + R(sPJ) + '</b>' + infoUM + '<span class="legend">' + legend + '</span>';
 
   if (!list.length) {
@@ -609,7 +662,8 @@ function render() {
     '<th class="gap"></th>' +
     '<th class="um">Tanggal</th><th class="um">No. Faktur UM</th><th class="um">Toko (UM)</th><th class="um">Minyak</th><th class="um">Rupa-Rupa</th><th class="um">Total</th>' +
     (T ? '<th class="um">Sisa Piutang</th><th class="um">Keterangan</th>' : '') + '</tr></thead><tbody>';
-  for (const e of list.slice(start, start + PAGE)) {
+  for (let ii = start; ii < Math.min(list.length, start + PAGE); ii++) {
+    const e = list[ii];
     const u = e.um;
     let tglC = '', noC = '', tokoC = '', mC = '', rC = '', tC = '', cls = '', txt = '';
     if (u) { tglC = pe(u.tgl); noC = pe(u.no); tokoC = pe(u.toko); mC = u.mny ? fmt(u.mny) : ''; rC = u.rpa ? fmt(u.rpa) : ''; tC = fmt(u.tot); }
@@ -618,10 +672,9 @@ function render() {
     const blank = cls;
     const totCls = (e.flag === 'beda' || e.flag === 'lebih') ? ' beda' : (e.flag === 'cicil' ? ' cicil' : blank);
     const nb = e.flag === 'beda' || e.flag === 'lebih';
-    const hasPays = T && e.pays && e.pays.length;
-    h += '<tr' + (hasPays ? ' class="tp" data-k="' + pe(e.k) + '" title="Klik untuk rincian pembayaran"' : '') + '>' +
+    h += '<tr class="tp" data-i="' + ii + '" title="Klik untuk rincian, catatan &amp; tandai sudah dicek">' +
       '<td class="c">' + pe(e.Tanggal) + '</td><td class="c">' + pe(e.no) + '</td><td>' + pe(e.produk) + '</td>' +
-      '<td class="r f">' + fmt(e.tot) + '</td><td class="c">' + pe(e.sales) + '</td><td' + (nb ? ' class="cek"' : '') + '>' + pe(e.cust) + '</td><td>' + pe(e.alamat) + '</td><td class="c">' + pe(e.kd) + '</td>' +
+      '<td class="r f">' + fmt(e.tot) + '</td><td class="c">' + pe(e.sales) + '</td><td' + (nb ? ' class="cek"' : '') + '>' + (e.reviewed ? '✔ ' : (e.rv && e.rv.note ? '📝 ' : '')) + pe(e.cust) + '</td><td>' + pe(e.alamat) + '</td><td class="c">' + pe(e.kd) + '</td>' +
       '<td class="gap"></td>' +
       '<td class="c' + blank + '">' + tglC + '</td>' +
       '<td class="c' + (e.flag === 'nomor' ? ' nomor' : blank) + '">' + noC + '</td>' +
@@ -630,16 +683,11 @@ function render() {
       '<td class="r b' + totCls + '">' + tC + '</td>';
     if (T) {
       const sc = e.flag === 'cicil' ? ' cicil' : (e.flag === 'tbelum' ? ' tbelum' : '');
-      const kc = e.flag === 'cicil' ? 'cicil' : (e.flag === 'lebih' ? 'beda' : (e.flag === 'tbelum' ? 'tbelum' : (e.flag === 'nomor' ? 'nomor' : '')));
+      const kc = e.flag === 'cicil' ? 'cicil' : (e.flag === 'lebih' ? 'beda' : (e.flag === 'tbelum' ? 'tbelum' : (e.flag === 'nomor' ? 'nomor' : (e.flag === 'dicek' ? 'dicek' : ''))));
       h += '<td class="r b' + sc + '">' + (e.sisa >= 1 ? fmt(e.sisa) : '') + '</td>' +
         '<td class="' + kc + '" title="' + pe(e.detail || '') + '">' + pe(e.ket || '') + '</td>';
     }
     h += '</tr>';
-    if (hasPays && openRows.has(e.k)) {
-      h += '<tr class="det"><td colspan="' + (9 + NU) + '"><b>Rincian pembayaran ' + pe(e.no) + '</b> — Total faktur ' + R(e.tot) + ' · ' +
-        e.pays.map(x => pe(cekFmtIso(x.tgl)) + ': <b>' + R(x.bayar) + '</b> (' + pe(x.src) + ')').join(' · ') +
-        ' · Terbayar ' + R(e.paid) + ' · ' + (e.sisa >= 1 ? 'Sisa <b>' + R(e.sisa) + '</b>' : 'Lunas') + '</td></tr>';
-    }
   }
   h += '</tbody><tfoot><tr><td colspan="3" style="text-align:left">TOTAL (' + list.length.toLocaleString('id-ID') + ' faktur, semua halaman)</td>' +
     '<td class="r">' + fmt(sPJ) + '</td><td colspan="4"></td><td class="gap"></td><td colspan="3"></td>' +
@@ -665,6 +713,73 @@ $('pg').addEventListener('click', e => {
   curPage = +b.dataset.p; render(); $('wrap').scrollTop = 0;
 });
 
+/* ===================== MODAL: RINCIAN, CATATAN & TANDA "SUDAH DICEK" ===================== */
+let mdItem = null;
+const CASH_KET = { ok: 'Cocok dengan Uang Masuk', nomor: 'Cocok — nomor faktur di UM beda ketik', beda: 'Nominal di UM beda dengan faktur', belum: 'Belum ada di Uang Masuk', laporan: 'Belum ada laporan UM untuk tanggal ini' };
+function openDetail(e) {
+  mdItem = e;
+  const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
+  const fl = e.flagAsli || e.flag;
+  const rv = e.k ? reviews[e.k] : null;
+  let pays = [];
+  if (e.pays) pays = e.pays.map(x => ({ tgl: cekFmtIso(x.tgl), src: x.src, mny: x.mny, rpa: x.rpa, bayar: x.bayar }));
+  else if (e.um) pays = [{ tgl: e.um.tgl, src: 'Cash Dropping' + (e.um.no && e.um.no !== e.k ? ' (no. UM ' + e.um.no + ')' : ''), mny: e.um.mny, rpa: e.um.rpa, bayar: e.um.tot }];
+  const paid = pays.reduce((a, x) => a + x.bayar, 0), sM = pays.reduce((a, x) => a + (x.mny || 0), 0), sR = pays.reduce((a, x) => a + (x.rpa || 0), 0);
+  const diff = paid - e.tot;
+  const status = e.ketAsli || e.ket || CASH_KET[fl] || '';
+  let hint = '', hcls = '';
+  if (Math.abs(diff) >= 1) {
+    if (diff > 0 && sR > 0 && Math.abs(sM - e.tot) < 1) {
+      hcls = 'warn'; hint = '<b>Kemungkinan penyebab:</b> pembayaran <b>Minyak saja = ' + R(sM) + '</b> sudah sama dengan total faktur. Kolom <b>Rupa-rupa ' + R(sR) + '</b> ikut terjumlah sehingga tampil "kelebihan bayar" — kemungkinan itu pembayaran faktur lain yang nomornya tertulis sama di UM. Cocokkan dengan nota asli, lalu tandai dicek bila memang sudah lunas.';
+    } else if (diff > 0) { hcls = 'warn'; hint = 'Total pembayaran lebih besar <b>' + R(diff) + '</b> dari faktur. Cocokkan dengan nota asli.'; }
+    else if (paid > 0) { hcls = 'warn'; hint = 'Pembayaran masih kurang <b>' + R(-diff) + '</b> dari faktur. Cocokkan dengan nota asli.'; }
+    else { hcls = 'warn'; hint = 'Belum ada pembayaran tercatat di Uang Masuk untuk faktur ini.'; }
+  } else { hcls = 'ok'; hint = 'Total pembayaran sama dengan total faktur.'; }
+  let rvInfo = '';
+  if (e.reviewed) rvInfo = '<div class="hint ok">✔ Sudah dicek &amp; lunas pada <b>' + pe(new Date(rv.at).toLocaleString('id-ID')) + '</b>. Faktur ini tidak lagi muncul di filter "Perlu dicek".</div>';
+  else if (e.stale) rvInfo = '<div class="hint warn">⚠ Faktur ini pernah ditandai dicek (' + pe(new Date(rv.at).toLocaleString('id-ID')) + '), tetapi data pembayaran/status berubah sejak itu. Periksa lagi, lalu tandai ulang.</div>';
+  const rows = pays.length ? pays.map(x => '<tr><td style="text-align:center">' + pe(x.tgl) + '</td><td>' + pe(x.src) + '</td><td style="text-align:right">' + (x.mny ? fmt(x.mny) : '') + '</td><td style="text-align:right">' + (x.rpa ? fmt(x.rpa) : '') + '</td><td style="text-align:right"><b>' + fmt(x.bayar) + '</b></td></tr>').join('')
+    : '<tr><td colspan="5" style="text-align:center;color:var(--muted)">Belum ada pembayaran tercatat</td></tr>';
+  const canMark = !!e.k;
+  $('mdBox').innerHTML =
+    '<div class="mh"><b>Rincian faktur ' + pe(e.no) + '</b><button type="button" class="mx" data-act="close" title="Tutup">✕</button></div>' +
+    '<div class="mb">' +
+      '<div class="kv"><div><span>Customer</span>' + pe(e.cust) + '</div><div><span>Alamat</span>' + pe(e.alamat) + '</div><div><span>Tanggal faktur</span>' + pe(e.Tanggal) + '</div>' +
+      '<div><span>Sales</span>' + pe(e.sales) + '</div><div><span>Produk</span>' + pe(e.produk) + '</div><div><span>Kd Customer</span>' + pe(e.kd) + '</div></div>' +
+      '<div class="chips"><div class="chip"><span>Total faktur</span><b>' + R(e.tot) + '</b></div><div class="chip"><span>Total pembayaran (UM)</span><b>' + R(paid) + '</b></div>' +
+      '<div class="chip"><span>Selisih</span><b>' + (Math.abs(diff) < 1 ? 'Rp 0' : (diff > 0 ? '+' : '−') + R(Math.abs(diff))) + '</b></div><div class="chip"><span>Status sistem</span><b style="font-size:.8rem">' + pe(status) + '</b></div></div>' +
+      rvInfo + '<div class="hint ' + hcls + '">' + hint + '</div>' +
+      '<table class="mt"><thead><tr><th>Tanggal</th><th>Sumber</th><th>Minyak</th><th>Rupa-rupa</th><th>Total</th></tr></thead><tbody>' + rows + '</tbody>' +
+      (pays.length > 1 ? '<tfoot><tr><td colspan="2"><b>Jumlah</b></td><td style="text-align:right"><b>' + fmt(sM) + '</b></td><td style="text-align:right"><b>' + (sR ? fmt(sR) : '') + '</b></td><td style="text-align:right"><b>' + fmt(paid) + '</b></td></tr></tfoot>' : '') + '</table>' +
+      '<label for="mNote">Catatan (mis. hasil cek nota asli)</label><textarea id="mNote" placeholder="Contoh: Cek nota asli — titip 20/10 74.200, 03/11 150.000, 04/11 200.000. Lunas. Rupa-rupa 130.500 bukan faktur ini.">' + pe(rv && rv.note ? rv.note : '') + '</textarea>' +
+    '</div>' +
+    '<div class="mf">' +
+      '<button type="button" class="btn btn-g" data-act="close">Tutup</button>' +
+      '<button type="button" class="btn btn-g" data-act="note"' + (canMark ? '' : ' disabled') + '>💾 Simpan catatan</button>' +
+      (e.reviewed ? '<button type="button" class="btn btn-w" data-act="unmark">↩ Batalkan tanda dicek</button>' : '<button type="button" class="btn btn-ok" data-act="ok"' + (canMark ? '' : ' disabled') + '>✔ Sudah dicek &amp; Lunas</button>') +
+    '</div>';
+  $('mdl').classList.add('show');
+}
+function closeDetail() { $('mdl').classList.remove('show'); mdItem = null; }
+function reviewAct(act) {
+  const e = mdItem; if (!e || !e.k) return;
+  const note = $('mNote').value.trim(), old = reviews[e.k] || {};
+  if (act === 'ok') reviews[e.k] = { st: 'lunas', note, at: Date.now(), sig: e.sig, no: e.no, cust: e.cust };
+  else if (act === 'note') { if (!note && !old.st) { toast('Catatan masih kosong'); return; } reviews[e.k] = Object.assign({}, old, { note, st: old.st || 'note', at: old.at || Date.now(), no: e.no, cust: e.cust }); if (!note && old.st === 'note') delete reviews[e.k]; }
+  else if (act === 'unmark') reviews[e.k] = Object.assign({}, old, { st: 'note', note, no: e.no, cust: e.cust });
+  if (!saveReviews()) return;
+  closeDetail();
+  const top = $('wrap').scrollTop; render(); $('wrap').scrollTop = top;
+  toast(act === 'ok' ? 'Ditandai sudah dicek & lunas' : act === 'unmark' ? 'Tanda dicek dibatalkan' : 'Catatan disimpan');
+}
+$('mdl').addEventListener('click', ev => {
+  if (ev.target === $('mdl')) return closeDetail();
+  const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
+  if (b.dataset.act === 'close') closeDetail(); else reviewAct(b.dataset.act);
+});
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('mdl').classList.contains('show')) closeDetail(); });
+window.addEventListener('storage', ev => { if (ev.key === REV_KEY) { reviews = loadReviews(); render(); } });
+
 /* ===================== EVENT ===================== */
 function refilter() { curPage = 1; render(); }
 function syncBasis() {
@@ -678,9 +793,7 @@ $('fPay').addEventListener('change', () => { syncBasis(); refilter(); });
 ['fBasis', 'fProd', 'fStat'].forEach(id => $(id).addEventListener('change', refilter));
 $('wrap').addEventListener('click', e => {
   const tr = e.target.closest('tr.tp'); if (!tr) return;
-  const k = tr.dataset.k;
-  if (openRows.has(k)) openRows.delete(k); else openRows.add(k);
-  const top = $('wrap').scrollTop; render(); $('wrap').scrollTop = top;
+  const x = curList[+tr.dataset.i]; if (x) openDetail(x);
 });
 $('fSales').addEventListener('change', refilter);
 $('fMonth').addEventListener('change', () => {
@@ -778,6 +891,7 @@ function buildSubWorkbook(ExcelJS, c) {
     if (c.isTmp && e.flag === 'cicil') [iTot, iSisa, N].forEach(ci => { row.getCell(ci).fill = fill('FFE0E7FF'); });
     if (c.isTmp && e.flag === 'tbelum') row.getCell(N).fill = fill('FFEEEEEE');
     if (c.isTmp && e.flag === 'lebih') row.getCell(N).fill = fill('FFFFCC80');
+    if (c.isTmp && e.flag === 'dicek') row.getCell(N).fill = fill('FFC8E6C9');
   });
   const tv = ['TOTAL (' + c.list.length.toLocaleString('id-ID') + ' faktur)', '', '', sumTot, '', '', '', '', '', '', '', '', c.um ? sMny : '', c.um ? sRpa : '', c.um ? sUM : ''];
   if (c.isTmp) tv.push(c.um ? sSisa : '', '');
