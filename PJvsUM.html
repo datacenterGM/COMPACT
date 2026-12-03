@@ -264,7 +264,7 @@ function cekFmtIso(s) {
 function cekBuildUM(v) {
   const recs = v && Array.isArray(v.records) ? v.records : [];
   if (!recs.length) return null;
-  const dropRecs = new Map(), piut = new Map();
+  const dropRecs = new Map(), piut = new Map(), precs = [];
   let last = '';
   recs.forEach(r => {
     const k = String(r.no_faktur || '').trim().toUpperCase(); if (!k) return;
@@ -278,6 +278,7 @@ function cekBuildUM(v) {
       let px = e.pays.find(x => x.tgl === d);        // pembayaran di tanggal yang sama digabung
       if (!px) { px = { tgl: d, bayar: 0, mny: 0, rpa: 0 }; e.pays.push(px); }
       px.bayar += pb; px.mny += pm; px.rpa += pr;
+      precs.push({ k, tgl: d, bayar: pb, mny: pm, rpa: pr, toko: r.nama_toko || '', sales: r.sales || '', ket: r.status ? String(r.status) : '' });
       if (r.status) e.ket = String(r.status);
       piut.set(k, e);
     } else {
@@ -287,7 +288,7 @@ function cekBuildUM(v) {
       dropRecs.set(k, a);
     }
   });
-  return { dropRecs, piut, last, n: recs.length, at: v.updatedAt || 0 };
+  return { dropRecs, piut, precs, moved: [], last, n: recs.length, at: v.updatedAt || 0 };
 }
 function cekPJFak() {
   const m = new Map();
@@ -326,6 +327,47 @@ function cekDays(a, b) {
   const pa = /^(\d{4})-(\d{2})-(\d{2})/.exec(a || ''), pb = /^(\d{4})-(\d{2})-(\d{2})/.exec(b || '');
   if (!pa || !pb) return 999;
   return Math.abs(Date.UTC(+pa[1], +pa[2] - 1, +pa[3]) - Date.UTC(+pb[1], +pb[2] - 1, +pb[3])) / 864e5;
+}
+/* Pembayaran Piutang di UM dicocokkan lewat nomor faktur. Kalau nama toko di UM TIDAK sama dengan customer faktur itu (nomor salah ketik / terpakai toko lain),
+   pembayaran dipindahkan ke faktur PJ toko yang benar (nama mirip, sisa tagihan = nominal bayar). Kalau tidak ada kandidat yang pasti, dibiarkan seperti semula. */
+function aggPiut(list) {
+  const piut = new Map();
+  list.forEach(r => {
+    const e = piut.get(r.k) || { bayar: 0, tgl: r.tgl, toko: r.toko, sales: r.sales, ket: '', mny: 0, rpa: 0, pays: [] };
+    e.bayar += r.bayar; e.mny += r.mny; e.rpa += r.rpa;
+    if (r.tgl && r.tgl < e.tgl) e.tgl = r.tgl;
+    const mv = r.mv || '';
+    let px = e.pays.find(x => x.tgl === r.tgl && x.mv === mv);
+    if (!px) { px = { tgl: r.tgl, bayar: 0, mny: 0, rpa: 0, mv }; e.pays.push(px); }
+    px.bayar += r.bayar; px.mny += r.mny; px.rpa += r.rpa;
+    if (r.ket) e.ket = r.ket;
+    piut.set(r.k, e);
+  });
+  return piut;
+}
+function buildPiut(um, pj) {
+  const recs = um.precs || [], keep = [], mism = [], own = new Map(), moved = [];
+  recs.forEach(r => {
+    const c = pj.get(r.k), rn = cekNorm(r.toko), rc = cekCore(r.toko);
+    if (c && rn && c.nm && cekSimN(c.nm, c.cr, rn, rc) === 0) mism.push(r); else keep.push(r);
+  });
+  keep.forEach(r => own.set(r.k, (own.get(r.k) || 0) + r.bayar));
+  mism.forEach(r => {
+    const rn = cekNorm(r.toko), rc = cekCore(r.toko), rs = cekNorm(r.sales);
+    let best = null, bs = -1;
+    pj.forEach(c => {
+      if (c.k === r.k || (c.nCash > 0 && c.nOther === 0) || (c.tk && r.tgl && c.tk > String(r.tgl).slice(0, 10))) return;
+      const ns = cekSimN(c.nm, c.cr, rn, rc); if (!ns) return;
+      const rem = c.tot - (own.get(c.k) || 0);
+      if (!(Math.abs(rem - r.bayar) < 1 || Math.abs(c.tot - r.bayar) < 1)) return;
+      const sc = ns + (rs && c.cs && rs.includes(c.cs) ? 0.5 : 0) - Math.min(cekDays(c.tk, r.tgl), 365) / 1000;
+      if (sc > bs) { bs = sc; best = c; }
+    });
+    if (best) { own.set(best.k, (own.get(best.k) || 0) + r.bayar); moved.push(Object.assign({}, r, { k: best.k, mv: r.k })); }
+    else keep.push(r);
+  });
+  um.moved = moved;
+  return aggPiut(keep.concat(moved));
 }
 function cekUnits(um) {
   const units = []; let uid = 0;
@@ -402,6 +444,7 @@ function computeMatches() {
   cekCache = null;
   if (!cekUM) return;
   const pj0 = cekPJFak(), units0 = cekUnits(cekUM);
+  cekUM.piut = buildPiut(cekUM, pj0);
   const cashC0 = [], otherC0 = [];
   pj0.forEach(e => { if (Math.abs(e.tot) < 1) return; (e.nCash > 0 && e.nOther === 0 ? cashC0 : otherC0).push(e); });
   const used0 = new Set();
@@ -502,7 +545,8 @@ function tempoPay(e, um, m1, m2, byPay) {
     o.bayar += bayar; o.mny += mny; o.rpa += rpa;
   };
   const p = um.piut.get(e.k);
-  if (p) p.pays.forEach(x => add(x.tgl, x.bayar, x.mny, x.rpa, 'Piutang Tempo'));
+  const mvp = p ? p.pays.find(x => x.mv) : null;
+  if (p) p.pays.forEach(x => add(x.tgl, x.bayar, x.mny, x.rpa, 'Piutang Tempo' + (x.mv ? ' (nomor di UM: ' + x.mv + ')' : '')));
   const mt = (m1 && m1.get(e.k)) || (m2 && m2.get(e.k));
   if (mt) add(mt.u.tgl, mt.u.bayar, mt.u.mny, mt.u.rpa, 'Cash Dropping');
   const pays = [...pm.values()].sort((a, b) => a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : 0);
@@ -515,16 +559,16 @@ function tempoPay(e, um, m1, m2, byPay) {
   e.detail = pays.map(x => cekFmtIso(x.tgl) + ' Rp ' + R(x.bayar) + (x.src === 'Cash Dropping' ? ' (Dropping)' : '')).join(' + ');
   if (sel.length) {
     const last = sel[sel.length - 1];
-    e.um = { tgl: cekFmtIso(last.tgl), no: (!p && mt) ? mt.u.fk0 : e.k, toko: (p && p.toko) || (mt && mt.u.toko) || '',
+    e.um = { tgl: cekFmtIso(last.tgl), no: mvp ? mvp.mv : ((!p && mt) ? mt.u.fk0 : e.k), toko: (p && p.toko) || (mt && mt.u.toko) || '',
       mny: sel.reduce((a, x) => a + x.mny, 0), rpa: sel.reduce((a, x) => a + x.rpa, 0), tot: sel.reduce((a, x) => a + x.bayar, 0) };
   }
   if (!pays.length) { e.flag = 'tbelum'; e.ket = 'BELUM BAYAR'; }
   else if (e.sisa > 1) { e.flag = 'cicil'; e.ket = (pays.length > 1 ? 'CICILAN ' + pays.length + '×' : 'DIBAYAR SEBAGIAN') + ' — sisa Rp ' + R(e.sisa); }
   else if (e.sisa < -1) { e.flag = 'lebih'; e.ket = 'KELEBIHAN BAYAR Rp ' + R(-e.sisa); }
   else {
-    const typo = !p && mt && !mt.sc.numExact;
+    const typo = !!mvp || (!p && mt && !mt.sc.numExact);
     e.flag = typo ? 'nomor' : 'ok';
-    e.ket = (pays.length > 1 ? 'LUNAS (' + pays.length + '× bayar)' : 'LUNAS') + (typo ? ' — nomor di UM: ' + mt.u.fk0 : '');
+    e.ket = (pays.length > 1 ? 'LUNAS (' + pays.length + '× bayar)' : 'LUNAS') + (typo ? ' — nomor di UM: ' + (mvp ? mvp.mv : mt.u.fk0) : '');
   }
 }
 
@@ -645,6 +689,7 @@ function render() {
   const legend = T
     ? '<span class="lg cicil">Biru = cicilan / dibayar sebagian</span><span class="lg beda">Oranye = kelebihan bayar</span><span class="lg nomor">Kuning = nomor UM beda ketik</span><span class="lg laporan">Abu-abu = belum bayar</span><span class="lg dicek">Hijau = sudah dicek &amp; lunas</span><span class="lg">Klik baris = rincian, catatan &amp; tandai dicek</span>'
     : '<span class="lg nomor">Kuning = nomor faktur UM beda ketik</span><span class="lg beda">Oranye = nominal UM beda (Customer &amp; Toko kuning = cek manual)</span><span class="lg belum">Merah muda = belum ada di UM</span><span class="lg laporan">Abu-abu = belum ada laporan UM</span><span class="lg dicek">Hijau ✔ = sudah dicek &amp; lunas</span><span class="lg">Klik baris = rincian &amp; catatan</span>';
+  if (T && cekUM && cekUM.moved && cekUM.moved.length) infoUM += ' · Nomor UM salah ketik, dipindah otomatis ke faktur toko yang benar: <b>' + cekUM.moved.length + '</b>';
   if (nDicek) infoUM += ' · Sudah dicek &amp; lunas: <b>' + nDicek.toLocaleString('id-ID') + '</b>';
   info.innerHTML = 'Faktur: <b>' + list.length.toLocaleString('id-ID') + '</b> · Total PJ: <b>' + R(sPJ) + '</b>' + infoUM + '<span class="legend">' + legend + '</span>';
 
