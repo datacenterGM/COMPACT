@@ -288,7 +288,7 @@ function cekBuildUM(v) {
       let px = e.pays.find(x => x.tgl === d);        // pembayaran di tanggal yang sama digabung
       if (!px) { px = { tgl: d, bayar: 0, mny: 0, rpa: 0 }; e.pays.push(px); }
       px.bayar += pb; px.mny += pm; px.rpa += pr;
-      precs.push({ k, tgl: d, bayar: pb, mny: pm, rpa: pr, toko: r.nama_toko || '', sales: r.sales || '', ket: r.status ? String(r.status) : '', ka: r.no_faktur_asli || '', kn: r.koreksi_note || '' });
+      precs.push({ k, tgl: d, bayar: pb, mny: pm, rpa: pr, toko: r.nama_toko || '', sales: r.sales || '', ket: r.status ? String(r.status) : '', ka: r.no_faktur_asli || '', kn: r.koreksi_note || '', alamat: r.alamat || '', tf: r.tgl_faktur || '' });
       if (r.status) e.ket = String(r.status);
       piut.set(k, e);
     } else {
@@ -355,29 +355,63 @@ function aggPiut(list) {
   });
   return piut;
 }
+function isoFromDMY(t) {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(String(t || '')); if (!m) return '';
+  return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+}
+/* Pencocokan pembayaran Piutang (UM) ke faktur Tempo (PJ) — IDENTITAS dulu, nomor faktur hanya salah satu petunjuk.
+   Skor: nama toko (wajib mirip) + alamat + sales + tanggal faktur + nominal + jenis produk (+ bonus kecil bila nomor sama).
+   Pembayaran HANYA pindah dari nomor yang tertulis di UM bila ada bukti kuat (tanggal faktur sama / nominal pas faktur / pas sisa tagihan).
+   Pembayaran tak terpetakan tetap di nomornya (muncul sebagai anomali), tidak ditebak. */
 function buildPiut(um, pj) {
-  const recs = um.precs || [], keep = [], mism = [], own = new Map(), moved = [];
-  recs.forEach(r => {
-    const c = pj.get(r.k), rn = cekNorm(r.toko), rc = cekCore(r.toko);
-    if (c && rn && c.nm && cekSimN(c.nm, c.cr, rn, rc) === 0) mism.push(r); else keep.push(r);
-  });
-  keep.forEach(r => own.set(r.k, (own.get(r.k) || 0) + r.bayar));
-  mism.forEach(r => {
-    const rn = cekNorm(r.toko), rc = cekCore(r.toko), rs = cekNorm(r.sales);
-    let best = null, bs = -1;
-    pj.forEach(c => {
-      if (c.k === r.k || (c.nCash > 0 && c.nOther === 0) || (c.tk && r.tgl && c.tk > String(r.tgl).slice(0, 10))) return;
-      const ns = cekSimN(c.nm, c.cr, rn, rc); if (!ns) return;
-      const rem = c.tot - (own.get(c.k) || 0);
-      if (!(Math.abs(rem - r.bayar) < 1)) return;
-      const sc = ns + (rs && c.cs && rs.includes(c.cs) ? 0.5 : 0) - Math.min(cekDays(c.tk, r.tgl), 365) / 1000;
-      if (sc > bs) { bs = sc; best = c; }
+  const recs = um.precs || [], moved = [];
+  const tempo = []; pj.forEach(c => { if (!(c.nCash > 0 && c.nOther === 0)) tempo.push(c); });
+  const groups = new Map();
+  tempo.forEach(c => { let g = groups.get(c.nm); if (!g) groups.set(c.nm, g = { nm: c.nm, cr: c.cr, list: [] }); g.list.push(c); });
+  const nameCache = new Map();
+  const cands = (rn, rc) => {
+    let v = nameCache.get(rn); if (v) return v;
+    v = []; groups.forEach(g => { const ns = cekSimN(g.nm, g.cr, rn, rc); if (ns > 0) g.list.forEach(c => v.push({ c, ns })); });
+    nameCache.set(rn, v); return v;
+  };
+  const cmp = (x, y) => x < y ? -1 : x > y ? 1 : 0;
+  const rem = new Map(); tempo.forEach(c => rem.set(c.k, c.tot));
+  const pairs = [];
+  recs.forEach((r, i) => {
+    if (!(r.bayar > 0)) return;
+    const rn = cekNorm(r.toko), rc = cekCore(r.toko); if (!rn) return;
+    const tf = isoFromDMY(r.tf), al = cekNorm(r.alamat), rs = cekNorm(r.sales), pm = r.mny > 0, pr = r.rpa > 0;
+    cands(rn, rc).forEach(cd => {
+      const c = cd.c;
+      if (c.tk && r.tgl && c.tk > String(r.tgl).slice(0, 10)) return;            // pembayaran tidak mungkin sebelum faktur
+      let sc = cd.ns * 40;
+      if (r.k === c.k) sc += 25;
+      if (al && c.al && cekSimN(c.al, '', al, '', 0.75) >= 0.8) sc += 15;
+      if (rs && c.cs && (rs === c.cs || rs.includes(c.cs) || c.cs.includes(rs))) sc += 10;
+      const tfEq = !!(tf && c.tk && tf === c.tk);
+      if (tf && c.tk) sc += tfEq ? 25 : -15;
+      const exact = Math.abs(r.bayar - c.tot) < 1;
+      if (exact) sc += 20;
+      if (pm === (c.mny > 0) && pr === (c.rpa > 0)) sc += 10; else if ((pm && !(c.mny > 0)) || (pr && !(c.rpa > 0))) sc -= 10;
+      pairs.push({ i, c, sc, strong: tfEq || exact });
     });
-    if (best) { own.set(best.k, (own.get(best.k) || 0) + r.bayar); moved.push(Object.assign({}, r, { k: best.k, mv: r.k })); }
-    else keep.push(r);
+  });
+  pairs.sort((a, b) => (b.sc - a.sc) || cmp(a.c.tk, b.c.tk) || cmp(recs[a.i].tgl, recs[b.i].tgl) || (a.i - b.i));
+  const asg = new Array(recs.length).fill(null);
+  pairs.forEach(p => {
+    if (asg[p.i]) return;
+    const r = recs[p.i], rm = rem.get(p.c.k);
+    if (r.bayar > rm + 1) return;                                                   // tidak muat di sisa tagihan faktur itu
+    if (p.c.k !== r.k && !(p.strong || Math.abs(r.bayar - rm) < 1)) return;         // pindah dari nomor tertulis → wajib bukti kuat
+    asg[p.i] = p.c; rem.set(p.c.k, rm - r.bayar);
+  });
+  const out = recs.map((r, i) => {
+    const c = asg[i];
+    if (c && c.k !== r.k) { const m = Object.assign({}, r, { k: c.k, mv: r.k }); moved.push(m); return m; }
+    return r;
   });
   um.moved = moved;
-  return aggPiut(keep.concat(moved));
+  return aggPiut(out);
 }
 function cekUnits(um) {
   const units = []; let uid = 0;
