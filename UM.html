@@ -454,6 +454,23 @@
     .modal p { color: var(--muted); margin-bottom: 20px; font-size: 0.9rem; }
     .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
 
+    .rin-row { cursor: pointer; }
+    .rin-row:hover td { background: var(--card2); }
+    .kor-mark { color: var(--accent); font-size: 0.8rem; margin-left: 4px; }
+    .kor-box { max-width: 680px !important; max-height: 92vh; overflow: auto; }
+    .kor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-bottom: 12px; }
+    .kor-grid label, .kor-note label { display: block; font-size: 0.74rem; color: var(--muted); margin-bottom: 3px; }
+    .kor-in { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card2); color: var(--text); font: inherit; font-size: 0.9rem; outline: none; }
+    .kor-in:focus { border-color: var(--accent); }
+    .kor-ro { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px 14px; padding: 10px 12px; margin-bottom: 12px; border: 1px dashed var(--border); border-radius: 10px; font-size: 0.82rem; }
+    .kor-ro span { display: block; color: var(--muted); font-size: 0.72rem; }
+    .kor-hist { margin: 12px 0 0; font-size: 0.8rem; }
+    .kor-hist h4 { font-size: 0.82rem; margin-bottom: 6px; }
+    .kor-hist .it { padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--card2); border-radius: 6px; margin-bottom: 6px; }
+    .kor-hist .it small { color: var(--muted); display: block; }
+    .kor-modal-actions { margin-top: 14px; }
+    @media (max-width: 600px) { .kor-grid { grid-template-columns: 1fr; } }
+
     .progress-bar {
       height: 6px; background: var(--card2); border-radius: 3px;
       overflow: hidden; margin-top: 10px; display: none;
@@ -1088,6 +1105,10 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="korModal" onclick="if(event.target===this) closeKoreksi()">
+    <div class="modal kor-box" role="dialog" aria-modal="true" id="korBody"></div>
+  </div>
+
   <div class="toast error" id="toast"></div>
 
   <script>
@@ -1578,7 +1599,8 @@
             no_faktur: f, nama_toko: x.toko || '', alamat: x.alamat || '', sales: x.sales || '',
             tagihan: +x.tagihan || 0,
             minyak_cash: mC, minyak_tf: mT, rupa_cash: rC, rupa_tf: rT, total_bayar: mC + mT + rC + rT,
-            status: x.ket || '', tgl_faktur: x.tglFaktur || '', jt: x.jt || ''
+            status: x.ket || '', tgl_faktur: x.tglFaktur || '', jt: x.jt || '',
+            ...((x.koreksi && x.koreksi.orig && x.koreksi.hist && x.koreksi.hist.length) ? { no_faktur_asli: x.koreksi.orig.faktur !== f ? x.koreksi.orig.faktur : '', koreksi_at: x.koreksi.hist[x.koreksi.hist.length - 1].at, koreksi_note: x.koreksi.hist[x.koreksi.hist.length - 1].note || '' } : {})
           });
         }
       }
@@ -3279,6 +3301,7 @@ function toggleMenu(e) {
         }), {mc:0,mt:0,rc:0,rt:0,tag:0,n:0});
         _fcSet(sig, rows, sum);
       }
+      _rinRows = rows;
       if (!rows.length) {
         const hasTxns = (key === 'all' || key === 'multi')
           ? rinKeys().some(k => (store[k]?.days||[]).some(d => d.txns && d.txns.length))
@@ -3298,12 +3321,12 @@ function toggleMenu(e) {
       const start = (pagState.rincian.page - 1) * pagState.rincian.size;
       const pageRows = rows.slice(start, start + pagState.rincian.size);
 
-      let html = pageRows.map((x,i) => `<tr>
+      let html = pageRows.map((x,i) => `<tr class="rin-row" data-ri="${start + i}" title="Klik untuk edit data / lihat riwayat perubahan">
         <td class="center">${start + i + 1}</td>
         <td class="text-left">${esc(x.tgl)}</td>
         <td class="text-left">${ketBadge(getDisplayKet(x))}</td>
         <td class="text-left">${esc(x.sales) || '—'}</td>
-        <td class="text-left">${esc(x.faktur)}</td>
+        <td class="text-left">${esc(x.faktur)}${x.koreksi ? ' <span class="kor-mark" title="Data ini pernah dikoreksi">✎</span>' : ''}</td>
         <td class="text-left">${esc(x.toko)}</td>
         <td class="text-left">${esc(x.alamat)}</td>
         <td class="text-left">${esc(x.tglFaktur) || '—'}</td>
@@ -3667,6 +3690,7 @@ function toggleMenu(e) {
         const prev = store[yearMonth];
         store[yearMonth] = { label, days };
         _loadedMonths.add(yearMonth);              // P1: sudah di RAM
+        try { const nK = await applyKoreksi(yearMonth); if (nK) setTimeout(() => toast(`${nK} koreksi data diterapkan ulang setelah upload`), 1200); } catch (e) { console.warn('[koreksi] terapkan ulang gagal', e); }
         markStoreDirty();                          // perbaikan #3
         try {
           await saveMonthAsync(yearMonth);         // perbaikan #1
@@ -4503,6 +4527,129 @@ function toggleMenu(e) {
       renderManage();
       e.target.value = '';
     }
+
+    // ===================== KOREKSI DATA UANG MASUK (edit dari Rincian Harian) =====================
+    // Yang boleh diubah: No. faktur, Nama toko, Alamat, Sales. Nominal tidak bisa diubah (total harian tetap sesuai Excel).
+    // Setiap perubahan wajib catatan; tanggal & waktu perubahan tersimpan di riwayat. Koreksi juga disimpan terpisah (IDB 'koreksi')
+    // supaya otomatis diterapkan ulang bila file Excel bulan itu di-upload ulang.
+    let _rinRows = [];
+    let _korX = null;
+    const KOR_F = [['faktur', 'No. faktur'], ['toko', 'Nama toko'], ['alamat', 'Alamat'], ['sales', 'Sales']];
+    const KOR_AMT = ['tagihan', 'mCash', 'mTf', 'rCash', 'rTf'];
+    function korFind(x) {
+      for (const mk of Object.keys(store)) for (const d of (store[mk].days || [])) if ((d.txns || []).includes(x)) return { mk, tgl: d.tgl };
+      return null;
+    }
+    async function korLoadDB() { try { const v = await idbGet('koreksi'); return (v && v.items && typeof v.items === 'object') ? v : { v: 1, items: {} }; } catch (e) { return { v: 1, items: {} }; } }
+    async function korSaveDB(db) { await idbSet('koreksi', db); }
+    function korPick(x, fields) { const o = {}; fields.forEach(f => { o[f] = (f === 'faktur' || f === 'toko' || f === 'alamat' || f === 'sales') ? String(x[f] == null ? '' : x[f]) : (+x[f] || 0); }); return o; }
+    async function applyKoreksi(mk) {
+      const db = await korLoadDB(); let n = 0;
+      const items = Object.values(db.items).filter(it => it.mk === mk);
+      for (const it of items) {
+        for (const d of (store[mk]?.days || [])) {
+          if (d.tgl !== it.tgl) continue;
+          const x = (d.txns || []).find(t => !t.koreksi && t.section === it.section &&
+            KOR_F.every(([f]) => String(t[f] == null ? '' : t[f]) === it.orig[f]) && KOR_AMT.every(f => (+t[f] || 0) === it.amt[f]));
+          if (x) { KOR_F.forEach(([f]) => { x[f] = it.now[f]; }); delete x._search; x.koreksi = { id: it.id, orig: it.orig, hist: it.hist }; n++; break; }
+        }
+      }
+      if (n) markStoreDirty();
+      return n;
+    }
+    function openKoreksi(x) {
+      _korX = x;
+      const k = x.koreksi, R = v => fmt(+v || 0);
+      const hist = k && k.hist ? k.hist.slice().reverse() : [];
+      const histHtml = hist.length ? '<div class="kor-hist"><h4>Riwayat perubahan</h4>' + hist.map(h =>
+        '<div class="it"><small>' + esc(new Date(h.at).toLocaleString('id-ID')) + '</small>' +
+        h.ch.map(c => esc((KOR_F.find(f => f[0] === c.f) || [0, c.f])[1]) + ': <b>' + esc(c.dari || '—') + '</b> → <b>' + esc(c.ke || '—') + '</b>').join('<br>') +
+        (h.note ? '<br><i>Catatan: ' + esc(h.note) + '</i>' : '') + '</div>').join('') + '</div>' : '';
+      document.getElementById('korBody').innerHTML =
+        '<h3>Edit data Uang Masuk</h3>' +
+        '<p style="margin-bottom:12px">Hanya No. faktur, Nama toko, Alamat, dan Sales yang bisa diubah. Nominal mengikuti Excel.</p>' +
+        '<div class="kor-ro"><div><span>Tanggal laporan</span>' + esc(x.tgl) + '</div><div><span>Section</span>' + (x.section === 'PIUTANG' ? 'Piutang' : 'Dropping') + '</div><div><span>Tgl faktur</span>' + esc(x.tglFaktur || '—') + '</div>' +
+        '<div><span>Tagihan</span>' + R(x.tagihan) + '</div><div><span>Minyak (cash / TF)</span>' + R(x.mCash) + ' / ' + R(x.mTf) + '</div><div><span>Rupa-rupa (cash / TF)</span>' + R(x.rCash) + ' / ' + R(x.rTf) + '</div></div>' +
+        '<div class="kor-grid">' +
+          '<div><label for="kFaktur">No. faktur</label><input class="kor-in" id="kFaktur" value="' + esc(x.faktur) + '"></div>' +
+          '<div><label for="kToko">Nama toko</label><input class="kor-in" id="kToko" value="' + esc(x.toko) + '"></div>' +
+          '<div><label for="kAlamat">Alamat</label><input class="kor-in" id="kAlamat" value="' + esc(x.alamat) + '"></div>' +
+          '<div><label for="kSales">Sales</label><input class="kor-in" id="kSales" value="' + esc(x.sales) + '"></div>' +
+        '</div>' +
+        '<div class="kor-note"><label for="kNote">Catatan perubahan (wajib) — mis. "Salah ketik nomor, seharusnya milik Toko Rejo, dicek nota asli"</label><textarea class="kor-in" id="kNote" rows="2"></textarea></div>' +
+        histHtml +
+        '<div class="modal-actions kor-modal-actions">' +
+          '<button class="btn btn-ghost" onclick="closeKoreksi()">Batal</button>' +
+          (k ? '<button class="btn btn-ghost" onclick="revertKoreksi()">↩ Kembalikan ke data asli</button>' : '') +
+          '<button class="btn btn-primary" onclick="saveKoreksi()">Simpan perubahan</button>' +
+        '</div>';
+      document.getElementById('korModal').classList.add('show');
+      setTimeout(() => { const el = document.getElementById('kFaktur'); if (el) el.focus(); }, 50);
+    }
+    function closeKoreksi() { document.getElementById('korModal').classList.remove('show'); _korX = null; }
+    async function korPersist(mk, db) {
+      markStoreDirty();
+      await saveMonthAsync(mk);
+      if (db) await korSaveDB(db);
+      bridgeSync([mk], []);
+      closeKoreksi();
+      refreshCurrentTab();
+    }
+    async function saveKoreksi() {
+      const x = _korX; if (!x) return;
+      const loc = korFind(x); if (!loc) { toast('Baris tidak ditemukan', 'error'); return; }
+      const gv = id => (document.getElementById(id).value || '').trim();
+      const nv = { faktur: gv('kFaktur'), toko: gv('kToko'), alamat: gv('kAlamat'), sales: gv('kSales') };
+      if (!nv.faktur) { toast('No. faktur tidak boleh kosong', 'error'); return; }
+      const ch = KOR_F.filter(([f]) => String(x[f] == null ? '' : x[f]) !== nv[f]).map(([f]) => ({ f, dari: String(x[f] == null ? '' : x[f]), ke: nv[f] }));
+      if (!ch.length) { toast('Tidak ada perubahan', 'error'); return; }
+      const note = gv('kNote');
+      if (!note) { toast('Isi catatan perubahan terlebih dahulu', 'error'); return; }
+      const prev = korPick(x, KOR_F.map(f => f[0]));
+      const kor = x.koreksi || { id: 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), orig: prev, hist: [] };
+      const amtKey = korPick(x, KOR_AMT);
+      kor.hist = kor.hist.concat([{ at: Date.now(), note, ch }]);
+      ch.forEach(c => { x[c.f] = c.ke; }); delete x._search; x.koreksi = kor;
+      try {
+        const db = await korLoadDB();
+        db.items[kor.id] = { id: kor.id, mk: loc.mk, tgl: loc.tgl, section: x.section, orig: kor.orig, amt: amtKey, now: korPick(x, KOR_F.map(f => f[0])), hist: kor.hist };
+        await korPersist(loc.mk, db);
+        toast('Perubahan disimpan (' + ch.map(c => (KOR_F.find(f => f[0] === c.f) || [0, c.f])[1]).join(', ') + ')');
+      } catch (e) { toast('Gagal menyimpan: ' + (e && e.message || e), 'error'); }
+    }
+    async function revertKoreksi() {
+      const x = _korX; if (!x || !x.koreksi) return;
+      if (!confirm('Kembalikan data baris ini ke nilai asli dari Excel? Riwayat perubahan baris ini akan dihapus.')) return;
+      const loc = korFind(x); if (!loc) { toast('Baris tidak ditemukan', 'error'); return; }
+      const id = x.koreksi.id;
+      KOR_F.forEach(([f]) => { x[f] = x.koreksi.orig[f]; }); delete x.koreksi; delete x._search;
+      try {
+        const db = await korLoadDB(); delete db.items[id];
+        await korPersist(loc.mk, db);
+        toast('Data dikembalikan ke nilai asli');
+      } catch (e) { toast('Gagal menyimpan: ' + (e && e.message || e), 'error'); }
+    }
+    document.getElementById('rincianTabBody').addEventListener('click', ev => {
+      const tr = ev.target.closest('tr[data-ri]'); if (!tr) return;
+      const x = _rinRows[+tr.dataset.ri]; if (x) openKoreksi(x);
+    });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeKoreksi(); });
+
+    // Dari PJvsUM: "Buka di UM & cari ..." → pindah ke Rincian Harian dan isi kolom cari
+    function umGoto(q) {
+      q = String(q || '').trim(); if (!q) return;
+      switchTab('rincian');
+      const el = document.getElementById('searchRincian'); if (!el) return;
+      el.value = q; pagState.rincian.page = 1; renderRincianTab();
+    }
+    window.addEventListener('storage', ev => {
+      if (ev.key !== 'um_goto' || !ev.newValue) return;
+      try { umGoto(JSON.parse(ev.newValue).q); } catch (e) {}
+    });
+    try {
+      const o = JSON.parse(localStorage.getItem('um_goto') || 'null');
+      if (o && o.q && Date.now() - (o.ts || 0) < 30000) { localStorage.removeItem('um_goto'); setTimeout(() => umGoto(o.q), 800); }
+    } catch (e) {}
 
     // ===================== EVENT LISTENERS (debounced search) =====================
     const debouncedDetailSearch = debounce(() => { closeRincian(); renderDetail(); }, 250);
