@@ -204,6 +204,14 @@ function dateKey(t) {
   if (!m) return '';
   return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
 }
+/* OD = jumlah hari dari tanggal faktur sampai hari ini (usia keterlambatan) */
+function odDays(tk) {
+  const m = String(tk || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return '';
+  const n = new Date();
+  const d = Math.round((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 86400000);
+  return d < 0 ? 0 : d;
+}
 function monthKey(t) { return dateKey(t).slice(0, 7); }
 function sortKey(t) { return dateKey(t).replace(/-/g, ''); }
 function sKey(r) { return String(r.Sales || '').trim().toUpperCase(); }
@@ -750,7 +758,7 @@ function render() {
   const NU = T ? 8 : 6;
   let h = '<table><thead>' +
     '<tr class="g1"><th class="pj" colspan="8">DATA PENJUALAN</th><th class="gap"></th><th class="um" colspan="' + NU + '">DATA UANG MASUK' + (T && curBy ? ' (MENURUT TANGGAL BAYAR)' : '') + '</th></tr>' +
-    '<tr class="g2"><th class="pj">Tanggal</th><th class="pj">No. Faktur</th><th class="pj">Produk</th><th class="pj">TOTAL FAKTUR</th><th class="pj">Sales</th><th class="pj">Customer</th><th class="pj">Alamat</th><th class="pj">Kd Customer</th>' +
+    '<tr class="g2"><th class="pj">Tanggal</th><th class="pj">No. Faktur</th><th class="pj">Produk</th><th class="pj">TOTAL FAKTUR</th><th class="pj">Sales</th><th class="pj">Customer</th><th class="pj">Alamat</th><th class="pj">OD (hari)</th>' +
     '<th class="gap"></th>' +
     '<th class="um">Tanggal</th><th class="um">No. Faktur UM</th><th class="um">Toko (UM)</th><th class="um">Minyak</th><th class="um">Rupa-Rupa</th><th class="um">Total</th>' +
     (T ? '<th class="um">Sisa Piutang</th><th class="um">Keterangan</th>' : '') + '</tr></thead><tbody>';
@@ -766,7 +774,7 @@ function render() {
     const nb = e.flag === 'beda' || e.flag === 'lebih';
     h += '<tr class="tp" data-i="' + ii + '" title="Klik untuk rincian, catatan &amp; tandai sudah dicek">' +
       '<td class="c">' + pe(e.Tanggal) + '</td><td class="c">' + pe(e.no) + '</td><td>' + pe(e.produk) + '</td>' +
-      '<td class="r f">' + fmt(e.tot) + '</td><td class="c">' + pe(e.sales) + '</td><td' + (nb ? ' class="cek"' : '') + '>' + (e.reviewed ? '✔ ' : (e.rv && e.rv.note ? '📝 ' : '')) + pe(e.cust) + '</td><td>' + pe(e.alamat) + '</td><td class="c">' + pe(e.kd) + '</td>' +
+      '<td class="r f">' + fmt(e.tot) + '</td><td class="c">' + pe(e.sales) + '</td><td' + (nb ? ' class="cek"' : '') + '>' + (e.reviewed ? '✔ ' : (e.rv && e.rv.note ? '📝 ' : '')) + pe(e.cust) + '</td><td>' + pe(e.alamat) + '</td><td class="c"><b>' + odDays(e.tk) + '</b></td>' +
       '<td class="gap"></td>' +
       '<td class="c' + blank + '">' + tglC + '</td>' +
       '<td class="c' + (e.flag === 'nomor' ? ' nomor' : blank) + '">' + noC + '</td>' +
@@ -1006,7 +1014,7 @@ try {
 window.reloadAll = reloadAll;
 
 /* ===================== SIMPAN EXCEL (siap print) ===================== */
-const XL_PJ_COLS = [['Tanggal', 10, 'c'], ['No. Faktur', 17, 'c'], ['Produk', 16, 'l'], ['TOTAL FAKTUR', 14, 'r'], ['Sales', 9, 'c'], ['Customer', 26, 'l'], ['Alamat', 20, 'l'], ['Kd Customer', 14, 'c']];
+const XL_PJ_COLS = [['Tanggal', 10, 'c'], ['No. Faktur', 17, 'c'], ['Produk', 16, 'l'], ['TOTAL FAKTUR', 14, 'r'], ['Sales', 9, 'c'], ['Customer', 26, 'l'], ['Alamat', 20, 'l'], ['OD (hari)', 10, 'c']];
 const XL_UM_COLS = [['Tanggal', 10, 'c'], ['No. Faktur UM', 17, 'c'], ['Toko (UM)', 24, 'l'], ['Minyak', 12, 'r'], ['Rupa-Rupa', 12, 'r'], ['Total', 13, 'r']];
 function buildSubWorkbook(ExcelJS, c) {
   const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(c.name.replace(/[\\\/?*\[\]:]/g, '-').slice(0, 31));
@@ -1049,7 +1057,7 @@ function buildSubWorkbook(ExcelJS, c) {
     sumTot += e.tot;
     const u = e.um; if (u) { sMny += u.mny || 0; sRpa += u.rpa || 0; sUM += u.tot || 0; }
     if (c.isTmp && e.sisa > 1) sSisa += e.sisa;
-    const vals = [e.Tanggal, e.no, e.produk, e.tot, e.sales, e.cust, e.alamat, e.kd, ''];
+    const vals = [e.Tanggal, e.no, e.produk, e.tot, e.sales, e.cust, e.alamat, odDays(e.tk), ''];
     if (u) vals.push(u.tgl, u.no, u.toko, u.mny || '', u.rpa || '', u.tot);
     else vals.push('', '', e.flag === 'belum' ? 'BELUM ADA' : e.flag === 'laporan' ? 'BELUM ADA LAPORAN UM' : '', '', '', '');
     if (c.isTmp) {
