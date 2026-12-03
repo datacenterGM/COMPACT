@@ -214,40 +214,6 @@
     };
   } catch (e) {}
 
-  /* ===== terima data Uang Masuk dari MASTERv1 (tombol "Kirim ke COMPACT") ===== */
-  var MASTER_ORIGIN = 'https://hamung99.github.io';
-  function ummOpen() {
-    return new Promise(function (ok, no) {
-      var r = indexedDB.open('compact-um-master', 1);
-      r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('um')) r.result.createObjectStore('um'); };
-      r.onsuccess = function () { ok(r.result); };
-      r.onerror = function () { no(r.error); };
-    });
-  }
-  function ummSave(rec) {
-    return ummOpen().then(function (db) {
-      return new Promise(function (ok, no) {
-        var tx = db.transaction('um', 'readwrite');
-        tx.objectStore('um').put(rec, 'latest');
-        tx.oncomplete = function () { db.close(); ok(); };
-        tx.onerror = tx.onabort = function () { db.close(); no(tx.error); };
-      });
-    });
-  }
-  window.addEventListener('message', function (e) {
-    if (e.origin !== MASTER_ORIGIN || !e.data || e.data.type !== 'MASTER_UM') return;
-    var d = e.data, items = Array.isArray(d.items) ? d.items : [];
-    var rec = { items: items, meta: d.meta || {}, sentAt: d.sentAt || '', receivedAt: new Date().toISOString() };
-    ummSave(rec).then(function () {
-      try { e.source.postMessage({ type: 'MASTER_UM_ACK', count: items.length }, e.origin); } catch (x) {}
-      var f = frames.ummaster;
-      if (f) { try { f.contentWindow.location.reload(); } catch (x) {} }
-      show('ummaster');
-    }).catch(function (err) { console.error('Gagal menyimpan UM-MASTER', err); });
-  });
-  /* bila dibuka dari MASTERv1 (window.open), beri tahu bahwa COMPACT siap menerima */
-  try { if (window.opener) window.opener.postMessage({ type: 'COMPACT_READY' }, MASTER_ORIGIN); } catch (e) {}
-
   /* ===== mulai: #pj / #um / #cek / #ar / #rekon / #cari (default CARI) ===== */
   window.addEventListener('hashchange', function () {
     var k = location.hash.slice(1).toLowerCase();
