@@ -57,7 +57,6 @@
 <div class="bar">
   <button class="btn" id="bReload" title="Muat ulang dari data tersimpan">↻ Muat ulang</button>
   <input type="search" id="q" placeholder="Cari faktur / toko / sales…">
-  <button class="btn danger" id="bClear" title="Hapus data UM-MASTER di COMPACT (data di MASTERv1 tidak terhapus)">Hapus</button>
   <div class="info" id="info">Belum ada data</div>
 </div>
 <div class="wrap" id="paper"><div class="empty">Belum ada data. Minta staf mengirim dari MASTERv1: tab Uang Masuk → tombol "📤 Kirim ke COMPACT".</div></div>
@@ -73,28 +72,61 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
   var tot = function (it) { return COLS.reduce(function (a, c) { return a + n(it[c]); }, 0); };
 
-  function dbOpen() {
-    return new Promise(function (ok, no) {
-      var r = indexedDB.open('compact-um-master', 1);
-      r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('um')) r.result.createObjectStore('um'); };
-      r.onsuccess = function () { ok(r.result); };
-      r.onerror = function () { no(r.error); };
-    });
-  }
-  function load() {
-    return dbOpen().then(function (db) {
-      return new Promise(function (ok, no) {
-        var g = db.transaction('um').objectStore('um').get('latest');
-        g.onsuccess = function () { db.close(); ok(g.result || null); };
-        g.onerror = function () { db.close(); no(g.error); };
+  /* ----- cloud (server Supabase COMPACT, namespace khusus UM-MASTER) ----- */
+  var SB = 'https://jczaqftfhcsckrcesgst.supabase.co', KEY = 'sb_publishable_xqRphhgaUo9qB9VBu5GMMw_WQdjHRUY';
+  var u8 = function (t) { return new TextEncoder().encode(t); };
+  var lastVer = '', busy = false;
+  function sbq(path) {
+    return fetch(SB + '/rest/v1/' + path, { headers: { apikey: KEY } }).then(function (r) {
+      return r.text().then(function (t) {
+        if (!r.ok) throw new Error(/PGRST205|does not exist|42P01/.test(t) ? 'Tabel cloud belum dibuat' : r.status + ' ' + t.slice(0, 100));
+        return t ? JSON.parse(t) : null;
       });
     });
   }
-  function clearAll() {
-    return dbOpen().then(function (db) {
-      return new Promise(function (ok, no) {
-        var tx = db.transaction('um', 'readwrite'); tx.objectStore('um').delete('latest');
-        tx.oncomplete = function () { db.close(); ok(); }; tx.onerror = function () { db.close(); no(tx.error); };
+  function getCode() {
+    var c = '';
+    try { c = localStorage.getItem('syncCode') || localStorage.getItem('ummCode') || ''; } catch (e) {}
+    if (!c) {
+      c = (prompt('Masukkan KODE SINKRON COMPACT (sama dengan kode di MASTERv1):') || '').trim();
+      if (c) { try { localStorage.setItem('ummCode', c); } catch (e) {} }
+    }
+    return c;
+  }
+  function nsOf(c) {
+    return crypto.subtle.digest('SHA-256', u8('ummaster:' + c)).then(function (h) {
+      return Array.from(new Uint8Array(h)).slice(0, 12).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+    });
+  }
+  function aesKey(c) {
+    return crypto.subtle.importKey('raw', u8(c), 'PBKDF2', false, ['deriveKey']).then(function (b) {
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: u8('laporan-sync-v1'), iterations: 120000, hash: 'SHA-256' }, b, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    });
+  }
+  function unb64(s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  /* Ambil data terbaru dari cloud. force=false: lewati bila versi di cloud sama dengan yang sudah tampil. */
+  function load(force) {
+    var code = getCode();
+    if (!code) return Promise.reject(new Error('Kode sinkron belum diisi'));
+    return nsOf(code).then(function (ns) {
+      return sbq('laporan_sync?select=ver,data&ns=eq.' + ns + '&part=eq.-1&order=ver.desc&limit=1').then(function (m) {
+        if (!m || !m[0]) return null;
+        var meta = JSON.parse(m[0].data), ver = m[0].ver;
+        if (!force && ver === lastVer && rec) return rec;
+        return sbq('laporan_sync?select=part,data&ns=eq.' + ns + '&ver=eq.' + encodeURIComponent(ver) + '&part=gte.0&order=part').then(function (rows) {
+          if (!rows || rows.length !== meta.n) throw new Error('Data cloud belum lengkap, coba lagi');
+          var all = unb64(rows.map(function (r) { return r.data; }).join(''));
+          return aesKey(code).then(function (k) {
+            return crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, k, all.slice(12));
+          }).catch(function () {
+            try { localStorage.removeItem('ummCode'); } catch (e) {}
+            throw new Error('Kode sinkron salah / data rusak');
+          }).then(function (buf) {
+            var d = JSON.parse(new TextDecoder().decode(buf));
+            lastVer = ver;
+            return { items: d.items || [], meta: d.meta || {}, receivedAt: d.sentAt || ver };
+          });
+        });
       });
     });
   }
@@ -169,18 +201,26 @@
 
     paper.innerHTML = h;
     var rcv = rec.receivedAt ? new Date(rec.receivedAt).toLocaleString('id-ID') : '-';
-    info.innerHTML = rec.items.length + ' faktur' + (q ? ' (tampil ' + items.length + ')' : '') + '<br>Diterima dari MASTERv1: ' + rcv;
+    info.innerHTML = rec.items.length + ' faktur' + (q ? ' (tampil ' + items.length + ')' : '') + '<br>Dikirim dari MASTERv1: ' + rcv;
   }
 
-  function refresh() { return load().then(function (r) { rec = r; render(); }).catch(function (e) { console.error(e); }); }
+  function setInfo(t) { document.getElementById('info').textContent = t; }
+  function refresh(force) {
+    if (busy) return Promise.resolve();
+    busy = true; setInfo('Mengambil data dari cloud…');
+    return load(force).then(function (r) {
+      if (r) { rec = r; render(); }
+      else { rec = null; render(); setInfo('Belum ada data di cloud'); }
+    }).catch(function (e) {
+      console.error(e); setInfo('⚠ ' + (e.message || e));
+    }).then(function () { busy = false; });
+  }
 
-  document.getElementById('bReload').addEventListener('click', refresh);
+  document.getElementById('bReload').addEventListener('click', function () { refresh(true); });
   document.getElementById('q').addEventListener('input', render);
-  document.getElementById('bClear').addEventListener('click', function () {
-    if (!rec || !confirm('Hapus data UM-MASTER di COMPACT?\n\nData di MASTERv1 tidak ikut terhapus.')) return;
-    clearAll().then(function () { rec = null; render(); });
-  });
-  refresh();
+  refresh(true);
+  setInterval(function () { if (!document.hidden) refresh(false); }, 60000);   /* cek data baru tiap 1 menit */
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(false); });
 })();
 </script>
 </body>
