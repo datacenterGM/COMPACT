@@ -810,6 +810,16 @@ function openDetail(e) {
     else if (paid > 0) A.push(['w', 'Pembayaran masih kurang <b>' + R(-diff) + '</b> dari faktur.']);
     else A.push(['w', 'Belum ada pembayaran tercatat di Uang Masuk untuk faktur ini.']);
   }
+  if (diff >= 1 && e.k && cekUM && !um.some(r => r.beda)) {
+    try {
+      const pj = cekPJFak();
+      pj.forEach(c => {
+        if (c.k === e.k || (c.nCash > 0 && c.nOther === 0) || !cekSimN(cekNorm(e.cust), cekCore(e.cust), c.nm, c.cr)) return;
+        const pp = cekUM.piut.get(c.k), rem = c.tot - (pp ? pp.bayar : 0);
+        if (Math.abs(rem - diff) < 1) A.push(['w', 'Kelebihan <b>' + R(diff) + '</b> sama persis dengan faktur lain toko ini yang belum terbayar: <b>' + pe(c.k) + '</b> (' + pe(c.Tanggal) + ', ' + R(c.tot) + '). Kemungkinan <b>satu pembayaran untuk beberapa faktur</b> dicatat di satu nomor. Kalau benar, kedua faktur sebenarnya lunas — cocokkan dengan nota, lalu tandai dicek.']);
+      });
+    } catch (err) {}
+  }
   if (!A.length) A.push(['o', 'Tidak ada perbedaan: pembayaran di UM sama dengan total faktur dan nama toko cocok.']);
 
   let rvInfo = '';
