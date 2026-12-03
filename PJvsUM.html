@@ -80,7 +80,12 @@
   .ov { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:200; display:none; align-items:center; justify-content:center; padding:12px; }
   .ov.show { display:flex; }
   .md { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:10px; width:min(1280px,100%); max-height:94vh; display:flex; flex-direction:column; box-shadow:0 10px 40px rgba(0,0,0,.4); }
-  .mh { display:flex; align-items:center; justify-content:space-between; padding:.65rem .9rem; border-bottom:1px solid var(--border); font-size:.95rem; }
+  .mh { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:.5rem; padding:.65rem .9rem; border-bottom:1px solid var(--border); font-size:.95rem; }
+  .mh .mx { justify-self:end; }
+  .pay-badge { font-weight:800; font-size:1rem; letter-spacing:.06em; padding:.15rem .9rem; border-radius:999px; text-align:center; }
+  .pay-badge.cash { background:rgba(27,122,61,.18); color:#1b7a3d; border:1px solid #1b7a3d; }
+  .pay-badge.tempo { background:rgba(180,83,9,.18); color:#b45309; border:1px solid #b45309; }
+  .pay-badge.mix { background:rgba(127,127,127,.2); border:1px solid var(--border); }
   .mx { border:0; background:transparent; color:var(--muted); font-size:1.1rem; cursor:pointer; padding:2px 8px; border-radius:6px; }
   .mx:hover { background:rgba(127,127,127,.2); }
   .mb { padding:.8rem .9rem; overflow:auto; font-size:.82rem; line-height:1.5; }
@@ -830,6 +835,9 @@ const CASH_KET = { ok: 'Cocok dengan Uang Masuk', nomor: 'Cocok — nomor faktur
 function openDetail(e) {
   mdItem = e;
   const curPayNow = $('fPay').value;
+  const payRows = e.k ? allData.filter(r => fkey(r) === e.k && !r._pair) : [];
+  const payNow = payRows.length ? (payRows.every(isTempo) ? 'tempo' : payRows.every(isCash) ? 'cash' : 'mix') : (curPayNow === 'TEMPO' ? 'tempo' : 'cash');
+  const payBadge = '<span class=\"pay-badge ' + payNow + '\">' + (payNow === 'tempo' ? 'TEMPO' : payNow === 'cash' ? 'CASH' : 'CAMPURAN') + '</span>';
   const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
   const fl = e.flagAsli || e.flag;
   const rv = e.k ? reviews[e.k] : null;
@@ -893,7 +901,7 @@ function openDetail(e) {
   }).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">Belum ada pembayaran tercatat di Uang Masuk</td></tr>';
   const canMark = !!e.k;
   $('mdBox').innerHTML =
-    '<div class="mh"><b>Faktur ' + pe(e.no) + ' — ' + pe(e.cust) + '</b><button type="button" class="mx" data-act="close" title="Tutup">✕</button></div>' +
+    '<div class="mh"><b>Faktur ' + pe(e.no) + ' — ' + pe(e.cust) + '</b>' + payBadge + '<button type="button" class="mx" data-act="close" title="Tutup">✕</button></div>' +
     '<div class="mb">' +
       '<div class="sh pj">1. DATA PENJUALAN (PJ)</div><div class="sbox">' +
         '<div class="kv"><div><span>Tanggal faktur</span>' + pe(e.Tanggal) + '</div><div><span>Customer</span>' + pe(e.cust) + '</div><div><span>Alamat</span>' + pe(e.alamat) + '</div><div><span>Sales</span>' + pe(e.sales) + '</div></div>' +
