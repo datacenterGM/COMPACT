@@ -65,6 +65,8 @@
   td.f { background:var(--faktur-bg); font-weight:700; }
   td.b { font-weight:700; }
   tbody tr:hover td:not(.gap) { background-image:linear-gradient(var(--row-hover), var(--row-hover)); }
+  td.od { font-weight:700; }
+  td.odred { background:#ffcdd2; color:#b71c1c; }
   td.belum { background:var(--c-belum); color:var(--c-belum-t); }
   td.laporan { background:var(--c-laporan); color:var(--c-laporan-t); }
   td.nomor { background:var(--c-nomor); color:var(--c-nomor-t); font-weight:700; }
@@ -211,6 +213,10 @@ function odDays(tk) {
   const n = new Date();
   const d = Math.round((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 86400000);
   return d < 0 ? 0 : d;
+}
+/* OD hanya untuk faktur yang belum lunas / cicilan / belum ada di Uang Masuk */
+function odOf(e) {
+  return ['tbelum', 'cicil', 'belum', 'laporan'].indexOf(e.flag) >= 0 ? odDays(e.tk) : '';
 }
 function monthKey(t) { return dateKey(t).slice(0, 7); }
 function sortKey(t) { return dateKey(t).replace(/-/g, ''); }
@@ -774,7 +780,7 @@ function render() {
     const nb = e.flag === 'beda' || e.flag === 'lebih';
     h += '<tr class="tp" data-i="' + ii + '" title="Klik untuk rincian, catatan &amp; tandai sudah dicek">' +
       '<td class="c">' + pe(e.Tanggal) + '</td><td class="c">' + pe(e.no) + '</td><td>' + pe(e.produk) + '</td>' +
-      '<td class="r f">' + fmt(e.tot) + '</td><td class="c">' + pe(e.sales) + '</td><td' + (nb ? ' class="cek"' : '') + '>' + (e.reviewed ? '✔ ' : (e.rv && e.rv.note ? '📝 ' : '')) + pe(e.cust) + '</td><td>' + pe(e.alamat) + '</td><td class="c"><b>' + odDays(e.tk) + '</b></td>' +
+      '<td class="r f">' + fmt(e.tot) + '</td><td class="c">' + pe(e.sales) + '</td><td' + (nb ? ' class="cek"' : '') + '>' + (e.reviewed ? '✔ ' : (e.rv && e.rv.note ? '📝 ' : '')) + pe(e.cust) + '</td><td>' + pe(e.alamat) + '</td><td class="c od' + (odOf(e) !== '' && odOf(e) >= 15 ? ' odred' : '') + '">' + odOf(e) + '</td>' +
       '<td class="gap"></td>' +
       '<td class="c' + blank + '">' + tglC + '</td>' +
       '<td class="c' + (e.flag === 'nomor' ? ' nomor' : blank) + '">' + noC + '</td>' +
@@ -1057,7 +1063,7 @@ function buildSubWorkbook(ExcelJS, c) {
     sumTot += e.tot;
     const u = e.um; if (u) { sMny += u.mny || 0; sRpa += u.rpa || 0; sUM += u.tot || 0; }
     if (c.isTmp && e.sisa > 1) sSisa += e.sisa;
-    const vals = [e.Tanggal, e.no, e.produk, e.tot, e.sales, e.cust, e.alamat, odDays(e.tk), ''];
+    const vals = [e.Tanggal, e.no, e.produk, e.tot, e.sales, e.cust, e.alamat, odOf(e), ''];
     if (u) vals.push(u.tgl, u.no, u.toko, u.mny || '', u.rpa || '', u.tot);
     else vals.push('', '', e.flag === 'belum' ? 'BELUM ADA' : e.flag === 'laporan' ? 'BELUM ADA LAPORAN UM' : '', '', '', '');
     if (c.isTmp) {
@@ -1074,6 +1080,7 @@ function buildSubWorkbook(ExcelJS, c) {
       if (ci === 4 || (ci >= U0 + 3 && ci <= iTot) || (c.isTmp && ci === iSisa)) cell.numFmt = '#,##0';
       if (ci === 4) cell.fill = fill('FFFFF3E0');
     }
+    if (odOf(e) !== '' && odOf(e) >= 15) { const oc = row.getCell(NP); oc.fill = fill('FFFFCDD2'); oc.font = { size: 10, bold: true, color: { argb: 'FFB71C1C' } }; }
     if (!c.isTmp && !u && e.flag === 'belum') for (let ci = U0; ci <= N; ci++) row.getCell(ci).fill = fill('FFFFCDD2');
     if (!c.isTmp && !u && e.flag === 'laporan') for (let ci = U0; ci <= N; ci++) row.getCell(ci).fill = fill('FFEEEEEE');
     if (e.flag === 'beda' || e.flag === 'lebih') { row.getCell(6).fill = fill('FFFFF59D'); row.getCell(U0 + 2).fill = fill('FFFFF59D'); }
