@@ -734,6 +734,11 @@ function computeList() {
       return res.every(re => re.test(h));
     });
   }
+  /* Daftar yang belum lunas (Belum ada di UM / Titip): urut OD terbesar = faktur terlama di paling atas */
+  if (stat === 'BELUM' || stat === 'CICIL') list = list.slice().sort((x, y) => {
+    if (x.tk !== y.tk) return !x.tk ? 1 : !y.tk ? -1 : (x.tk < y.tk ? -1 : 1);
+    return String(x.no).localeCompare(String(y.no));
+  });
   return list;
 }
 
