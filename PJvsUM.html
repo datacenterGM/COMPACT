@@ -76,7 +76,7 @@
   tr.tp { cursor:pointer; }
   .ov { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:200; display:none; align-items:center; justify-content:center; padding:12px; }
   .ov.show { display:flex; }
-  .md { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:10px; width:min(760px,100%); max-height:92vh; display:flex; flex-direction:column; box-shadow:0 10px 40px rgba(0,0,0,.4); }
+  .md { background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:10px; width:min(860px,100%); max-height:92vh; display:flex; flex-direction:column; box-shadow:0 10px 40px rgba(0,0,0,.4); }
   .mh { display:flex; align-items:center; justify-content:space-between; padding:.65rem .9rem; border-bottom:1px solid var(--border); font-size:.95rem; }
   .mx { border:0; background:transparent; color:var(--muted); font-size:1.1rem; cursor:pointer; padding:2px 8px; border-radius:6px; }
   .mx:hover { background:rgba(127,127,127,.2); }
@@ -98,6 +98,14 @@
   .mb label { display:block; font-weight:600; margin-bottom:.25rem; }
   .mb textarea { width:100%; min-height:78px; resize:vertical; padding:.45rem .55rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text); font:inherit; outline:none; }
   .mb textarea:focus { border-color:var(--pj); }
+  .sh { padding:.3rem .6rem; color:#fff; font-weight:700; font-size:.78rem; letter-spacing:.04em; border-radius:6px 6px 0 0; }
+  .sh.pj { background:var(--pj); } .sh.um { background:var(--um); } .sh.an { background:#b45309; }
+  .sbox { border:1px solid var(--border); border-top:0; border-radius:0 0 6px 6px; padding:.6rem .7rem; margin-bottom:.8rem; }
+  .sbox .mt { margin-bottom:0; } .sbox .kv { margin-bottom:.5rem; }
+  .mt.um th { background:var(--um); }
+  .al { list-style:none; } .al li { padding:.35rem .55rem; margin-bottom:.3rem; border-radius:6px; }
+  .al li.w { background:var(--c-beda); color:var(--c-beda-t); } .al li.o { background:var(--c-ok); color:var(--c-ok-t); } .al li.i { background:var(--c-laporan); color:var(--c-laporan-t); }
+  .mt td:last-child { white-space:normal; }
   .btn-ok { background:#1b7a3d; color:#fff; } .btn-ok:hover { background:#14612f; }
   .btn-w { background:#b45309; color:#fff; } .btn-w:hover { background:#92400e; }
   tr.det td { background:var(--c-cicil); color:var(--c-cicil-t); white-space:normal; padding:.35rem .75rem; font-size:.78rem; }
@@ -337,8 +345,8 @@ function aggPiut(list) {
     e.bayar += r.bayar; e.mny += r.mny; e.rpa += r.rpa;
     if (r.tgl && r.tgl < e.tgl) e.tgl = r.tgl;
     const mv = r.mv || '';
-    let px = e.pays.find(x => x.tgl === r.tgl && x.mv === mv);
-    if (!px) { px = { tgl: r.tgl, bayar: 0, mny: 0, rpa: 0, mv }; e.pays.push(px); }
+    let px = e.pays.find(x => x.tgl === r.tgl && x.mv === mv && cekNorm(x.toko) === cekNorm(r.toko));
+    if (!px) { px = { tgl: r.tgl, bayar: 0, mny: 0, rpa: 0, mv, toko: r.toko }; e.pays.push(px); }
     px.bayar += r.bayar; px.mny += r.mny; px.rpa += r.rpa;
     if (r.ket) e.ket = r.ket;
     piut.set(r.k, e);
@@ -359,7 +367,7 @@ function buildPiut(um, pj) {
       if (c.k === r.k || (c.nCash > 0 && c.nOther === 0) || (c.tk && r.tgl && c.tk > String(r.tgl).slice(0, 10))) return;
       const ns = cekSimN(c.nm, c.cr, rn, rc); if (!ns) return;
       const rem = c.tot - (own.get(c.k) || 0);
-      if (!(Math.abs(rem - r.bayar) < 1 || Math.abs(c.tot - r.bayar) < 1)) return;
+      if (!(Math.abs(rem - r.bayar) < 1)) return;
       const sc = ns + (rs && c.cs && rs.includes(c.cs) ? 0.5 : 0) - Math.min(cekDays(c.tk, r.tgl), 365) / 1000;
       if (sc > bs) { bs = sc; best = c; }
     });
@@ -545,9 +553,12 @@ function tempoPay(e, um, m1, m2, byPay) {
     o.bayar += bayar; o.mny += mny; o.rpa += rpa;
   };
   const p = um.piut.get(e.k);
-  const mvp = p ? p.pays.find(x => x.mv) : null;
-  if (p) p.pays.forEach(x => add(x.tgl, x.bayar, x.mny, x.rpa, 'Piutang Tempo' + (x.mv ? ' (nomor di UM: ' + x.mv + ')' : '')));
   const mt = (m1 && m1.get(e.k)) || (m2 && m2.get(e.k));
+  const mvp = p ? p.pays.find(x => x.mv) : null;
+  e.umRecs = [];
+  if (p) p.pays.forEach(x => e.umRecs.push({ tgl: cekFmtIso(x.tgl), no: x.mv || e.k, toko: x.toko || '', mny: x.mny, rpa: x.rpa, bayar: x.bayar, mv: x.mv || '' }));
+  if (mt) e.umRecs.push({ tgl: cekFmtIso(mt.u.tgl), no: mt.u.fk0, toko: mt.u.toko, mny: mt.u.mny, rpa: mt.u.rpa, bayar: mt.u.bayar, mv: '', drop: true });
+  if (p) p.pays.forEach(x => add(x.tgl, x.bayar, x.mny, x.rpa, 'Piutang Tempo' + (x.mv ? ' (nomor di UM: ' + x.mv + ')' : '')));
   if (mt) add(mt.u.tgl, mt.u.bayar, mt.u.mny, mt.u.rpa, 'Cash Dropping');
   const pays = [...pm.values()].sort((a, b) => a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : 0);
   const sel = byPay ? pays.filter(x => inPeriodIso(x.tgl)) : pays;
@@ -766,37 +777,66 @@ function openDetail(e) {
   const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
   const fl = e.flagAsli || e.flag;
   const rv = e.k ? reviews[e.k] : null;
-  let pays = [];
-  if (e.pays) pays = e.pays.map(x => ({ tgl: cekFmtIso(x.tgl), src: x.src, mny: x.mny, rpa: x.rpa, bayar: x.bayar }));
-  else if (e.um) pays = [{ tgl: e.um.tgl, src: 'Cash Dropping' + (e.um.no && e.um.no !== e.k ? ' (no. UM ' + e.um.no + ')' : ''), mny: e.um.mny, rpa: e.um.rpa, bayar: e.um.tot }];
-  const paid = pays.reduce((a, x) => a + x.bayar, 0), sM = pays.reduce((a, x) => a + (x.mny || 0), 0), sR = pays.reduce((a, x) => a + (x.rpa || 0), 0);
+  const items = e.k ? allData.filter(r => fkey(r) === e.k && !r._pair) : [];
+  const um = e.umRecs ? e.umRecs.slice() : (e.um ? [{ tgl: e.um.tgl, no: e.um.no, toko: e.um.toko, mny: e.um.mny, rpa: e.um.rpa, bayar: e.um.tot, mv: '' }] : []);
+  const tokoBeda = r => !!(r.toko && cekNorm(r.toko) && cekSimN(cekNorm(e.cust), cekCore(e.cust), cekNorm(r.toko), cekCore(r.toko)) === 0);
+  um.forEach(r => { r.beda = tokoBeda(r); r.noBeda = !!r.no && r.no !== e.k && !r.mv; });
+  const paid = um.reduce((a, x) => a + x.bayar, 0), sM = um.reduce((a, x) => a + (x.mny || 0), 0), sR = um.reduce((a, x) => a + (x.rpa || 0), 0);
   const diff = paid - e.tot;
   const status = e.ketAsli || e.ket || CASH_KET[fl] || '';
-  let hint = '', hcls = '';
-  if (Math.abs(diff) >= 1) {
-    if (diff > 0 && sR > 0 && Math.abs(sM - e.tot) < 1) {
-      hcls = 'warn'; hint = '<b>Kemungkinan penyebab:</b> pembayaran <b>Minyak saja = ' + R(sM) + '</b> sudah sama dengan total faktur. Kolom <b>Rupa-rupa ' + R(sR) + '</b> ikut terjumlah sehingga tampil "kelebihan bayar" — kemungkinan itu pembayaran faktur lain yang nomornya tertulis sama di UM. Cocokkan dengan nota asli, lalu tandai dicek bila memang sudah lunas.';
-    } else if (diff > 0) { hcls = 'warn'; hint = 'Total pembayaran lebih besar <b>' + R(diff) + '</b> dari faktur. Cocokkan dengan nota asli.'; }
-    else if (paid > 0) { hcls = 'warn'; hint = 'Pembayaran masih kurang <b>' + R(-diff) + '</b> dari faktur. Cocokkan dengan nota asli.'; }
-    else { hcls = 'warn'; hint = 'Belum ada pembayaran tercatat di Uang Masuk untuk faktur ini.'; }
-  } else { hcls = 'ok'; hint = 'Total pembayaran sama dengan total faktur.'; }
+
+  /* ---- anomali / perbedaan ---- */
+  const A = [];   // [jenis, html]  jenis: w = perlu perhatian, o = kesimpulan baik, i = info
+  um.forEach(r => {
+    if (r.mv) A.push(['w', 'Pembayaran <b>' + pe(r.tgl) + '</b> (' + R(r.bayar) + ') di UM tertulis nomor <b>' + pe(r.mv) + '</b>, tetapi atas nama <b>' + pe(r.toko) + '</b>. Nama toko dan nominalnya cocok dengan faktur ini, jadi dipindahkan otomatis ke sini. <b>Nomor di UM perlu dikoreksi</b> menjadi ' + pe(e.no) + '.']);
+    else if (r.beda) A.push(['w', 'Pembayaran <b>' + pe(r.tgl) + '</b> (' + R(r.bayar) + ') memakai nomor faktur ini, tetapi atas nama <b>' + pe(r.toko) + '</b>, bukan ' + pe(e.cust) + '. Nomor faktur kemungkinan salah ketik atau terpakai toko lain — cek di tab UM (cari nomor ' + pe(e.no) + ').']);
+    else if (r.noBeda) A.push(['w', 'Pembayaran <b>' + pe(r.tgl) + '</b> tercatat dengan nomor <b>' + pe(r.no) + '</b> (beda ketik dengan ' + pe(e.no) + ').']);
+  });
+  const byAmt = new Map();
+  um.forEach(r => { if (r.bayar > 0 && !r.beda) { const k = Math.round(r.bayar); (byAmt.get(k) || byAmt.set(k, []).get(k)).push(r); } });
+  byAmt.forEach((l, k) => { if (l.length > 1) A.push(['w', 'Ada <b>' + l.length + ' pembayaran dengan nominal sama (' + R(k) + ')</b> pada tanggal ' + l.map(x => pe(x.tgl)).join(' dan ') + '. Kemungkinan input ganda, atau salah satunya pembayaran faktur lain.']); });
+  const okPaid = um.filter(r => !r.beda).reduce((a, x) => a + x.bayar, 0);
+  if (um.some(r => r.beda)) {
+    if (Math.abs(okPaid - e.tot) < 1) A.push(['o', '<b>Kesimpulan:</b> tanpa pembayaran atas nama toko lain, total UM ' + R(okPaid) + ' = total faktur. Faktur ini sebenarnya <b>lunas</b>; yang salah hanya nomor faktur di UM.']);
+    else A.push(['w', 'Tanpa pembayaran atas nama toko lain, total UM = ' + R(okPaid) + ' (' + (okPaid > e.tot ? 'lebih ' + R(okPaid - e.tot) : 'kurang ' + R(e.tot - okPaid)) + ' dari faktur).']);
+  }
+  if (Math.abs(diff) >= 1 && !um.some(r => r.beda)) {
+    if (diff > 0 && sR > 0 && Math.abs(sM - e.tot) < 1) A.push(['w', 'Pembayaran <b>Minyak saja = ' + R(sM) + '</b> sudah sama dengan total faktur; <b>Rupa-rupa ' + R(sR) + '</b> ikut terjumlah sehingga tampil kelebihan. Kemungkinan itu pembayaran faktur lain yang nomornya tertulis sama di UM.']);
+    else if (diff > 0) A.push(['w', 'Total pembayaran lebih besar <b>' + R(diff) + '</b> dari faktur.']);
+    else if (paid > 0) A.push(['w', 'Pembayaran masih kurang <b>' + R(-diff) + '</b> dari faktur.']);
+    else A.push(['w', 'Belum ada pembayaran tercatat di Uang Masuk untuk faktur ini.']);
+  }
+  if (!A.length) A.push(['o', 'Tidak ada perbedaan: pembayaran di UM sama dengan total faktur dan nama toko cocok.']);
+
   let rvInfo = '';
   if (e.reviewed) rvInfo = '<div class="hint ok">✔ Sudah dicek &amp; lunas pada <b>' + pe(new Date(rv.at).toLocaleString('id-ID')) + '</b>. Faktur ini tidak lagi muncul di filter "Perlu dicek".</div>';
-  else if (e.stale) rvInfo = '<div class="hint warn">⚠ Faktur ini pernah ditandai dicek (' + pe(new Date(rv.at).toLocaleString('id-ID')) + '), tetapi data pembayaran/status berubah sejak itu. Periksa lagi, lalu tandai ulang.</div>';
-  const rows = pays.length ? pays.map(x => '<tr><td style="text-align:center">' + pe(x.tgl) + '</td><td>' + pe(x.src) + '</td><td style="text-align:right">' + (x.mny ? fmt(x.mny) : '') + '</td><td style="text-align:right">' + (x.rpa ? fmt(x.rpa) : '') + '</td><td style="text-align:right"><b>' + fmt(x.bayar) + '</b></td></tr>').join('')
-    : '<tr><td colspan="5" style="text-align:center;color:var(--muted)">Belum ada pembayaran tercatat</td></tr>';
+  else if (e.stale) rvInfo = '<div class="hint warn">⚠ Pernah ditandai dicek (' + pe(new Date(rv.at).toLocaleString('id-ID')) + '), tetapi data pembayaran/status berubah sejak itu. Periksa lagi, lalu tandai ulang.</div>';
+
+  const itemRows = items.length ? items.map(r => {
+    const hj = Number(r['Harga Jual Setelah Disc']) || Number(r['Harga Jual']) || 0;
+    return '<tr><td>' + pe(r.Produk) + '</td><td style="text-align:center">' + pe(r.Jumlah) + ' ' + pe(r.Satuan || '') + '</td><td style="text-align:right">' + (hj ? fmt(hj) : '') + '</td><td style="text-align:right"><b>' + fmt(Number(r.Total) || 0) + '</b></td></tr>';
+  }).join('') : '<tr><td colspan="4" style="text-align:center;color:var(--muted)">Rincian barang tidak tersedia</td></tr>';
+  const umRows = um.length ? um.map(r => {
+    const note = r.mv ? 'Nomor UM: ' + r.mv + ' → dipindah ke faktur ini' : r.beda ? 'Toko beda dengan faktur' : r.noBeda ? 'Nomor beda ketik' : '';
+    const bg = (r.mv || r.beda || r.noBeda) ? ' style="background:' + (r.beda ? 'var(--c-beda)' : 'var(--c-nomor)') + '"' : '';
+    return '<tr' + bg + '><td style="text-align:center">' + pe(r.tgl) + '</td><td>' + pe(r.mv || r.no) + '</td><td>' + pe(r.toko) + '</td><td style="text-align:right">' + (r.mny ? fmt(r.mny) : '') + '</td><td style="text-align:right">' + (r.rpa ? fmt(r.rpa) : '') + '</td><td style="text-align:right"><b>' + fmt(r.bayar) + '</b></td><td>' + pe(note) + '</td></tr>';
+  }).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">Belum ada pembayaran tercatat di Uang Masuk</td></tr>';
   const canMark = !!e.k;
   $('mdBox').innerHTML =
-    '<div class="mh"><b>Rincian faktur ' + pe(e.no) + '</b><button type="button" class="mx" data-act="close" title="Tutup">✕</button></div>' +
+    '<div class="mh"><b>Faktur ' + pe(e.no) + ' — ' + pe(e.cust) + '</b><button type="button" class="mx" data-act="close" title="Tutup">✕</button></div>' +
     '<div class="mb">' +
-      '<div class="kv"><div><span>Customer</span>' + pe(e.cust) + '</div><div><span>Alamat</span>' + pe(e.alamat) + '</div><div><span>Tanggal faktur</span>' + pe(e.Tanggal) + '</div>' +
-      '<div><span>Sales</span>' + pe(e.sales) + '</div><div><span>Produk</span>' + pe(e.produk) + '</div><div><span>Kd Customer</span>' + pe(e.kd) + '</div></div>' +
-      '<div class="chips"><div class="chip"><span>Total faktur</span><b>' + R(e.tot) + '</b></div><div class="chip"><span>Total pembayaran (UM)</span><b>' + R(paid) + '</b></div>' +
-      '<div class="chip"><span>Selisih</span><b>' + (Math.abs(diff) < 1 ? 'Rp 0' : (diff > 0 ? '+' : '−') + R(Math.abs(diff))) + '</b></div><div class="chip"><span>Status sistem</span><b style="font-size:.8rem">' + pe(status) + '</b></div></div>' +
-      rvInfo + '<div class="hint ' + hcls + '">' + hint + '</div>' +
-      '<table class="mt"><thead><tr><th>Tanggal</th><th>Sumber</th><th>Minyak</th><th>Rupa-rupa</th><th>Total</th></tr></thead><tbody>' + rows + '</tbody>' +
-      (pays.length > 1 ? '<tfoot><tr><td colspan="2"><b>Jumlah</b></td><td style="text-align:right"><b>' + fmt(sM) + '</b></td><td style="text-align:right"><b>' + (sR ? fmt(sR) : '') + '</b></td><td style="text-align:right"><b>' + fmt(paid) + '</b></td></tr></tfoot>' : '') + '</table>' +
-      '<label for="mNote">Catatan (mis. hasil cek nota asli)</label><textarea id="mNote" placeholder="Contoh: Cek nota asli — titip 20/10 74.200, 03/11 150.000, 04/11 200.000. Lunas. Rupa-rupa 130.500 bukan faktur ini.">' + pe(rv && rv.note ? rv.note : '') + '</textarea>' +
+      '<div class="sh pj">1. DATA PENJUALAN (PJ)</div><div class="sbox">' +
+        '<div class="kv"><div><span>Tanggal faktur</span>' + pe(e.Tanggal) + '</div><div><span>Customer</span>' + pe(e.cust) + '</div><div><span>Alamat</span>' + pe(e.alamat) + '</div><div><span>Sales</span>' + pe(e.sales) + '</div></div>' +
+        '<table class="mt pj"><thead><tr><th>Barang</th><th>Jumlah</th><th>Harga</th><th>Total</th></tr></thead><tbody>' + itemRows + '</tbody><tfoot><tr><td colspan="3"><b>Total faktur</b></td><td style="text-align:right"><b>' + fmt(e.tot) + '</b></td></tr></tfoot></table></div>' +
+      '<div class="sh um">2. DATA UANG MASUK (UM)</div><div class="sbox">' +
+        '<table class="mt um"><thead><tr><th>Tanggal</th><th>No. faktur di UM</th><th>Toko di UM</th><th>Minyak</th><th>Rupa-rupa</th><th>Total</th><th>Keterangan</th></tr></thead><tbody>' + umRows + '</tbody>' +
+        (um.length > 1 ? '<tfoot><tr><td colspan="3"><b>Jumlah</b></td><td style="text-align:right"><b>' + (sM ? fmt(sM) : '') + '</b></td><td style="text-align:right"><b>' + (sR ? fmt(sR) : '') + '</b></td><td style="text-align:right"><b>' + fmt(paid) + '</b></td><td></td></tr></tfoot>' : '') + '</table></div>' +
+      '<div class="sh an">3. PERBEDAAN / ANOMALI</div><div class="sbox">' +
+        '<div class="chips"><div class="chip"><span>Total faktur</span><b>' + R(e.tot) + '</b></div><div class="chip"><span>Total uang masuk</span><b>' + R(paid) + '</b></div>' +
+        '<div class="chip"><span>Selisih</span><b>' + (Math.abs(diff) < 1 ? 'Rp 0' : (diff > 0 ? '+' : '−') + R(Math.abs(diff))) + '</b></div></div>' +
+        '<div style="margin-bottom:.5rem"><span style="color:var(--muted)">Status sistem:</span> <b>' + pe(status) + '</b></div>' + rvInfo +
+        '<ul class="al">' + A.map(x => '<li class="' + x[0] + '">' + (x[0] === 'w' ? '⚠ ' : x[0] === 'o' ? '✔ ' : 'ℹ ') + x[1] + '</li>').join('') + '</ul></div>' +
+      '<label for="mNote">Catatan (mis. hasil cek nota asli)</label><textarea id="mNote" placeholder="Contoh: Cek nota asli — lunas. No. faktur 26/10 di UM salah ketik, seharusnya …">' + pe(rv && rv.note ? rv.note : '') + '</textarea>' +
     '</div>' +
     '<div class="mf">' +
       '<button type="button" class="btn btn-g" data-act="close">Tutup</button>' +
