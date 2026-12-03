@@ -534,7 +534,7 @@ async function reloadAll() {
     const o = payMap[fkey(r)];
     if (!o || r.orphan) return r;
     if (String(r.Pembayaran || '').trim().toLowerCase() === String(o.to).toLowerCase()) return r;
-    return Object.assign({}, r, { Pembayaran: o.to });
+    return Object.assign({}, r, { Pembayaran: o.to, _payOrig: r.Pembayaran });
   });
   allData.sort((a, b) => {
     const x = sortKey(a.Tanggal), y = sortKey(b.Tanggal);
@@ -824,6 +824,7 @@ let mdItem = null;
 const CASH_KET = { ok: 'Cocok dengan Uang Masuk', nomor: 'Cocok — nomor faktur di UM beda ketik', beda: 'Nominal di UM beda dengan faktur', belum: 'Belum ada di Uang Masuk', laporan: 'Belum ada laporan UM untuk tanggal ini' };
 function openDetail(e) {
   mdItem = e;
+  const curPayNow = $('fPay').value;
   const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
   const fl = e.flagAsli || e.flag;
   const rv = e.k ? reviews[e.k] : null;
@@ -873,6 +874,7 @@ function openDetail(e) {
   let rvInfo = '';
   if (e.reviewed) rvInfo = '<div class="hint ok">✔ Sudah dicek &amp; lunas pada <b>' + pe(new Date(rv.at).toLocaleString('id-ID')) + '</b>. Faktur ini tidak lagi muncul di filter "Perlu dicek".</div>';
   else if (e.stale) rvInfo = '<div class="hint warn">⚠ Pernah ditandai dicek (' + pe(new Date(rv.at).toLocaleString('id-ID')) + '), tetapi data pembayaran/status berubah sejak itu. Periksa lagi, lalu tandai ulang.</div>';
+  if (e.k && payMap[e.k]) rvInfo += '<div class="hint warn">🔁 Jenis pembayaran faktur ini <b>diubah manual</b>: ' + pe(payMap[e.k].orig || '?') + ' → <b>' + pe(payMap[e.k].to) + '</b> (berlaku juga di tab PJ &amp; CEK).</div>';
 
   const itemRows = items.length ? items.map(r => {
     const hj = Number(r['Harga Jual Setelah Disc']) || Number(r['Harga Jual']) || 0;
@@ -902,6 +904,8 @@ function openDetail(e) {
     '</div>' +
     '<div class="mf">' +
       '<button type="button" class="btn btn-g" data-act="close">Tutup</button>' +
+      (e.k ? '<button type="button" class="btn btn-g" data-act="payflip" title="Pindahkan faktur ini ke kelompok ' + (curPayNow === 'TEMPO' ? 'Cash' : 'Tempo') + '">🔁 Pindah ke ' + (curPayNow === 'TEMPO' ? 'Cash' : 'Tempo') + '</button>' : '') +
+      (e.k && payMap[e.k] ? '<button type="button" class="btn btn-g" data-act="payreset" title="Kembalikan ke data Excel">↩ Kembalikan ke Excel (' + pe(payMap[e.k].orig || 'asal') + ')</button>' : '') +
       '<button type="button" class="btn btn-g" data-act="note"' + (canMark ? '' : ' disabled') + '>💾 Simpan catatan</button>' +
       (e.reviewed ? '<button type="button" class="btn btn-w" data-act="unmark">↩ Batalkan tanda dicek</button>' : '<button type="button" class="btn btn-ok" data-act="ok"' + (canMark ? '' : ' disabled') + '>✔ Sudah dicek &amp; Lunas</button>') +
     '</div>';
@@ -958,6 +962,56 @@ async function gotoUM(no) {
   setTimeout(attempt, 350);
 }
 function closeDetail() { $('mdl').classList.remove('show'); mdItem = null; }
+/* Tulis ke penyimpanan bersama dengan tab PJ (IndexedDB pjbayar-v1 / pjbayar-data / 'latest', format sama persis: { items: { NOFAKTUR: { to, orig, at, cust, tgl } } }) */
+function pyWrite(mutator) {
+  return new Promise((ok, no) => {
+    if (typeof indexedDB === 'undefined') return no(new Error('IndexedDB tidak tersedia'));
+    const q = indexedDB.open('pjbayar-v1', 1);
+    q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains('pjbayar-data')) q.result.createObjectStore('pjbayar-data'); };
+    q.onerror = () => no(q.error);
+    q.onsuccess = () => {
+      const db = q.result; db.onversionchange = () => db.close();
+      try {
+        const tx = db.transaction('pjbayar-data', 'readwrite'), st = tx.objectStore('pjbayar-data');
+        const g = st.get('latest');
+        g.onsuccess = () => {   // baca versi terbaru dulu supaya perubahan dari tab PJ tidak tertimpa
+          const v = g.result || {}, items = Object.assign({}, v.items || {});
+          mutator(items);
+          st.put(Object.assign({}, v, { items }), 'latest');
+        };
+        tx.oncomplete = () => { db.close(); ok(); };
+        tx.onerror = tx.onabort = () => { db.close(); no(tx.error); };
+      } catch (e) { db.close(); no(e); }
+    };
+  });
+}
+let payBusy = false;
+async function payAct(act) {
+  const e = mdItem; if (!e || !e.k || payBusy) return;
+  const rows = allData.filter(r => fkey(r) === e.k);
+  if (!rows.length) { toast('Faktur tidak ditemukan di data PJ'); return; }
+  const lab = r => String(r.Pembayaran || '').trim(), org = r => String(r._payOrig !== undefined ? r._payOrig : r.Pembayaran || '').trim();
+  const curS = new Set(rows.map(lab)), orgS = new Set(rows.map(org));
+  const cur = curS.size === 1 ? [...curS][0] : 'Campuran', orig = orgS.size === 1 ? [...orgS][0] : 'Campuran';
+  const restore = act === 'payreset';
+  const to = restore ? orig : (/^tempo$/i.test(cur) ? 'Cash' : 'Tempo');
+  const k = e.k;
+  payBusy = true;
+  let saved = true;
+  try {
+    await pyWrite(items => {
+      if (restore || orig.toLowerCase() === to.toLowerCase()) delete items[k];
+      else items[k] = { to, orig, at: Date.now(), cust: rows[0].Customer || '', tgl: rows[0].Tanggal || '' };
+    });
+  } catch (err) { console.error(err); saved = false; }
+  payBusy = false;
+  if (!saved) { toast('Gagal menyimpan perubahan pembayaran'); return; }
+  try { const bc = new BroadcastChannel('laporan-data'); bc.postMessage('penjualan'); bc.close(); } catch (e2) {}
+  closeDetail();
+  const top = $('wrap').scrollTop;
+  await reloadAll(); $('wrap').scrollTop = top;
+  toast(restore ? '↺ Dikembalikan ke data Excel (' + orig + ')' : 'Faktur ' + e.no + ' diubah menjadi ' + to + '. Pilih mode "Penjualan ' + to + '" untuk melihatnya.');
+}
 function reviewAct(act) {
   const e = mdItem; if (!e || !e.k) return;
   const note = $('mNote').value.trim(), old = reviews[e.k] || {};
@@ -972,7 +1026,7 @@ function reviewAct(act) {
 $('mdl').addEventListener('click', ev => {
   if (ev.target === $('mdl')) return closeDetail();
   const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
-  if (b.dataset.act === 'close') closeDetail(); else if (b.dataset.act === 'goum') gotoUM(b.dataset.no); else reviewAct(b.dataset.act);
+  if (b.dataset.act === 'close') closeDetail(); else if (b.dataset.act === 'goum') gotoUM(b.dataset.no); else if (b.dataset.act === 'payflip' || b.dataset.act === 'payreset') payAct(b.dataset.act); else reviewAct(b.dataset.act);
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('mdl').classList.contains('show')) closeDetail(); });
 window.addEventListener('storage', ev => { if (ev.key === REV_KEY) { reviews = loadReviews(); render(); } });
