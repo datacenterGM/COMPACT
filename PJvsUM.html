@@ -66,6 +66,7 @@
   td.laporan { background:var(--c-laporan); color:var(--c-laporan-t); }
   td.nomor { background:var(--c-nomor); color:var(--c-nomor-t); font-weight:700; }
   td.beda { background:var(--c-beda); color:var(--c-beda-t); font-weight:700; }
+  td.cek { background:var(--c-nomor); color:var(--c-nomor-t); font-weight:700; }
   td.cicil { background:var(--c-cicil); color:var(--c-cicil-t); font-weight:700; }
   td.tbelum { background:var(--c-laporan); color:var(--c-laporan-t); font-weight:700; }
   tr.tp { cursor:pointer; }
@@ -591,7 +592,7 @@ function render() {
   else infoUM = ' · Ada di Uang Masuk: <b>' + nAda.toLocaleString('id-ID') + '</b> (Rp ' + Math.round(sU).toLocaleString('id-ID') + ') · Belum ada: <b>' + nBelum.toLocaleString('id-ID') + '</b> · Perlu dicek: <b>' + nCek.toLocaleString('id-ID') + '</b> · Laporan UM terakhir: <b>' + cekFmtIso(cekUM.last) + '</b>';
   const legend = T
     ? '<span class="lg cicil">Biru = cicilan / dibayar sebagian</span><span class="lg beda">Oranye = kelebihan bayar</span><span class="lg nomor">Kuning = nomor UM beda ketik</span><span class="lg laporan">Abu-abu = belum bayar</span><span class="lg">Klik baris = rincian pembayaran</span>'
-    : '<span class="lg nomor">Kuning = nomor faktur UM beda ketik</span><span class="lg beda">Oranye = nominal UM beda</span><span class="lg belum">Merah muda = belum ada di UM</span><span class="lg laporan">Abu-abu = belum ada laporan UM</span>';
+    : '<span class="lg nomor">Kuning = nomor faktur UM beda ketik</span><span class="lg beda">Oranye = nominal UM beda (Customer &amp; Toko kuning = cek manual)</span><span class="lg belum">Merah muda = belum ada di UM</span><span class="lg laporan">Abu-abu = belum ada laporan UM</span>';
   info.innerHTML = 'Faktur: <b>' + list.length.toLocaleString('id-ID') + '</b> · Total PJ: <b>' + R(sPJ) + '</b>' + infoUM + '<span class="legend">' + legend + '</span>';
 
   if (!list.length) {
@@ -616,14 +617,15 @@ function render() {
     else if (e.flag === 'laporan') { cls = ' laporan'; txt = 'BELUM ADA LAPORAN UM'; }
     const blank = cls;
     const totCls = (e.flag === 'beda' || e.flag === 'lebih') ? ' beda' : (e.flag === 'cicil' ? ' cicil' : blank);
+    const nb = e.flag === 'beda' || e.flag === 'lebih';
     const hasPays = T && e.pays && e.pays.length;
     h += '<tr' + (hasPays ? ' class="tp" data-k="' + pe(e.k) + '" title="Klik untuk rincian pembayaran"' : '') + '>' +
       '<td class="c">' + pe(e.Tanggal) + '</td><td class="c">' + pe(e.no) + '</td><td>' + pe(e.produk) + '</td>' +
-      '<td class="r f">' + fmt(e.tot) + '</td><td class="c">' + pe(e.sales) + '</td><td>' + pe(e.cust) + '</td><td>' + pe(e.alamat) + '</td><td class="c">' + pe(e.kd) + '</td>' +
+      '<td class="r f">' + fmt(e.tot) + '</td><td class="c">' + pe(e.sales) + '</td><td' + (nb ? ' class="cek"' : '') + '>' + pe(e.cust) + '</td><td>' + pe(e.alamat) + '</td><td class="c">' + pe(e.kd) + '</td>' +
       '<td class="gap"></td>' +
       '<td class="c' + blank + '">' + tglC + '</td>' +
       '<td class="c' + (e.flag === 'nomor' ? ' nomor' : blank) + '">' + noC + '</td>' +
-      '<td class="' + (blank ? blank.trim() : '') + '">' + (txt || tokoC) + '</td>' +
+      '<td class="' + (nb ? 'cek' : (blank ? blank.trim() : '')) + '">' + (txt || tokoC) + '</td>' +
       '<td class="r' + blank + '">' + mC + '</td><td class="r' + blank + '">' + rC + '</td>' +
       '<td class="r b' + totCls + '">' + tC + '</td>';
     if (T) {
@@ -770,6 +772,7 @@ function buildSubWorkbook(ExcelJS, c) {
     }
     if (!c.isTmp && !u && e.flag === 'belum') for (let ci = U0; ci <= N; ci++) row.getCell(ci).fill = fill('FFFFCDD2');
     if (!c.isTmp && !u && e.flag === 'laporan') for (let ci = U0; ci <= N; ci++) row.getCell(ci).fill = fill('FFEEEEEE');
+    if (e.flag === 'beda' || e.flag === 'lebih') { row.getCell(6).fill = fill('FFFFF59D'); row.getCell(U0 + 2).fill = fill('FFFFF59D'); }
     if (e.flag === 'nomor') row.getCell(U0 + 1).fill = fill('FFFFF59D');
     if (e.flag === 'beda' || e.flag === 'lebih') row.getCell(iTot).fill = fill('FFFFCC80');
     if (c.isTmp && e.flag === 'cicil') [iTot, iSisa, N].forEach(ci => { row.getCell(ci).fill = fill('FFE0E7FF'); });
