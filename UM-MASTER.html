@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UM-MASTER</title>
+<style>
+  :root, html[data-theme="dark"] {
+    --bg:#0f172a; --card:#1e293b; --card2:#334155; --border:#475569;
+    --text:#f1f5f9; --muted:#94a3b8; --accent:#3b82f6;
+    --ym:#713f12; --gr:#14532d; --sub:#334155; --gtot:#1e3a8a;
+  }
+  html[data-theme="light"] {
+    --bg:#f1f5f9; --card:#ffffff; --card2:#e2e8f0; --border:#cbd5e1;
+    --text:#0f172a; --muted:#64748b; --accent:#2563eb;
+    --ym:#fef9c3; --gr:#dcfce7; --sub:#e2e8f0; --gtot:#dbeafe;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Segoe UI', system-ui, sans-serif; background:var(--bg); color:var(--text); font-size:13px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--border); position:sticky; top:0; background:var(--bg); z-index:5; }
+  .bar input[type=search] { height:28px; min-width:200px; padding:0 8px; border:1px solid var(--border); border-radius:5px; background:var(--card); color:var(--text); }
+  .btn { height:28px; padding:0 12px; border-radius:5px; border:1px solid var(--border); background:var(--card); color:var(--text); cursor:pointer; font-weight:600; }
+  .btn:hover { border-color:var(--accent); background:var(--card2); }
+  .btn.danger:hover { border-color:#ef4444; }
+  .info { color:var(--muted); font-size:12px; margin-left:auto; text-align:right; }
+  .wrap { padding:12px; overflow-x:auto; }
+  h2 { text-align:center; font-size:16px; margin-bottom:4px; }
+  .head { display:flex; justify-content:space-between; font-weight:700; margin:6px 0; }
+  .sec { background:var(--card2); font-weight:700; text-align:center; padding:5px; border:1px solid var(--border); margin-top:12px; }
+  table { border-collapse:collapse; width:100%; min-width:1250px; }
+  th, td { border:1px solid var(--border); padding:4px 6px; }
+  th { background:var(--card2); font-size:12px; }
+  th.ym, td.ym { background:var(--ym); } th.gr, td.gr { background:var(--gr); }
+  td.c { text-align:center; } td.r { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.sub td { background:var(--sub); font-weight:700; }
+  tr.gtot td { background:var(--gtot); font-weight:700; }
+  .empty { text-align:center; color:var(--muted); padding:40px 12px; font-style:italic; }
+  .sum { width:auto; min-width:0; margin:14px 0 0 auto; }
+  .sum td, .sum th { padding:5px 12px; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button class="btn" id="bReload" title="Muat ulang dari data tersimpan">↻ Muat ulang</button>
+  <input type="search" id="q" placeholder="Cari faktur / toko / sales…">
+  <button class="btn danger" id="bClear" title="Hapus data UM-MASTER di COMPACT (data di MASTERv1 tidak terhapus)">Hapus</button>
+  <div class="info" id="info">Belum ada data</div>
+</div>
+<div class="wrap" id="paper"><div class="empty">Belum ada data. Minta staf mengirim dari MASTERv1: tab Uang Masuk → tombol "📤 Kirim ke COMPACT".</div></div>
+
+<script>
+(function () {
+  var HARI = ['MINGGU','SENIN','SELASA','RABU','KAMIS','JUMAT','SABTU'];
+  var COLS = ['mc','mt','rc','rt'];
+  var rec = null;
+
+  var n = function (v) { return Number(v) || 0; };
+  var fmt = function (v) { return v ? Number(v).toLocaleString('id-ID') : ''; };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var tot = function (it) { return COLS.reduce(function (a, c) { return a + n(it[c]); }, 0); };
+
+  function dbOpen() {
+    return new Promise(function (ok, no) {
+      var r = indexedDB.open('compact-um-master', 1);
+      r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains('um')) r.result.createObjectStore('um'); };
+      r.onsuccess = function () { ok(r.result); };
+      r.onerror = function () { no(r.error); };
+    });
+  }
+  function load() {
+    return dbOpen().then(function (db) {
+      return new Promise(function (ok, no) {
+        var g = db.transaction('um').objectStore('um').get('latest');
+        g.onsuccess = function () { db.close(); ok(g.result || null); };
+        g.onerror = function () { db.close(); no(g.error); };
+      });
+    });
+  }
+  function clearAll() {
+    return dbOpen().then(function (db) {
+      return new Promise(function (ok, no) {
+        var tx = db.transaction('um', 'readwrite'); tx.objectStore('um').delete('latest');
+        tx.oncomplete = function () { db.close(); ok(); }; tx.onerror = function () { db.close(); no(tx.error); };
+      });
+    });
+  }
+
+  function sums(list) {
+    var s = { tag:0, mc:0, mt:0, rc:0, rt:0, tot:0 };
+    list.forEach(function (it) { s.tag += n(it.tagihan); COLS.forEach(function (c) { s[c] += n(it[c]); }); s.tot += tot(it); });
+    return s;
+  }
+  function head(first, tagTitle) {
+    return '<thead><tr><th rowspan="3">NO</th><th rowspan="3">' + first + '</th><th rowspan="3">NO FAKTUR</th><th rowspan="3">NAMA TOKO</th><th rowspan="3">ALAMAT</th><th rowspan="3">TGL FAKTUR</th><th rowspan="3">JT</th><th rowspan="3">' + tagTitle + '</th><th colspan="4">PEMBAYARAN</th><th rowspan="3">KETERANGAN</th><th rowspan="3">TOTAL</th></tr>' +
+      '<tr><th class="ym" colspan="2">MINYAK</th><th class="gr" colspan="2">RUPA-RUPA</th></tr>' +
+      '<tr><th class="ym">CASH</th><th class="ym">TRANSFER/BG</th><th class="gr">CASH</th><th class="gr">TRANSFER/BG</th></tr></thead>';
+  }
+  function row(it, k, salesCell) {
+    return '<tr><td class="c">' + k + '</td>' + salesCell +
+      '<td class="c">' + esc(it.noFaktur) + '</td><td>' + esc(it.toko) + '</td><td>' + esc(it.alamat) + '</td>' +
+      '<td class="c">' + esc(it.tgl) + '</td><td class="c">' + esc(it.jt) + '</td><td class="r">' + fmt(it.tagihan) + '</td>' +
+      '<td class="r ym">' + fmt(it.mc) + '</td><td class="r ym">' + fmt(it.mt) + '</td><td class="r gr">' + fmt(it.rc) + '</td><td class="r gr">' + fmt(it.rt) + '</td>' +
+      '<td>' + esc(it.ket) + '</td><td class="r">' + fmt(tot(it)) + '</td></tr>';
+  }
+  function sumRow(label, s, cls) {
+    return '<tr class="' + cls + '"><td colspan="3"></td><td class="c" colspan="4">' + label + '</td><td class="r">' + fmt(s.tag) + '</td>' +
+      '<td class="r">' + (fmt(s.mc) || '0') + '</td><td class="r">' + (fmt(s.mt) || '0') + '</td><td class="r">' + (fmt(s.rc) || '0') + '</td><td class="r">' + (fmt(s.rt) || '0') + '</td>' +
+      '<td></td><td class="r">' + (fmt(s.tot) || '0') + '</td></tr>';
+  }
+
+  function render() {
+    var paper = document.getElementById('paper'), info = document.getElementById('info');
+    if (!rec || !rec.items || !rec.items.length) {
+      paper.innerHTML = '<div class="empty">Belum ada data. Minta staf mengirim dari MASTERv1: tab Uang Masuk → tombol "📤 Kirim ke COMPACT".</div>';
+      info.textContent = 'Belum ada data'; return;
+    }
+    var q = document.getElementById('q').value.trim().toLowerCase();
+    var items = rec.items.filter(function (it) {
+      return !q || (it.noFaktur + ' ' + it.toko + ' ' + it.sales + ' ' + it.alamat + ' ' + it.ket).toLowerCase().indexOf(q) >= 0;
+    });
+    var T = items.filter(function (it) { return it.tab === 'T'; });
+    var D = items.filter(function (it) { return it.tab === 'D'; });
+
+    var d = rec.meta && rec.meta.date ? new Date(rec.meta.date + 'T00:00:00') : new Date();
+    var dateTxt = HARI[d.getDay()] + ' ' + String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + d.getFullYear();
+
+    var h = '<h2>LAPORAN UANG MASUK HARIAN</h2><div class="head"><span>MINYAK &amp; RUPA-RUPA</span><span>' + dateTxt + '</span></div>';
+
+    /* Piutang tempo: dikelompokkan per sales */
+    h += '<div class="sec">PIUTANG TEMPO</div><table>' + head('SALES', 'TAGIHAN') + '<tbody>';
+    var groups = [], gi = {};
+    T.forEach(function (it) { if (!(it.sales in gi)) { gi[it.sales] = groups.length; groups.push({ sales: it.sales, list: [] }); } groups[gi[it.sales]].list.push(it); });
+    if (!groups.length) h += '<tr><td class="empty" colspan="14">Tidak ada faktur piutang tempo</td></tr>';
+    groups.forEach(function (g) {
+      g.list.forEach(function (it, k) { h += row(it, k + 1, '<td class="c">' + (k === 0 ? esc(g.sales) : '') + '</td>'); });
+      h += sumRow('TOTAL', sums(g.list), 'sub');
+    });
+    var sT = sums(T), sD = sums(D);
+    h += sumRow('UANG MASUK DARI PIUTANG', sT, 'gtot') + '</tbody></table>';
+
+    /* Cash dropping */
+    h += '<div class="sec">CASH DROPPING</div><table>' + head('DROPPING/SALES', 'NOMINAL FAKTUR') + '<tbody>';
+    if (!D.length) h += '<tr><td class="empty" colspan="14">Tidak ada faktur cash dropping</td></tr>';
+    D.forEach(function (it, k) { h += row(it, k + 1, '<td>' + esc(it.sales) + '</td>'); });
+    h += sumRow('TOTAL', sD, 'sub') + sumRow('UANG MASUK CASH', sD, 'gtot') + '</tbody></table>';
+
+    /* Ringkasan */
+    var all = { mc: sT.mc + sD.mc, mt: sT.mt + sD.mt, rc: sT.rc + sD.rc, rt: sT.rt + sD.rt };
+    var cash = all.mc + all.rc, tf = all.mt + all.rt;
+    h += '<table class="sum"><tr><th rowspan="2">TOTAL UANG MASUK</th><th class="ym" colspan="2">MINYAK</th><th class="gr" colspan="2">RUPA-RUPA</th></tr>' +
+      '<tr><th class="ym">CASH</th><th class="ym">TRANSFER</th><th class="gr">CASH</th><th class="gr">TRANSFER</th></tr>' +
+      '<tr class="gtot"><td></td><td class="r">' + (fmt(all.mc) || '0') + '</td><td class="r">' + (fmt(all.mt) || '0') + '</td><td class="r">' + (fmt(all.rc) || '0') + '</td><td class="r">' + (fmt(all.rt) || '0') + '</td></tr></table>' +
+      '<table class="sum"><tr class="gtot"><td>TOTAL CASH</td><td class="r">' + (fmt(cash) || '0') + '</td><td rowspan="2" class="r" style="font-size:1.1em">' + (fmt(cash + tf) || '0') + '</td></tr>' +
+      '<tr class="gtot"><td>TOTAL TRANSFER</td><td class="r">' + (fmt(tf) || '0') + '</td></tr></table>';
+
+    paper.innerHTML = h;
+    var rcv = rec.receivedAt ? new Date(rec.receivedAt).toLocaleString('id-ID') : '-';
+    info.innerHTML = rec.items.length + ' faktur' + (q ? ' (tampil ' + items.length + ')' : '') + '<br>Diterima dari MASTERv1: ' + rcv;
+  }
+
+  function refresh() { return load().then(function (r) { rec = r; render(); }).catch(function (e) { console.error(e); }); }
+
+  document.getElementById('bReload').addEventListener('click', refresh);
+  document.getElementById('q').addEventListener('input', render);
+  document.getElementById('bClear').addEventListener('click', function () {
+    if (!rec || !confirm('Hapus data UM-MASTER di COMPACT?\n\nData di MASTERv1 tidak ikut terhapus.')) return;
+    clearAll().then(function () { rec = null; render(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>
