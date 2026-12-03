@@ -624,8 +624,11 @@ function tempoPay(e, um, m1, m2, byPay) {
     e.um = { tgl: cekFmtIso(last.tgl), no: mvp ? mvp.mv : ((!p && mt) ? mt.u.fk0 : e.k), toko: (p && p.toko) || (mt && mt.u.toko) || '',
       mny: sel.reduce((a, x) => a + x.mny, 0), rpa: sel.reduce((a, x) => a + x.rpa, 0), tot: sel.reduce((a, x) => a + x.bayar, 0) };
   }
+  const ketU = p && p.ket ? String(p.ket) : '', ketLunas = /LUNAS/i.test(ketU) && !/BELUM/i.test(ketU);   // keterangan di laporan UM
+  e.ketUM = ketU;
   if (!pays.length) { e.flag = 'tbelum'; e.ket = 'BELUM BAYAR'; }
-  else if (e.paid < 1 && e.sisa > 1) { e.flag = 'nol'; e.ket = 'TERCATAT DI UM TAPI Rp 0 — sisa Rp ' + R(e.sisa); }
+  else if (e.paid < 1 && e.sisa > 1) { e.flag = 'nol'; e.ket = (ketLunas ? "KET UM 'LUNAS' TAPI TIDAK ADA NOMINAL" : 'TERCATAT DI UM TAPI Rp 0') + ' — sisa Rp ' + R(e.sisa); }
+  else if (e.sisa > 1 && ketLunas) { e.flag = 'nol'; e.ket = "KET UM 'LUNAS' TAPI NOMINAL KURANG — sisa Rp " + R(e.sisa); }
   else if (e.sisa > 1) { e.flag = 'cicil'; e.ket = (pays.length > 1 ? pays.length + '× TITIP' : 'TITIP') + ' — sisa Rp ' + R(e.sisa); }
   else if (e.sisa < -1) { e.flag = 'lebih'; e.ket = 'KELEBIHAN BAYAR Rp ' + R(-e.sisa); }
   else {
@@ -871,6 +874,7 @@ function openDetail(e) {
       });
     } catch (err) {}
   }
+  if (fl === 'nol') A.push(['w', (e.ketUM ? 'Keterangan di UM: <b>' + pe(e.ketUM) + '</b>. ' : '') + 'Uang masuk di UM hanya <b>' + R(paid) + '</b> dari total faktur <b>' + R(e.tot) + '</b> (sisa <b>' + R(e.tot - paid) + '</b>). Cocokkan dengan nota / laporan UM asli: nominalnya belum diisi, atau keterangannya salah.']);
   if (!A.length) A.push(['o', 'Tidak ada perbedaan: pembayaran di UM sama dengan total faktur dan nama toko cocok.']);
 
   let rvInfo = '';
