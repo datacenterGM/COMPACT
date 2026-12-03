@@ -447,6 +447,19 @@ function cekUnits(um) {
   return units;
 }
 function cekScore(c, u, strict) {
+  if (strict === 'loose') {   // Tempo yang ternyata dibayar tunai (Cash Dropping) dengan nominal beda / nomor salah ketik: identitas dulu, nominal tidak wajib pas
+    if (!(u.bayar > 0)) return null;
+    const dd = cekDays(c.tk, u.tgl); if (dd > 7) return null;
+    const dateEq = dd === 0, numExact = c.k === u.fk0;
+    const nameS = cekSimN(c.nm, c.cr, u.nm, u.cr); if (!(nameS > 0)) return null;
+    const alS = cekSimN(c.al, '', u.al, '', 0.75), salesM = !!c.cs && u.sv.includes(c.cs);
+    const sameProd = ((u.mny > 0) === (c.mny > 0)) && ((u.rpa > 0) === (c.rpa > 0));
+    const numD = numExact ? 0 : (Math.abs(c.k.length - u.fk0.length) <= 2 ? cekLev(c.k, u.fk0) : 99);
+    if (!(numExact || numD <= 2 || (dateEq && alS >= 0.8 && salesM && sameProd))) return null;
+    const amtEq = Math.abs(u.bayar - c.tot) < 1;
+    const score = 40 * nameS + 15 * alS + (salesM ? 10 : 0) + (sameProd ? 8 : 0) + (amtEq ? 25 : 0) + (dateEq ? 10 : dd <= 3 ? 4 : 0) + (numExact ? 12 : numD <= 2 ? 8 : 0);
+    return { score, amtEq, numExact, nameS, alS, salesM, prodS: sameProd ? 0.5 : 0 };
+  }
   const amtEq = Math.abs(u.bayar - c.tot) < 1;
   const dd = cekDays(c.tk, u.tgl), dateEq = dd === 0, dateOK = dd <= 7;
   const numExact = c.k === u.fk0;
@@ -514,6 +527,8 @@ function computeMatches() {
   const used0 = new Set();
   const m1 = cekMatch(cashC0, units0, used0, false);   // faktur Cash PJ  <-> baris Cash Dropping UM
   const m2 = cekMatch(otherC0, units0, used0, true);   // faktur Tempo PJ <-> baris Dropping tersisa (dibayar tunai)
+  const m3 = cekMatch(otherC0.filter(c => !m2.has(c.k)), units0, used0, 'loose');   // sisa faktur Tempo <-> Dropping (nominal beda / nomor salah ketik)
+  m3.forEach((v, k) => m2.set(k, v));
   cekCache = { m1, m2 };
 }
 
@@ -629,7 +644,7 @@ function tempoPay(e, um, m1, m2, byPay) {
     e.um = { tgl: cekFmtIso(last.tgl), no: mvp ? mvp.mv : ((!p && mt) ? mt.u.fk0 : e.k), toko: (p && p.toko) || (mt && mt.u.toko) || '',
       mny: sel.reduce((a, x) => a + x.mny, 0), rpa: sel.reduce((a, x) => a + x.rpa, 0), tot: sel.reduce((a, x) => a + x.bayar, 0) };
   }
-  const ketU = p && p.ket ? String(p.ket) : '', ketLunas = /LUNAS/i.test(ketU) && !/BELUM/i.test(ketU);   // keterangan di laporan UM
+  const ketU = p && p.ket ? String(p.ket) : (mt && mt.u.ket ? String(mt.u.ket) : ''), ketLunas = /LUNAS/i.test(ketU) && !/BELUM/i.test(ketU);   // keterangan di laporan UM
   e.ketUM = ketU;
   if (!pays.length) { e.flag = 'tbelum'; e.ket = 'BELUM BAYAR'; }
   else if (e.paid < 1 && e.sisa > 1) { e.flag = 'nol'; e.ket = (ketLunas ? "KET UM 'LUNAS' TAPI TIDAK ADA NOMINAL" : 'TERCATAT DI UM TAPI Rp 0') + ' — sisa Rp ' + R(e.sisa); }
