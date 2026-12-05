@@ -297,24 +297,27 @@ function cekBuildUM(v) {
   if (!recs.length) return null;
   const dropRecs = new Map(), piut = new Map(), precs = [];
   let last = '';
+  const fillSales = {};   // di Excel UM nama sales hanya ditulis di baris pertama grup → isi ke baris-baris di bawahnya (per bagian & tanggal laporan)
   recs.forEach(r => {
     const k = String(r.no_faktur || '').trim().toUpperCase(); if (!k) return;
     const d = String(r.tanggal_laporan_str || '');
+    const sk = String(r.section || '') + '|' + d; let sl = String(r.sales || '').trim();
+    if (sl) fillSales[sk] = sl; else sl = fillSales[sk] || '';
     if (d > last) last = d;
     if (r.section === 'PIUTANG') {
-      const e = piut.get(k) || { bayar: 0, tgl: d, toko: r.nama_toko || '', sales: r.sales || '', ket: '', mny: 0, rpa: 0, pays: [] };
+      const e = piut.get(k) || { bayar: 0, tgl: d, toko: r.nama_toko || '', sales: sl, ket: '', mny: 0, rpa: 0, pays: [] };
       const pb = Number(r.total_bayar) || 0, pm = (Number(r.minyak_cash) || 0) + (Number(r.minyak_tf) || 0), pr = (Number(r.rupa_cash) || 0) + (Number(r.rupa_tf) || 0);
       e.bayar += pb; e.mny += pm; e.rpa += pr;
       if (d && d < e.tgl) e.tgl = d;
       let px = e.pays.find(x => x.tgl === d);        // pembayaran di tanggal yang sama digabung
-      if (!px) { px = { tgl: d, bayar: 0, mny: 0, rpa: 0, alamat: r.alamat || '', sales: r.sales || '' }; e.pays.push(px); }
+      if (!px) { px = { tgl: d, bayar: 0, mny: 0, rpa: 0, alamat: r.alamat || '', sales: sl }; e.pays.push(px); }
       px.bayar += pb; px.mny += pm; px.rpa += pr;
-      precs.push({ k, tgl: d, bayar: pb, mny: pm, rpa: pr, toko: r.nama_toko || '', sales: r.sales || '', ket: r.status ? String(r.status) : '', ka: r.no_faktur_asli || '', kn: r.koreksi_note || '', alamat: r.alamat || '', tf: r.tgl_faktur || '' });
+      precs.push({ k, tgl: d, bayar: pb, mny: pm, rpa: pr, toko: r.nama_toko || '', sales: sl, ket: r.status ? String(r.status) : '', ka: r.no_faktur_asli || '', kn: r.koreksi_note || '', alamat: r.alamat || '', tf: r.tgl_faktur || '' });
       if (r.status) e.ket = String(r.status);
       piut.set(k, e);
     } else {
       const a = dropRecs.get(k) || [];
-      a.push({ bayar: Number(r.total_bayar) || 0, tgl: d, toko: r.nama_toko || '', alamat: r.alamat || '', sales: r.sales || '', ket: r.status ? String(r.status) : '',
+      a.push({ bayar: Number(r.total_bayar) || 0, tgl: d, toko: r.nama_toko || '', alamat: r.alamat || '', sales: sl, ket: r.status ? String(r.status) : '',
         mny: (Number(r.minyak_cash) || 0) + (Number(r.minyak_tf) || 0), rpa: (Number(r.rupa_cash) || 0) + (Number(r.rupa_tf) || 0) });
       dropRecs.set(k, a);
     }
@@ -376,6 +379,30 @@ function cekIdent(e, recs) {
   });
   o.any = o.toko || o.alamat || o.sales;
   return o;
+}
+/* Cash: bandingkan STATUS di Excel UM (apa adanya: LUNAS / TITIP / kosong) dengan analisa aplikasi (nominal UM vs faktur) */
+function cashStatusKet(e, u) {
+  const raw = String(u.ket == null ? '' : u.ket).trim(), up = raw.toUpperCase();
+  const sLunas = /LUNAS/.test(up) && !/BELUM/.test(up);
+  const sTitip = !sLunas && /TITIP|CICIL|BELUM|KURANG|SISA|HUTANG|PIUTANG/.test(up);
+  const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
+  const diff = e.tot - (u.bayar || 0);
+  let ket, beda = false;
+  if (Math.abs(diff) < 1) {
+    if (sLunas) ket = 'COCOK — nominal sama dengan faktur, status UM LUNAS';
+    else if (!raw) { ket = 'BEDA — status UM KOSONG, padahal nominal sudah cocok (LUNAS)'; beda = true; }
+    else if (sTitip) { ket = 'BEDA — status UM ' + raw + ', padahal nominal sudah cocok (LUNAS)'; beda = true; }
+    else { ket = 'BEDA — status UM "' + raw + '", padahal nominal sudah cocok (LUNAS)'; beda = true; }
+  } else {
+    const sel = diff > 0 ? 'nominal KURANG ' + R(diff) : 'KELEBIHAN bayar ' + R(-diff);
+    if (diff > 0 && sTitip) ket = 'COCOK — status UM ' + raw + ', ' + sel;
+    else if (sLunas) { ket = 'BEDA — status UM LUNAS, tapi ' + sel; beda = true; }
+    else if (!raw) { ket = 'BEDA — status UM KOSONG, ' + sel; beda = true; }
+    else { ket = 'BEDA — status UM ' + raw + ', tapi ' + sel; beda = true; }
+  }
+  if (e.flag === 'nomor') ket += ' — nomor faktur di UM: ' + u.fk0;
+  if (e.idn && e.idn.any) { ket += ' ⚠ DATA BEDA: ' + e.idn.teks.join('; '); beda = true; }
+  e.statusUM = raw; e.ket = ket; e.cashBeda = beda;
 }
 function cekDays(a, b) {
   const pa = /^(\d{4})-(\d{2})-(\d{2})/.exec(a || ''), pb = /^(\d{4})-(\d{2})-(\d{2})/.exec(b || '');
@@ -713,12 +740,13 @@ function buildFakturRows(pay, rows, byPay) {
     const mt = (m1 && m1.get(e.k)) || (m2 && m2.get(e.k));
     if (mt) {
       const u = mt.u;
-      e.um = { tgl: cekFmtIso(u.tgl), no: u.fk0, toko: u.toko, mny: u.mny, rpa: u.rpa, tot: u.bayar };
+      e.um = { tgl: cekFmtIso(u.tgl), no: u.fk0, toko: u.toko, alamat: u.alamat || '', sales: u.sales || '', mny: u.mny, rpa: u.rpa, tot: u.bayar };
       e.flag = !mt.sc.amtEq ? 'beda' : (!mt.sc.numExact ? 'nomor' : 'ok');
       if (e.flag === 'ok' || e.flag === 'nomor') {
         e.idn = cekIdent(e, [{ toko: u.toko, alamat: u.alamat, sales: u.sales }]);
-        if (e.idn.any) { e.flagBase = e.flag; e.flag = 'ident'; e.ket = 'Nominal cocok, tapi data beda — ' + e.idn.teks.join('; '); }
+        if (e.idn.any) { e.flagBase = e.flag; e.flag = 'ident'; }
       }
+      cashStatusKet(e, u);
     } else e.flag = e.tk > um.last ? 'laporan' : 'belum';
   });
   out.forEach(applyReview);
@@ -825,13 +853,13 @@ function render() {
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   if (curPage > pages) curPage = pages;
   const start = (curPage - 1) * PAGE;
-  const NU = T ? 8 : 6;
+  const NU = 8;
   let h = '<table><thead>' +
     '<tr class="g1"><th class="pj" colspan="8">DATA PENJUALAN</th><th class="gap"></th><th class="um" colspan="' + NU + '">DATA UANG MASUK' + (T && curBy ? ' (MENURUT TANGGAL BAYAR)' : '') + '</th></tr>' +
     '<tr class="g2"><th class="pj">Tanggal</th><th class="pj">No. Faktur</th><th class="pj">Produk</th><th class="pj">TOTAL FAKTUR</th><th class="pj">Sales</th><th class="pj">Customer</th><th class="pj">Alamat</th><th class="pj">OD (hari)</th>' +
     '<th class="gap"></th>' +
     '<th class="um">Tanggal</th><th class="um">No. Faktur UM</th><th class="um">Toko (UM)</th><th class="um">Minyak</th><th class="um">Rupa-Rupa</th><th class="um">Total</th>' +
-    (T ? '<th class="um">Sisa Piutang</th><th class="um">Keterangan</th>' : '') + '</tr></thead><tbody>';
+    (T ? '<th class="um">Sisa Piutang</th><th class="um">Keterangan</th>' : '<th class="um">Status UM</th><th class="um">Ket</th>') + '</tr></thead><tbody>';
   for (let ii = start; ii < Math.min(list.length, start + PAGE); ii++) {
     const e = list[ii];
     const u = e.um;
@@ -857,13 +885,18 @@ function render() {
       const kc = e.flag === 'cicil' ? 'cicil' : ((e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident') ? 'beda' : (e.flag === 'tbelum' ? 'tbelum' : (e.flag === 'nomor' ? 'nomor' : (e.flag === 'dicek' ? 'dicek' : ''))));
       h += '<td class="r b' + sc + '">' + (e.sisa >= 1 ? fmt(e.sisa) : '') + '</td>' +
         '<td class="' + kc + '" title="' + pe(e.detail || '') + '">' + pe(e.ket || '') + '</td>';
+    } else {
+      const sCls = e.cashBeda && !e.reviewed ? ' class="beda"' : '';
+      const kCls = e.flag === 'dicek' ? 'dicek' : ((e.cashBeda || e.flag === 'beda') ? 'beda' : (e.flag === 'nomor' ? 'nomor' : ''));
+      h += '<td class="c' + (sCls ? ' beda' : blank) + '">' + (u ? pe(e.statusUM || '') : '') + '</td>' +
+        '<td class="' + kCls + '">' + (u ? pe(e.ket || '') : '') + '</td>';
     }
     h += '</tr>';
   }
   h += '</tbody><tfoot><tr><td colspan="3" style="text-align:left">TOTAL (' + list.length.toLocaleString('id-ID') + ' faktur, semua halaman)</td>' +
     '<td class="r">' + fmt(sPJ) + '</td><td colspan="4"></td><td class="gap"></td><td colspan="3"></td>' +
     '<td class="r">' + (cekUM ? fmt(sM) : '') + '</td><td class="r">' + (cekUM ? fmt(sR) : '') + '</td><td class="r">' + (cekUM ? fmt(sU) : '') + '</td>' +
-    (T ? '<td class="r">' + (cekUM ? fmt(sSisa) : '') + '</td><td></td>' : '') + '</tr></tfoot></table>';
+    (T ? '<td class="r">' + (cekUM ? fmt(sSisa) : '') + '</td><td></td>' : '<td></td><td></td>') + '</tr></tfoot></table>';
   wrap.innerHTML = h;
   renderPager(pages);
 }
@@ -897,7 +930,7 @@ function openDetail(e) {
   const fl = e.flagAsli || e.flag;
   const rv = e.k ? reviews[e.k] : null;
   const items = e.k ? allData.filter(r => fkey(r) === e.k && !r._pair) : [];
-  const um = e.umRecs ? e.umRecs.slice() : (e.um ? [{ tgl: e.um.tgl, no: e.um.no, toko: e.um.toko, mny: e.um.mny, rpa: e.um.rpa, bayar: e.um.tot, mv: '' }] : []);
+  const um = e.umRecs ? e.umRecs.slice() : (e.um ? [{ tgl: e.um.tgl, no: e.um.no, toko: e.um.toko, alamat: e.um.alamat || '', sales: e.um.sales || '', mny: e.um.mny, rpa: e.um.rpa, bayar: e.um.tot, mv: '' }] : []);
   const tokoBeda = r => !!(r.toko && cekNorm(r.toko) && cekSimN(cekNorm(e.cust), cekCore(e.cust), cekNorm(r.toko), cekCore(r.toko)) === 0);
   um.forEach(r => { r.beda = tokoBeda(r); r.noBeda = !!r.no && r.no !== e.k && !r.mv; });
   const paid = um.reduce((a, x) => a + x.bayar, 0), sM = um.reduce((a, x) => a + (x.mny || 0), 0), sR = um.reduce((a, x) => a + (x.rpa || 0), 0);
@@ -953,8 +986,8 @@ function openDetail(e) {
   const umRows = um.length ? um.map(r => {
     const note = r.mv ? 'Nomor UM: ' + r.mv + ' → dipindah ke faktur ini' : r.beda ? 'Toko beda dengan faktur' : r.noBeda ? 'Nomor beda ketik' : r.ka ? 'Sudah dikoreksi di UM (nomor lama: ' + r.ka + ')' : '';
     const bg = (r.mv || r.beda || r.noBeda) ? ' style="background:' + (r.beda ? 'var(--c-beda)' : 'var(--c-nomor)') + '"' : '';
-    return '<tr' + bg + '><td style="text-align:center">' + pe(r.tgl) + '</td><td>' + pe(r.mv || r.no) + '</td><td>' + pe(r.toko) + '</td><td style="text-align:right">' + (r.mny ? fmt(r.mny) : '') + '</td><td style="text-align:right">' + (r.rpa ? fmt(r.rpa) : '') + '</td><td style="text-align:right"><b>' + fmt(r.bayar) + '</b></td><td>' + pe(note) + '</td></tr>';
-  }).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">Belum ada pembayaran tercatat di Uang Masuk</td></tr>';
+    return '<tr' + bg + '><td style="text-align:center">' + pe(r.tgl) + '</td><td>' + pe(r.mv || r.no) + '</td><td>' + pe(r.toko) + '</td><td' + (cekAlamatBeda(e.alamat, r.alamat) ? ' style="background:var(--c-nomor);color:var(--c-nomor-t);font-weight:700" title="Beda dengan alamat PJ: ' + pe(e.alamat) + '"' : '') + '>' + pe(r.alamat || '') + '</td><td style="text-align:center' + (cekSalesBeda(e.sales, r.sales) ? ';background:var(--c-nomor);color:var(--c-nomor-t);font-weight:700" title="Beda dengan sales PJ: ' + pe(e.sales) : '') + '">' + pe(r.sales || '') + '</td><td style="text-align:right">' + (r.mny ? fmt(r.mny) : '') + '</td><td style="text-align:right">' + (r.rpa ? fmt(r.rpa) : '') + '</td><td style="text-align:right"><b>' + fmt(r.bayar) + '</b></td><td>' + pe(note) + '</td></tr>';
+  }).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--muted)">Belum ada pembayaran tercatat di Uang Masuk</td></tr>';
   const canMark = !!e.k;
   $('mdBox').innerHTML =
     '<div class="mh"><b>Faktur ' + pe(e.no) + ' — ' + pe(e.cust) + '</b>' + payBadge + '<button type="button" class="mx" data-act="close" title="Tutup">✕</button></div>' +
@@ -963,8 +996,8 @@ function openDetail(e) {
         '<div class="kv"><div><span>Tanggal faktur</span>' + pe(e.Tanggal) + '</div><div><span>Customer</span>' + pe(e.cust) + '</div><div><span>Alamat</span>' + pe(e.alamat) + '</div><div><span>Sales</span>' + pe(e.sales) + '</div></div>' +
         '<table class="mt pj"><thead><tr><th>Barang</th><th>Jumlah</th><th>Harga</th><th>Total</th></tr></thead><tbody>' + itemRows + '</tbody><tfoot><tr><td colspan="3"><b>Total faktur</b></td><td style="text-align:right"><b>' + fmt(e.tot) + '</b></td></tr></tfoot></table></div>' +
       '<div class="sh um">2. DATA UANG MASUK (UM)</div><div class="sbox">' +
-        '<table class="mt um"><thead><tr><th>Tanggal</th><th>No. faktur di UM</th><th>Toko di UM</th><th>Minyak</th><th>Rupa-rupa</th><th>Total</th><th>Keterangan</th></tr></thead><tbody>' + umRows + '</tbody>' +
-        (um.length > 1 ? '<tfoot><tr><td colspan="3"><b>Jumlah</b></td><td style="text-align:right"><b>' + (sM ? fmt(sM) : '') + '</b></td><td style="text-align:right"><b>' + (sR ? fmt(sR) : '') + '</b></td><td style="text-align:right"><b>' + fmt(paid) + '</b></td><td></td></tr></tfoot>' : '') + '</table></div>' +
+        '<table class="mt um"><thead><tr><th>Tanggal</th><th>No. faktur di UM</th><th>Toko di UM</th><th>Alamat di UM</th><th>Sales</th><th>Minyak</th><th>Rupa-rupa</th><th>Total</th><th>Keterangan</th></tr></thead><tbody>' + umRows + '</tbody>' +
+        (um.length > 1 ? '<tfoot><tr><td colspan="5"><b>Jumlah</b></td><td style="text-align:right"><b>' + (sM ? fmt(sM) : '') + '</b></td><td style="text-align:right"><b>' + (sR ? fmt(sR) : '') + '</b></td><td style="text-align:right"><b>' + fmt(paid) + '</b></td><td></td></tr></tfoot>' : '') + '</table></div>' +
       '<div class="sh an">3. PERBEDAAN / ANOMALI</div><div class="sbox">' +
         '<div class="chips"><div class="chip"><span>Total faktur</span><b>' + R(e.tot) + '</b></div><div class="chip"><span>Total uang masuk</span><b>' + R(paid) + '</b></div>' +
         '<div class="chip"><span>Selisih</span><b>' + (Math.abs(diff) < 1 ? 'Rp 0' : (diff > 0 ? '+' : '−') + R(Math.abs(diff))) + '</b></div></div>' +
@@ -1148,7 +1181,7 @@ const XL_PJ_COLS = [['Tanggal', 10, 'c'], ['No. Faktur', 17, 'c'], ['Produk', 16
 const XL_UM_COLS = [['Tanggal', 10, 'c'], ['No. Faktur UM', 17, 'c'], ['Toko (UM)', 24, 'l'], ['Minyak', 12, 'r'], ['Rupa-Rupa', 12, 'r'], ['Total', 13, 'r']];
 function buildSubWorkbook(ExcelJS, c) {
   const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(c.name.replace(/[\\\/?*\[\]:]/g, '-').slice(0, 31));
-  const UMC = c.isTmp ? XL_UM_COLS.concat([['Sisa Piutang', 14, 'r'], ['Keterangan', 40, 'l']]) : XL_UM_COLS;
+  const UMC = c.isTmp ? XL_UM_COLS.concat([['Sisa Piutang', 14, 'r'], ['Keterangan', 40, 'l']]) : XL_UM_COLS.concat([['Status UM', 12, 'c'], ['Ket', 46, 'l']]);
   const NP = XL_PJ_COLS.length, SP = NP + 1, U0 = NP + 2, N = NP + 1 + UMC.length;
   const iTot = U0 + 5, iSisa = U0 + 6;
   const HR = 7, AL = { c: 'center', l: 'left', r: 'right' };
@@ -1193,7 +1226,7 @@ function buildSubWorkbook(ExcelJS, c) {
     if (c.isTmp) {
       const ket = e.ket ? e.ket + ((e.pays && e.pays.length && (e.flag === 'cicil' || e.pays.length > 1)) ? ' → ' + e.detail : '') : '';
       vals.push(e.sisa >= 1 ? e.sisa : '', ket);
-    }
+    } else vals.push(u ? (e.statusUM || '') : '', u ? (e.ket || '') : '');
     const row = ws.addRow(vals);
     for (let ci = 1; ci <= N; ci++) {
       if (ci === SP) continue;
@@ -1215,9 +1248,10 @@ function buildSubWorkbook(ExcelJS, c) {
     if (c.isTmp && e.flag === 'tbelum') row.getCell(N).fill = fill('FFEEEEEE');
     if (c.isTmp && (e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident')) row.getCell(N).fill = fill('FFFFCC80');
     if (c.isTmp && e.flag === 'dicek') row.getCell(N).fill = fill('FFC8E6C9');
+    if (!c.isTmp && u) { if (e.flag === 'dicek') row.getCell(N).fill = fill('FFC8E6C9'); else if (e.cashBeda || e.flag === 'beda') { row.getCell(N).fill = fill('FFFFCC80'); if (e.cashBeda) row.getCell(N - 1).fill = fill('FFFFCC80'); } }
   });
   const tv = ['TOTAL (' + c.list.length.toLocaleString('id-ID') + ' faktur)', '', '', sumTot, '', '', '', '', '', '', '', '', c.um ? sMny : '', c.um ? sRpa : '', c.um ? sUM : ''];
-  if (c.isTmp) tv.push(c.um ? sSisa : '', '');
+  if (c.isTmp) tv.push(c.um ? sSisa : '', ''); else tv.push('', '');
   const tr = ws.addRow(tv);
   ws.mergeCells(tr.number, 1, tr.number, 3);
   for (let ci = 1; ci <= N; ci++) {
