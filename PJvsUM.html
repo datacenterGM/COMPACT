@@ -177,6 +177,7 @@
   <span class="sp"></span>
   <button type="button" class="btn btn-g" id="bReload" title="Baca ulang data PJ dan UM">↻ Muat ulang</button>
   <button type="button" class="btn btn-x" id="bXlsx" title="Simpan tabel yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print">📥 Simpan Excel</button>
+  <button type="button" class="btn btn-x" id="bXlsxUM" title="Simpan HANYA tabel DATA UANG MASUK yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print, untuk cek manual">📥 Simpan Excel UM</button>
 </div>
 <div class="info" id="info">Memuat data…</div>
 <div class="wrap" id="wrap"><div class="msg">Memuat data…</div></div>
@@ -401,7 +402,7 @@ function cashStatusKet(e, u) {
     else { ket = 'BEDA — status UM ' + raw + ', tapi ' + sel; beda = true; }
   }
   if (e.flag === 'nomor') ket += ' — nomor faktur di UM: ' + u.fk0;
-  if (e.idn && e.idn.any) { ket += ' ⚠ DATA BEDA: ' + e.idn.teks.join('; '); beda = true; }
+  if (e.idn && e.idn.any) { ket = ket.replace(/^COCOK/, 'NOMINAL & STATUS COCOK') + ' ⚠ DATA BEDA: ' + e.idn.teks.join('; '); beda = true; }
   e.statusUM = raw; e.ket = ket; e.cashBeda = beda;
 }
 function cekDays(a, b) {
@@ -1274,6 +1275,79 @@ function buildSubWorkbook(ExcelJS, c) {
   ws.headerFooter.oddFooter = '&L&8' + c.name + '&R&8Halaman &P dari &N';
   return wb;
 }
+/* Excel khusus tabel DATA UANG MASUK (untuk cek manual, siap print) */
+function buildUMWorkbook(ExcelJS, c) {
+  const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Data Uang Masuk');
+  const cols = [['No', 5, 'c'], ['Tanggal', 11, 'c'], ['No. Faktur UM', 19, 'c'], ['Toko (UM)', 28, 'l'], ['Minyak', 13, 'r'], ['Rupa-Rupa', 13, 'r'], ['Total', 14, 'r']]
+    .concat(c.isTmp ? [['Sisa Piutang', 14, 'r'], ['Keterangan', 58, 'l']] : [['Status UM', 12, 'c'], ['Ket', 62, 'l']])
+    .concat([['Cek', 7, 'c']]);
+  const N = cols.length, HR = 6, AL = { c: 'center', l: 'left', r: 'right' };
+  ws.columns = cols.map(x => ({ width: x[1] }));
+  const thin = (argb) => ({ style: 'thin', color: { argb } });
+  const fill = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+  const line = (rn, txt, bold, size, color) => {
+    ws.mergeCells(rn, 1, rn, N);
+    const cell = ws.getCell(rn, 1); cell.value = txt;
+    cell.font = { bold: !!bold, size: size || 10, color: { argb: color || 'FF000000' } }; cell.alignment = { horizontal: 'left', vertical: 'middle' };
+  };
+  const rows = c.list.filter(e => e.um);
+  line(1, 'DATA UANG MASUK — ' + c.name.toUpperCase(), true, 14);
+  line(2, 'Periode: ' + c.periode + (c.byPay ? '  (menurut TANGGAL UANG MASUK — faktur boleh dari bulan lain)' : '  (menurut tanggal faktur)'));
+  line(3, 'Filter: ' + c.filter + '  |  Jumlah baris: ' + rows.length.toLocaleString('id-ID') + '  |  Dicetak: ' + c.printed);
+  line(4, 'Kuning = nomor faktur UM beda ketik  |  Oranye = perlu dicek (nominal / toko / alamat / sales / status beda)  |  Hijau = sudah dicek & lunas  |  Kolom Cek diisi manual.', false, 9, 'FF555555');
+  ws.getRow(1).height = 22; ws.getRow(5).height = 6;
+  const hr = ws.getRow(HR); hr.height = 22;
+  cols.forEach((x, i) => {
+    const cell = hr.getCell(i + 1); cell.value = x[0];
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; cell.fill = fill('FF1B5E20');
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    cell.border = { top: thin('FF000000'), bottom: thin('FF000000'), left: thin('FF000000'), right: thin('FF000000') };
+  });
+  let sM = 0, sR = 0, sU = 0, sS = 0;
+  rows.forEach((e, i) => {
+    const u = e.um;
+    sM += u.mny || 0; sR += u.rpa || 0; sU += u.tot || 0; if (c.isTmp && e.sisa > 1) sS += e.sisa;
+    let vals;
+    if (c.isTmp) {
+      const ket = e.ket ? e.ket + ((e.pays && e.pays.length && (e.flag === 'cicil' || e.pays.length > 1)) ? ' → ' + e.detail : '') : '';
+      vals = [i + 1, u.tgl, u.no, u.toko, u.mny || '', u.rpa || '', u.tot, e.sisa >= 1 ? e.sisa : '', ket, ''];
+    } else vals = [i + 1, u.tgl, u.no, u.toko, u.mny || '', u.rpa || '', u.tot, e.statusUM || '', e.ket || '', ''];
+    const row = ws.addRow(vals);
+    const iKet = N - 1, iSt = N - 2;
+    for (let ci = 1; ci <= N; ci++) {
+      const cell = row.getCell(ci);
+      cell.font = { size: 10, bold: ci === 7 };
+      cell.alignment = { horizontal: AL[cols[ci - 1][2]], vertical: 'middle', wrapText: ci === 4 || ci === iKet };
+      cell.border = { top: thin('FF999999'), bottom: thin('FF999999'), left: thin('FF999999'), right: thin('FF999999') };
+      if (ci >= 5 && ci <= 7 || (c.isTmp && ci === iSt)) cell.numFmt = '#,##0';
+    }
+    if (e.flag === 'nomor') row.getCell(3).fill = fill('FFFFF59D');
+    const warn = e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident' || (!c.isTmp && e.cashBeda);
+    if (e.flag === 'dicek') { row.getCell(iKet).fill = fill('FFC8E6C9'); if (!c.isTmp) row.getCell(iSt).fill = fill('FFC8E6C9'); }
+    else if (warn) { row.getCell(iKet).fill = fill('FFFFCC80'); row.getCell(iSt).fill = fill('FFFFCC80'); row.getCell(7).fill = fill('FFFFCC80'); }
+    else if (c.isTmp && e.flag === 'cicil') row.getCell(iKet).fill = fill('FFE0E7FF');
+    if (e.idn && e.idn.any && !e.reviewed && e.idn.toko) row.getCell(4).fill = fill('FFFFF59D');
+    if (warn || e.flag === 'nomor') row.getCell(iKet).font = { size: 10, bold: true };
+  });
+  const tv = ['TOTAL', '', '', '', sM, sR, sU]; if (c.isTmp) tv.push(sS, '', ''); else tv.push('', '', '');
+  const tr = ws.addRow(tv);
+  ws.mergeCells(tr.number, 1, tr.number, 4);
+  for (let ci = 1; ci <= N; ci++) {
+    const cell = tr.getCell(ci);
+    cell.font = { bold: true, size: 10 }; cell.fill = fill('FFE8F5E9');
+    cell.border = { top: thin('FF000000'), bottom: { style: 'double', color: { argb: 'FF000000' } } };
+    cell.alignment = { horizontal: ci === 1 ? 'left' : 'right', vertical: 'middle' };
+    if (ci >= 5 && ci <= 7 || (c.isTmp && ci === N - 2)) cell.numFmt = '#,##0';
+  }
+  ws.views = [{ state: 'frozen', ySplit: HR }];
+  ws.pageSetup = {
+    paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+    horizontalCentered: true, printTitlesRow: HR + ':' + HR,
+    margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.55, header: 0.25, footer: 0.25 }
+  };
+  ws.headerFooter.oddFooter = '&L&8Data Uang Masuk — ' + c.name + '&R&8Halaman &P dari &N';
+  return wb;
+}
 (function () {
   const btn = $('bXlsx');
   let loading = null;
@@ -1309,6 +1383,32 @@ function buildSubWorkbook(ExcelJS, c) {
       setTimeout(() => URL.revokeObjectURL(url), 5000);
     } catch (e) { console.error(e); alert('Gagal membuat Excel: ' + (e.message || e)); }
     finally { btn.disabled = false; btn.textContent = old; }
+  });
+  const btnUM = $('bXlsxUM');
+  btnUM.addEventListener('click', async () => {
+    const list = curList;
+    if (!list.filter(e => e.um).length) { alert('Tidak ada data Uang Masuk untuk disimpan.'); return; }
+    const old = btnUM.textContent; btnUM.disabled = true; btnUM.textContent = '⏳ Menyiapkan...';
+    try {
+      await loadExcelJS();
+      const name = prodName() + (curBy ? ' (menurut tgl bayar)' : ''), bulan = selText($('fMonth')), sales = selText($('fSales')), q = $('fQ').value.trim();
+      const from = $('fFrom').value, to = $('fTo').value;
+      const periode = (from || to) ? (ymd(from) || '...') + ' s/d ' + (ymd(to) || '...') : (bulan || 'Semua Bulan');
+      const fl = [];
+      if (sales) fl.push('Sales ' + sales);
+      if ($('fStat').value !== 'ALL') fl.push($('fStat').selectedOptions[0].text);
+      if (q) fl.push('Cari "' + q + '"');
+      const wb = buildUMWorkbook(window.ExcelJS, {
+        name, list, isTmp: $('fPay').value === 'TEMPO', byPay: curBy, periode,
+        filter: fl.length ? fl.join(', ') : 'Semua data', printed: new Date().toLocaleString('id-ID')
+      });
+      const buf = await wb.xlsx.writeBuffer();
+      const fname = ['UangMasuk', name, (from || to) ? (from + '_' + to) : (bulan || 'Semua'), ...fl].join('_').replace(/[^\w\-.]+/g, '-').replace(/-+/g, '-') + '.xlsx';
+      const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (e) { console.error(e); alert('Gagal membuat Excel: ' + (e.message || e)); }
+    finally { btnUM.disabled = false; btnUM.textContent = old; }
   });
 })();
 
