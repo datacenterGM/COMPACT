@@ -3682,13 +3682,33 @@ function toggleMenu(e) {
         const yearMonth = detectYearMonth(wb, days, file.name);
         const label = formatMonthLabel(yearMonth);
 
+        // MERGE: tanggal yang sudah ada di aplikasi (termasuk yang sudah dikoreksi) TIDAK ditimpa.
+        // Hanya tanggal yang belum ada yang ditambahkan.
+        let finalDays = days;
+        let skippedTgl = [];
+        let addedCount = days.length;
         if (store[yearMonth]) {
-          const ok = confirm(`Data ${label} sudah ada (${store[yearMonth].days.length} hari).\nGanti dengan data baru (${days.length} hari)?`);
-          if (!ok) { showProgress(100); return; }
+          const loadedOk = await ensureMonthLoaded(yearMonth);
+          if (!loadedOk && !monthHasTxns(store[yearMonth])) {
+            toast('Data bulan ini gagal dimuat dari penyimpanan, upload dibatalkan agar data lama aman.', 'error');
+            showProgress(100);
+            return;
+          }
+          const existing = store[yearMonth].days || [];
+          const have = new Set(existing.map(d => d.tgl));
+          const newDays = days.filter(d => !have.has(d.tgl));
+          skippedTgl = days.filter(d => have.has(d.tgl)).map(d => d.tgl);
+          if (!newDays.length) {
+            toast(`Tidak ada tanggal baru. Semua tanggal di file (${skippedTgl.join(', ')}) sudah ada, data lama dipertahankan.`);
+            showProgress(100);
+            return;
+          }
+          finalDays = existing.concat(newDays).sort((a, b) => String(a.tgl).localeCompare(String(b.tgl)));
+          addedCount = newDays.length;
         }
 
         const prev = store[yearMonth];
-        store[yearMonth] = { label, days };
+        store[yearMonth] = { label, days: finalDays };
         _loadedMonths.add(yearMonth);              // P1: sudah di RAM
         try { const nK = await applyKoreksi(yearMonth); if (nK) setTimeout(() => toast(`${nK} koreksi data diterapkan ulang setelah upload`), 1200); } catch (e) { console.warn('[koreksi] terapkan ulang gagal', e); }
         markStoreDirty();                          // perbaikan #3
@@ -3714,7 +3734,7 @@ function toggleMenu(e) {
           console.warn('[parse] selisih total sheet vs faktur:', warnings);
           toast(`Berhasil import ${days.length} hari — ${label}. Perhatian: ${warnings.length} hari punya selisih total sheet vs jumlah faktur (lihat console).`, 'error');
         } else {
-          toast(`Berhasil import ${days.length} hari — ${label}`);
+          toast(skippedTgl.length ? `Berhasil menambah ${addedCount} hari baru — ${label}. ${skippedTgl.length} tanggal lama dilewati (data Anda tidak diubah).` : `Berhasil import ${days.length} hari — ${label}`);
         }
 
         populateMonthSelectsIfNeeded();            // pastikan <option> bulan baru sudah ada
