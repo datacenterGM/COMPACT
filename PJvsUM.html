@@ -114,6 +114,7 @@
   .al { list-style:none; } .al li { padding:.35rem .55rem; margin-bottom:.3rem; border-radius:6px; }
   .al li.w { background:var(--c-beda); color:var(--c-beda-t); } .al li.o { background:var(--c-ok); color:var(--c-ok-t); } .al li.i { background:var(--c-laporan); color:var(--c-laporan-t); }
   .mt td:last-child { white-space:normal; }
+  .al li.clk { cursor:pointer; transition:filter .15s; } .al li.clk:hover { filter:brightness(.94); outline:1px solid currentColor; } .clkhint { display:block; margin-top:.2rem; font-size:.76rem; opacity:.85; }
   .golink { background:var(--pj); color:#fff; margin-left:.4rem; padding:.2rem .6rem; font-size:.76rem; vertical-align:baseline; }
   .golink:hover { filter:brightness(1.15); }
   .btn-ok { background:#1b7a3d; color:#fff; } .btn-ok:hover { background:#14612f; }
@@ -902,7 +903,7 @@ function openDetail(e) {
       });
     } catch (err) {}
   }
-  if (fl === 'nol') A.push(['w', (e.ketUM ? 'Keterangan di UM: <b>' + pe(e.ketUM) + '</b>. ' : '') + 'Uang masuk di UM hanya <b>' + R(paid) + '</b> dari total faktur <b>' + R(e.tot) + '</b> (sisa <b>' + R(e.tot - paid) + '</b>). Cocokkan dengan nota / laporan UM asli: nominalnya belum diisi, atau keterangannya salah.']);
+  if (fl === 'nol') A.push(['w', (e.ketUM ? 'Keterangan di UM: <b>' + pe(e.ketUM) + '</b>. ' : '') + 'Uang masuk di UM hanya <b>' + R(paid) + '</b> dari total faktur <b>' + R(e.tot) + '</b> (sisa <b>' + R(e.tot - paid) + '</b>). Cocokkan dengan nota / laporan UM asli: nominalnya belum diisi, atau keterangannya salah.', e.no]);
   if (!A.length) A.push(['o', 'Tidak ada perbedaan: pembayaran di UM sama dengan total faktur dan nama toko cocok.']);
 
   let rvInfo = '';
@@ -933,7 +934,7 @@ function openDetail(e) {
         '<div class="chips"><div class="chip"><span>Total faktur</span><b>' + R(e.tot) + '</b></div><div class="chip"><span>Total uang masuk</span><b>' + R(paid) + '</b></div>' +
         '<div class="chip"><span>Selisih</span><b>' + (Math.abs(diff) < 1 ? 'Rp 0' : (diff > 0 ? '+' : '−') + R(Math.abs(diff))) + '</b></div></div>' +
         '<div style="margin-bottom:.5rem"><span style="color:var(--muted)">Status sistem:</span> <b>' + pe(status) + '</b></div>' + rvInfo +
-        '<ul class="al">' + A.map(x => '<li class="' + x[0] + '">' + (x[0] === 'w' ? '⚠ ' : x[0] === 'o' ? '✔ ' : 'ℹ ') + x[1] + '</li>').join('') + '</ul></div>' +
+        '<ul class="al">' + A.map(x => '<li class="' + x[0] + (x[2] ? ' clk' : '') + '"' + (x[2] ? ' data-act="goum" data-no="' + pe(x[2]) + '" title="Klik untuk buka data Uang Masuk di tab UM"' : '') + '>' + (x[0] === 'w' ? '⚠ ' : x[0] === 'o' ? '✔ ' : 'ℹ ') + x[1] + (x[2] ? ' <b class="clkhint">🔎 Klik untuk buka di UM ↗</b>' : '') + '</li>').join('') + '</ul></div>' +
       '<label for="mNote">Catatan (mis. hasil cek nota asli)</label><textarea id="mNote" placeholder="Contoh: Cek nota asli — lunas. No. faktur 26/10 di UM salah ketik, seharusnya …">' + pe(rv && rv.note ? rv.note : '') + '</textarea>' +
     '</div>' +
     '<div class="mf">' +

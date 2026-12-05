@@ -4534,7 +4534,7 @@ function toggleMenu(e) {
     // supaya otomatis diterapkan ulang bila file Excel bulan itu di-upload ulang.
     let _rinRows = [];
     let _korX = null;
-    const KOR_F = [['faktur', 'No. faktur'], ['toko', 'Nama toko'], ['alamat', 'Alamat'], ['sales', 'Sales']];
+    const KOR_F = [['faktur', 'No. faktur'], ['toko', 'Nama toko'], ['alamat', 'Alamat'], ['sales', 'Sales'], ['ket', 'Keterangan (Ket)']];
     const KOR_AMT = ['tagihan', 'mCash', 'mTf', 'rCash', 'rTf'];
     function korFind(x) {
       for (const mk of Object.keys(store)) for (const d of (store[mk].days || [])) if ((d.txns || []).includes(x)) return { mk, tgl: d.tgl };
@@ -4542,7 +4542,7 @@ function toggleMenu(e) {
     }
     async function korLoadDB() { try { const v = await idbGet('koreksi'); return (v && v.items && typeof v.items === 'object') ? v : { v: 1, items: {} }; } catch (e) { return { v: 1, items: {} }; } }
     async function korSaveDB(db) { await idbSet('koreksi', db); }
-    function korPick(x, fields) { const o = {}; fields.forEach(f => { o[f] = (f === 'faktur' || f === 'toko' || f === 'alamat' || f === 'sales') ? String(x[f] == null ? '' : x[f]) : (+x[f] || 0); }); return o; }
+    function korPick(x, fields) { const o = {}; fields.forEach(f => { o[f] = (f === 'faktur' || f === 'toko' || f === 'alamat' || f === 'sales' || f === 'ket') ? String(x[f] == null ? '' : x[f]) : (+x[f] || 0); }); return o; }
     async function applyKoreksi(mk) {
       const db = await korLoadDB(); let n = 0;
       const items = Object.values(db.items).filter(it => it.mk === mk);
@@ -4550,12 +4550,18 @@ function toggleMenu(e) {
         for (const d of (store[mk]?.days || [])) {
           if (d.tgl !== it.tgl) continue;
           const x = (d.txns || []).find(t => !t.koreksi && t.section === it.section &&
-            KOR_F.every(([f]) => String(t[f] == null ? '' : t[f]) === it.orig[f]) && KOR_AMT.every(f => (+t[f] || 0) === it.amt[f]));
-          if (x) { KOR_F.forEach(([f]) => { x[f] = it.now[f]; }); delete x._search; x.koreksi = { id: it.id, orig: it.orig, hist: it.hist }; n++; break; }
+            KOR_F.every(([f]) => it.orig[f] === undefined || String(t[f] == null ? '' : t[f]) === it.orig[f]) && KOR_AMT.every(f => (+t[f] || 0) === it.amt[f]));
+          if (x) { KOR_F.forEach(([f]) => { if (it.now[f] !== undefined) x[f] = it.now[f]; }); delete x._search; delete x._tq; x.koreksi = { id: it.id, orig: it.orig, hist: it.hist }; n++; break; }
         }
       }
       if (n) markStoreDirty();
       return n;
+    }
+    function korKetOpts(cur) {
+      cur = String(cur == null ? '' : cur);
+      const opts = [['LUNAS', 'LUNAS'], ['TITIP', 'TITIP'], ['', '(kosong)']];
+      if (cur && !opts.some(o => o[0].toUpperCase() === cur.toUpperCase())) opts.unshift([cur, cur + ' (saat ini)']);
+      return opts.map(o => '<option value="' + esc(o[0]) + '"' + (o[0].toUpperCase() === cur.toUpperCase() ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('');
     }
     function openKoreksi(x) {
       _korX = x;
@@ -4567,7 +4573,7 @@ function toggleMenu(e) {
         (h.note ? '<br><i>Catatan: ' + esc(h.note) + '</i>' : '') + '</div>').join('') + '</div>' : '';
       document.getElementById('korBody').innerHTML =
         '<h3>Edit data Uang Masuk</h3>' +
-        '<p style="margin-bottom:12px">Hanya No. faktur, Nama toko, Alamat, dan Sales yang bisa diubah. Nominal mengikuti Excel.</p>' +
+        '<p style="margin-bottom:12px">Yang bisa diubah: No. faktur, Nama toko, Alamat, Sales, dan Keterangan (LUNAS / TITIP). Nominal mengikuti Excel.</p>' +
         '<div class="kor-ro"><div><span>Tanggal laporan</span>' + esc(x.tgl) + '</div><div><span>Section</span>' + (x.section === 'PIUTANG' ? 'Piutang' : 'Dropping') + '</div><div><span>Tgl faktur</span>' + esc(x.tglFaktur || '—') + '</div>' +
         '<div><span>Tagihan</span>' + R(x.tagihan) + '</div><div><span>Minyak (cash / TF)</span>' + R(x.mCash) + ' / ' + R(x.mTf) + '</div><div><span>Rupa-rupa (cash / TF)</span>' + R(x.rCash) + ' / ' + R(x.rTf) + '</div></div>' +
         '<div class="kor-grid">' +
@@ -4575,6 +4581,7 @@ function toggleMenu(e) {
           '<div><label for="kToko">Nama toko</label><input class="kor-in" id="kToko" value="' + esc(x.toko) + '"></div>' +
           '<div><label for="kAlamat">Alamat</label><input class="kor-in" id="kAlamat" value="' + esc(x.alamat) + '"></div>' +
           '<div><label for="kSales">Sales</label><input class="kor-in" id="kSales" value="' + esc(x.sales) + '"></div>' +
+          '<div style="grid-column:1/-1"><label for="kKet">Keterangan (Ket)</label><select class="kor-in" id="kKet">' + korKetOpts(x.ket) + '</select></div>' +
         '</div>' +
         '<div class="kor-note"><label for="kNote">Catatan perubahan (wajib) — mis. "Salah ketik nomor, seharusnya milik Toko Rejo, dicek nota asli"</label><textarea class="kor-in" id="kNote" rows="2"></textarea></div>' +
         histHtml +
@@ -4599,7 +4606,7 @@ function toggleMenu(e) {
       const x = _korX; if (!x) return;
       const loc = korFind(x); if (!loc) { toast('Baris tidak ditemukan', 'error'); return; }
       const gv = id => (document.getElementById(id).value || '').trim();
-      const nv = { faktur: gv('kFaktur'), toko: gv('kToko'), alamat: gv('kAlamat'), sales: gv('kSales') };
+      const nv = { faktur: gv('kFaktur'), toko: gv('kToko'), alamat: gv('kAlamat'), sales: gv('kSales'), ket: gv('kKet') };
       if (!nv.faktur) { toast('No. faktur tidak boleh kosong', 'error'); return; }
       const ch = KOR_F.filter(([f]) => String(x[f] == null ? '' : x[f]) !== nv[f]).map(([f]) => ({ f, dari: String(x[f] == null ? '' : x[f]), ke: nv[f] }));
       if (!ch.length) { toast('Tidak ada perubahan', 'error'); return; }
@@ -4608,8 +4615,9 @@ function toggleMenu(e) {
       const prev = korPick(x, KOR_F.map(f => f[0]));
       const kor = x.koreksi || { id: 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), orig: prev, hist: [] };
       const amtKey = korPick(x, KOR_AMT);
+      if (kor.orig.ket === undefined) kor.orig.ket = prev.ket;   // koreksi lama (sebelum fitur Ket) → simpan Ket asli
       kor.hist = kor.hist.concat([{ at: Date.now(), note, ch }]);
-      ch.forEach(c => { x[c.f] = c.ke; }); delete x._search; x.koreksi = kor;
+      ch.forEach(c => { x[c.f] = c.ke; }); delete x._search; delete x._tq; x.koreksi = kor;
       try {
         const db = await korLoadDB();
         db.items[kor.id] = { id: kor.id, mk: loc.mk, tgl: loc.tgl, section: x.section, orig: kor.orig, amt: amtKey, now: korPick(x, KOR_F.map(f => f[0])), hist: kor.hist };
@@ -4622,7 +4630,7 @@ function toggleMenu(e) {
       if (!confirm('Kembalikan data baris ini ke nilai asli dari Excel? Riwayat perubahan baris ini akan dihapus.')) return;
       const loc = korFind(x); if (!loc) { toast('Baris tidak ditemukan', 'error'); return; }
       const id = x.koreksi.id;
-      KOR_F.forEach(([f]) => { x[f] = x.koreksi.orig[f]; }); delete x.koreksi; delete x._search;
+      KOR_F.forEach(([f]) => { if (x.koreksi.orig[f] !== undefined) x[f] = x.koreksi.orig[f]; }); delete x.koreksi; delete x._search; delete x._tq;
       try {
         const db = await korLoadDB(); delete db.items[id];
         await korPersist(loc.mk, db);
