@@ -426,6 +426,19 @@
     .btn-mix { padding:.35rem .9rem; border:1px solid #fca5a5; border-radius:6px; background:#fee2e2; color:#b91c1c; font-size:.8rem; font-weight:700; cursor:pointer; white-space:nowrap; }
     .btn-mix:hover { background:#fecaca; }
     .pm-box.mix-wide { max-width:860px; }
+    #mixAlert .pm-box { max-width:760px; }
+    #mixAlert .pm-hd { background:#ff0000; color:#fff; justify-content:center; text-align:center; padding:8px 16px; border-bottom:none; border-radius:11px 11px 0 0; }
+    #mixAlert .pm-t { color:#fff; font-size:1.05rem; font-weight:700; }
+    #mixAlert .pm-s, #mixAlert .pm-x { display:none; }
+    #mixAlert .pm-body { padding:22px 20px 8px; }
+    #mixAlert .mxa-sub { font-size:.9rem; margin-bottom:22px; text-transform:uppercase; }
+    #mixAlert .mxa-tbl { width:100%; border-collapse:collapse; text-align:center; }
+    #mixAlert .mxa-tbl th { padding:4px 10px; font-weight:500; border:none; background:transparent; color:var(--text); position:static; text-align:center; }
+    #mixAlert .mxa-tbl td { padding:3px 10px; }
+    #mixAlert .mxa-tbl tr.mix-clk { cursor:pointer; }
+    #mixAlert .mxa-tbl tr.mix-clk:hover td { background:rgba(220,38,38,.1); }
+    #mixAlert .pm-ft { border-top:none; padding:6px 20px 14px; }
+    #mixAlert .pm-btn { border:none; background:transparent; font-weight:400; padding:.2rem .5rem; }
     #mixDetail { z-index:410; padding:8px; }
     #mixDetail .pm-box { max-height:98vh; }
     #mixDetail .pm-hd { padding:10px 44px; position:relative; justify-content:center; text-align:center; background:#0d47a1; color:#fff; border-bottom:none; border-radius:11px 11px 0 0; }
@@ -741,7 +754,7 @@
     <div class="pm-box mix-wide" role="alertdialog" aria-modal="true" aria-labelledby="mxaT">
       <div class="pm-hd"><div><div class="pm-t" id="mxaT">⚠ Peringatan: ada faktur produk campur</div><div class="pm-s" id="mxaS"></div></div><button type="button" class="pm-x" id="mxaX" title="Tutup">✕</button></div>
       <div class="pm-body" id="mxaB"></div>
-      <div class="pm-ft"><button type="button" class="pm-btn" id="mxaClose">Tutup</button></div>
+      <div class="pm-ft" style="justify-content:flex-end"><button type="button" class="pm-btn" id="mxaClose">tutup</button></div>
     </div>
   </div>
   <!-- Modal data lengkap satu faktur campur -->
@@ -2509,11 +2522,10 @@
     }
     function mixAlertOpen() {
       if (!mixList.length) return;
-      document.getElementById('mxaS').textContent = mixList.length + ' faktur berisi produk Minyak Fitri dan Rupa-Rupa sekaligus (anomali). Mohon dicek oleh bagian input faktur.';
-      let h = '<div class="mix-note">Faktur di bawah ini memuat <b>Fitri</b> dan <b>produk lain (Rupa-Rupa)</b> dalam satu nomor faktur. Klik baris untuk melihat data lengkap, lalu screenshot dan kirim ke bagian input faktur untuk dicek.</div>' +
-        '<div style="overflow:auto"><table class="pm-items"><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th class="r">Item Fitri</th><th class="r">Item Rupa-Rupa</th></tr></thead><tbody>';
+      let h = '<div class="mxa-sub">Faktur dengan produk campur &nbsp; Fitri dan Rupa Rupa</div>' +
+        '<div style="overflow:auto"><table class="mxa-tbl"><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Customer</th><th>Sales</th></tr></thead><tbody>';
       mixList.forEach(m => {
-        h += '<tr class="mix-clk" data-mixfk="' + pe(m.fk) + '"><td>' + pe(m.r.Tanggal || '') + '</td><td><b>' + pe(m.r['No. Faktur'] || m.fk) + '</b></td><td>' + pe(m.r.Customer || '') + '</td><td>' + pe(m.r.Sales || '') + '</td><td class="r">' + m.fitri + '</td><td class="r">' + m.rupa + '</td></tr>';
+        h += '<tr class="mix-clk" data-mixfk="' + pe(m.fk) + '" title="Klik untuk lihat data lengkap"><td>' + pe(m.r.Tanggal || '') + '</td><td>' + pe(m.r['No. Faktur'] || m.fk) + '</td><td>' + pe(m.r.Customer || '') + '</td><td>' + pe(m.r.Sales || '') + '</td></tr>';
       });
       h += '</tbody></table></div>';
       document.getElementById('mxaB').innerHTML = h;
