@@ -33,6 +33,14 @@
     padding:.3rem .5rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text);
     font-size:.82rem; font-family:inherit; outline:none; }
   .bar select:focus, .bar input:focus { border-color:var(--pj); }
+  .msel { position:relative; }
+  .msel-btn { padding:.3rem .5rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text); font-size:.82rem; font-family:inherit; cursor:pointer; min-width:8.5rem; text-align:left; }
+  .msel-btn:focus, .msel.open .msel-btn { border-color:var(--pj); outline:none; }
+  .msel-panel { position:absolute; top:calc(100% + 3px); left:0; z-index:60; min-width:12rem; max-height:320px; overflow:auto; background:var(--card); border:1px solid var(--border); border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.18); padding:.3rem; display:none; }
+  .msel.open .msel-panel { display:block; }
+  .msel-i { display:flex; align-items:center; gap:.5rem; padding:.3rem .5rem; border-radius:5px; cursor:pointer; font-size:.82rem; color:var(--text); white-space:nowrap; }
+  .msel-i:hover { background:var(--input); }
+  .msel-i.all { border-bottom:1px solid var(--border); border-radius:5px 5px 0 0; margin-bottom:.2rem; font-weight:600; }
   .bar input[type="search"] { width:220px; }
   .bar .lbl { color:var(--muted); font-size:.78rem; }
   .bar .sp { flex:1; }
@@ -163,7 +171,7 @@
     <option value="MINYAK">Minyak Fitri</option>
     <option value="RUPA">Rupa-Rupa</option>
   </select>
-  <select id="fMonth" title="Bulan"><option value="">Semua Bulan</option></select>
+  <div class="msel" id="fMonthBox"><button type="button" class="msel-btn" id="fMonthBtn" title="Bulan — bisa centang lebih dari satu">Semua Bulan ▾</button><div class="msel-panel" id="fMonthPanel"></div></div>
   <span class="lbl">Dari</span><input type="date" id="fFrom">
   <span class="lbl">s/d</span><input type="date" id="fTo">
   <button type="button" class="dx" id="fClr" title="Hapus filter tanggal">✕</button>
@@ -636,24 +644,40 @@ function inDateRange(r) {
   if (to && k > to) return false;
   return true;
 }
+/* Pilihan bulan: boleh lebih dari satu (centang). Kosong = Semua Bulan. */
+const monthSel = new Set(); let monthKeys = [];
+function monthName(k) { const a = String(k).split('-'); return BLN[+a[1] - 1] + ' ' + a[0]; }
+function monthOK(k) { return !monthSel.size || monthSel.has(k); }
+function monthLabelLong() { return [...monthSel].sort().map(monthName).join(', '); }
+function monthLabelShort() {
+  const a = [...monthSel].sort(), n = a.length;
+  if (!n) return 'Semua Bulan';
+  if (n === 1) return monthName(a[0]);
+  if (n <= 3) return a.map(k => BLN[+k.slice(5) - 1].slice(0, 3) + ' ' + k.slice(2, 4)).join(', ');
+  return n + ' bulan dipilih';
+}
+function renderMonthUI() {
+  $('fMonthBtn').textContent = monthLabelShort() + ' ▾';
+  $('fMonthPanel').innerHTML = '<label class="msel-i all"><input type="checkbox" data-k=""' + (monthSel.size ? '' : ' checked') + '> Semua Bulan</label>' +
+    monthKeys.map(k => '<label class="msel-i"><input type="checkbox" data-k="' + k + '"' + (monthSel.has(k) ? ' checked' : '') + '> ' + monthName(k) + '</label>').join('');
+}
 function populateMonths() {
-  const sel = $('fMonth'), prev = sel.value, set = new Set();
+  const set = new Set();
   allData.forEach(r => { const k = monthKey(r.Tanggal); if (k) set.add(k); });
   const pjKeys = [...set].sort();
   /* bulan pembayaran di UM juga ditawarkan (untuk mode "menurut tanggal uang masuk") */
   if (cekUM) cekUM.piut.forEach(p => p.pays.forEach(x => { const k = String(x.tgl).slice(0, 7); if (/^\d{4}-\d{2}$/.test(k)) set.add(k); }));
   if (cekUM && cekUM.dropRecs) cekUM.dropRecs.forEach(a => a.forEach(x => { const k = String(x.tgl).slice(0, 7); if (/^\d{4}-\d{2}$/.test(k)) set.add(k); }));
   const keys = [...set].sort();
-  let want = prev;
-  if (!populateMonths.done && pjKeys.length) { want = pjKeys[pjKeys.length - 1]; populateMonths.done = true; }
-  if (want && !set.has(want)) want = '';
-  sel.innerHTML = '<option value="">Semua Bulan</option>' + keys.map(k => { const [y, m] = k.split('-'); return '<option value="' + k + '">' + BLN[+m - 1] + ' ' + y + '</option>'; }).join('');
-  sel.value = want;
+  monthKeys = keys;
+  [...monthSel].forEach(k => { if (!set.has(k)) monthSel.delete(k); });
+  if (!populateMonths.done && pjKeys.length) { monthSel.clear(); monthSel.add(pjKeys[pjKeys.length - 1]); populateMonths.done = true; }
+  renderMonthUI();
 }
 function populateSales() {
-  const sel = $('fSales'), prev = sel.value, mk = $('fMonth').value, m = new Map();
+  const sel = $('fSales'), prev = sel.value, m = new Map();
   allData.forEach(r => {
-    if ($('fBasis').value !== 'BAYAR') { if (mk && monthKey(r.Tanggal) !== mk) return; if (!inDateRange(r)) return; }
+    if ($('fBasis').value !== 'BAYAR') { if (!monthOK(monthKey(r.Tanggal))) return; if (!inDateRange(r)) return; }
     const k = sKey(r);
     if (!m.has(k)) m.set(k, String(r.Sales || '').trim() || '(tanpa sales)');
   });
@@ -664,8 +688,8 @@ function populateSales() {
 function normSearch(v) { return String(v == null ? '' : v).replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
 
 function inPeriodIso(k) {
-  const mk = $('fMonth').value, from = $('fFrom').value, to = $('fTo').value;
-  if (mk && String(k).slice(0, 7) !== mk) return false;
+  const from = $('fFrom').value, to = $('fTo').value;
+  if (!monthOK(String(k).slice(0, 7))) return false;
   if (from && k < from) return false;
   if (to && k > to) return false;
   return true;
@@ -791,7 +815,7 @@ function applyReview(e) {
 }
 
 function computeList() {
-  const pay = $('fPay').value, prod = $('fProd').value, mk = $('fMonth').value, sales = $('fSales').value;
+  const pay = $('fPay').value, prod = $('fProd').value, sales = $('fSales').value;
   const stat = $('fStat').value, q = normSearch($('fQ').value);
   const byPay = $('fBasis').value === 'BAYAR';   // bulan/tanggal mengikuti tanggal uang masuk (Tempo: tanggal bayar piutang; Cash: tanggal setoran/dropping)
   curBy = byPay;
@@ -799,7 +823,7 @@ function computeList() {
     if (pay === 'CASH' ? !isCash(r) : !isTempo(r)) return false;
     if (prod !== 'ALL' && (prod === 'MINYAK') !== MINYAK_RE.test(String(r.Produk || ''))) return false;
     if (!byPay) {
-      if (mk && monthKey(r.Tanggal) !== mk) return false;
+      if (!monthOK(monthKey(r.Tanggal))) return false;
       if (!inDateRange(r)) return false;
     }
     if (sales && sKey(r) !== sales) return false;
@@ -1176,15 +1200,22 @@ $('wrap').addEventListener('click', e => {
   const x = curList[+tr.dataset.i]; if (x) openDetail(x);
 });
 $('fSales').addEventListener('change', refilter);
-$('fMonth').addEventListener('change', () => {
-  if ($('fMonth').value) { $('fFrom').value = ''; $('fTo').value = ''; $('fClr').style.display = 'none'; }
+$('fMonthBtn').addEventListener('click', e => { e.stopPropagation(); $('fMonthBox').classList.toggle('open'); });
+document.addEventListener('click', e => { if (!$('fMonthBox').contains(e.target)) $('fMonthBox').classList.remove('open'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('fMonthBox').classList.remove('open'); });
+$('fMonthPanel').addEventListener('change', e => {
+  const cb = e.target.closest('input[data-k]'); if (!cb) return;
+  const k = cb.dataset.k;
+  if (!k) monthSel.clear(); else if (cb.checked) monthSel.add(k); else monthSel.delete(k);
+  renderMonthUI();
+  if (monthSel.size) { $('fFrom').value = ''; $('fTo').value = ''; $('fClr').style.display = 'none'; }
   populateSales(); refilter();
 });
 function onDate(ch) {
   let f = $('fFrom').value, t = $('fTo').value;
   if (f && t && f > t) { if (ch === 'from') { $('fTo').value = t = f; } else { $('fFrom').value = f = t; } }
   $('fClr').style.display = (f || t) ? 'inline-block' : 'none';
-  if (f || t) $('fMonth').value = '';
+  if (f || t) { monthSel.clear(); renderMonthUI(); }
   populateSales(); refilter();
 }
 $('fFrom').addEventListener('change', () => onDate('from'));
@@ -1387,7 +1418,7 @@ function buildUMWorkbook(ExcelJS, c) {
     const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
     try {
       await loadExcelJS();
-      const name = prodName() + (curBy ? ' (menurut tgl bayar)' : ''), bulan = selText($('fMonth')), sales = selText($('fSales')), q = $('fQ').value.trim();
+      const name = prodName() + (curBy ? ' (menurut tgl bayar)' : ''), bulan = monthLabelLong(), sales = selText($('fSales')), q = $('fQ').value.trim();
       const from = $('fFrom').value, to = $('fTo').value;
       const periode = (from || to) ? (ymd(from) || '...') + ' s/d ' + (ymd(to) || '...') : (bulan || 'Semua Bulan');
       const fl = [];
@@ -1413,7 +1444,7 @@ function buildUMWorkbook(ExcelJS, c) {
     const old = btnUM.textContent; btnUM.disabled = true; btnUM.textContent = '⏳ Menyiapkan...';
     try {
       await loadExcelJS();
-      const name = prodName() + (curBy ? ' (menurut tgl bayar)' : ''), bulan = selText($('fMonth')), sales = selText($('fSales')), q = $('fQ').value.trim();
+      const name = prodName() + (curBy ? ' (menurut tgl bayar)' : ''), bulan = monthLabelLong(), sales = selText($('fSales')), q = $('fQ').value.trim();
       const from = $('fFrom').value, to = $('fTo').value;
       const periode = (from || to) ? (ymd(from) || '...') + ' s/d ' + (ymd(to) || '...') : (bulan || 'Semua Bulan');
       const fl = [];
