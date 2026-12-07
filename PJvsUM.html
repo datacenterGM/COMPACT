@@ -92,7 +92,10 @@
   .mf { display:flex; gap:.5rem; flex-wrap:wrap; justify-content:flex-end; padding:.65rem .9rem; border-top:1px solid var(--border); }
   .kv { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.2rem .9rem; margin-bottom:.7rem; }
   .kv div span { color:var(--muted); font-size:.74rem; display:block; }
-  .chips { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:.7rem; }
+  .chips { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:.7rem; align-items:center; }
+  .stsys { display:flex; align-items:center; gap:1.2rem; flex:1 1 320px; margin-left:1rem; }
+  .stsys .stlbl { color:var(--muted); font-size:.85rem; white-space:nowrap; }
+  .stsys .stval { font-size:1.15rem; font-weight:800; line-height:1.25; letter-spacing:-.01em; }
   .chip { border:1px solid var(--border); border-radius:8px; padding:.3rem .7rem; min-width:120px; }
   .chip span { display:block; color:var(--muted); font-size:.72rem; }
   .chip b { font-size:.95rem; font-variant-numeric:tabular-nums; }
@@ -1003,8 +1006,8 @@ function openDetail(e) {
         (um.length > 1 ? '<tfoot><tr><td colspan="5"><b>Jumlah</b></td><td style="text-align:right"><b>' + (sM ? fmt(sM) : '') + '</b></td><td style="text-align:right"><b>' + (sR ? fmt(sR) : '') + '</b></td><td style="text-align:right"><b>' + fmt(paid) + '</b></td><td></td></tr></tfoot>' : '') + '</table></div>' +
       '<div class="sh an">3. PERBEDAAN / ANOMALI</div><div class="sbox">' +
         '<div class="chips"><div class="chip"><span>Total faktur</span><b>' + R(e.tot) + '</b></div><div class="chip"><span>Total uang masuk</span><b>' + R(paid) + '</b></div>' +
-        '<div class="chip"><span>Selisih</span><b>' + (Math.abs(diff) < 1 ? 'Rp 0' : (diff > 0 ? '+' : '−') + R(Math.abs(diff))) + '</b></div></div>' +
-        '<div style="margin-bottom:.5rem"><span style="color:var(--muted)">Status sistem:</span> <b>' + pe(status) + '</b></div>' + rvInfo +
+        '<div class="chip"><span>Selisih</span><b>' + (Math.abs(diff) < 1 ? 'Rp 0' : (diff > 0 ? '+' : '−') + R(Math.abs(diff))) + '</b></div>' +
+          '<div class="stsys"><span class="stlbl">Status sistem:</span><b class="stval">' + pe(status) + '</b></div></div>' + rvInfo +
         '<ul class="al">' + A.map(x => '<li class="' + x[0] + (x[2] ? ' clk' : '') + '"' + (x[2] ? ' data-act="goum" data-no="' + pe(x[2]) + '" title="Klik untuk buka data Uang Masuk di tab UM"' : '') + '>' + (x[0] === 'w' ? '⚠ ' : x[0] === 'o' ? '✔ ' : 'ℹ ') + x[1] + (x[2] ? ' <b class="clkhint">🔎 Klik untuk buka di UM ↗</b>' : '') + '</li>').join('') + '</ul></div>' +
       '<label for="mNote">Catatan (mis. hasil cek nota asli)</label><textarea id="mNote" placeholder="Contoh: Cek nota asli — lunas. No. faktur 26/10 di UM salah ketik, seharusnya …">' + pe(rv && rv.note ? rv.note : '') + '</textarea>' +
     '</div>' +
