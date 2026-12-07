@@ -2381,13 +2381,16 @@ function toggleMenu(e) {
     }
     // Sales: "PAK ITO(RAJU)" -> {RAJU, ITO}; "RAJU" -> {RAJU}  => cocok bila ada nama yang beririsan
     const _SALES_TITLE = /\b(PAK|BPK|BAPAK|BP|BU|IBU|MAS|MBAK|KAK|KOKO|SALES)\b/g;
+    // Alias ejaan sales (salah ketik yang sudah dikonfirmasi): 'EJAAN SALAH': 'EJAAN BENAR'. Tambah baris bila ada kasus serupa.
+    const SALES_ALIAS = { 'KHAFID': 'HAFID' };
+    const salesAlias = n => String(n || '').replace(/[A-Z0-9]+/g, w => SALES_ALIAS[w] || w);
     function titipSalesSet(v) {
       const set = new Set(), raw = String(v || '').toUpperCase();
       const parts = [];
       raw.replace(/\(([^)]*)\)/g, (m, g) => { parts.push(g); return ''; });
       parts.push(raw.replace(/\([^)]*\)/g, ' '));
       parts.join('/').split(/[\/,&+]/).forEach(x => {
-        const n = titipNorm(x).replace(_SALES_TITLE, ' ').replace(/\s+/g, ' ').trim();
+        const n = salesAlias(titipNorm(x).replace(_SALES_TITLE, ' ').replace(/\s+/g, ' ').trim());
         if (n) set.add(n);
       });
       return set;
