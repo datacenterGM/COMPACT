@@ -426,7 +426,17 @@
     .btn-mix { padding:.35rem .9rem; border:1px solid #fca5a5; border-radius:6px; background:#fee2e2; color:#b91c1c; font-size:.8rem; font-weight:700; cursor:pointer; white-space:nowrap; }
     .btn-mix:hover { background:#fecaca; }
     .pm-box.mix-wide { max-width:860px; }
-    #mixDetail { z-index:410; }
+    #mixDetail { z-index:410; padding:8px; }
+    #mixDetail .pm-box { max-height:98vh; }
+    #mixDetail .pm-hd { padding:8px 14px; }
+    #mixDetail .pm-body { padding:8px 14px; overflow:hidden; font-size:.82rem; }
+    #mixDetail .pm-ft { padding:6px 14px; }
+    #mixDetail .pm-btn { padding:.3rem .9rem; }
+    #mixDetail .mix-note { margin:0 0 8px; padding:6px 10px; font-size:.8rem; }
+    #mixDetail .pm-grid { grid-template-columns:auto 1fr auto 1fr; gap:3px 12px; margin-bottom:8px; }
+    #mixDetail .pm-grid .full { grid-column:2 / -1; }
+    #mixDetail .pm-items { font-size:.78rem; }
+    #mixDetail .pm-items th, #mixDetail .pm-items td { padding:3px 8px; }
     .mix-note { margin:0 0 12px; padding:10px 12px; border-radius:8px; background:#fee2e2; color:#7f1d1d; border:1px solid #fca5a5; font-size:.84rem; line-height:1.45; }
     .mix-tag { display:inline-block; padding:1px 7px; border-radius:4px; font-size:.7rem; font-weight:700; }
     .mix-tag.f { background:#dbeafe; color:#1e40af; border:1px solid #93c5fd; }
@@ -2529,7 +2539,7 @@
       b += '<div class="k">Alamat</div><div>' + pe(f.Alamat || '') + '</div>';
       b += '<div class="k">Sales</div><div>' + pe(f.Sales || '') + '</div>';
       b += '<div class="k">Pembayaran</div><div>' + pe(f.Pembayaran || '') + '</div>';
-      b += '<div class="k">Total faktur</div><div><b>' + R(total) + '</b></div>';
+      b += '<div class="k">Total faktur</div><div class="full"><b>' + R(total) + '</b></div>';
       b += '</div>';
       b += '<div style="overflow:auto"><table class="pm-items"><thead><tr><th>No</th><th>Produk</th><th>Kelompok</th><th class="r">Jumlah</th><th class="r">Harga Jual</th><th class="r">Disc</th><th class="r">Total</th></tr></thead><tbody>';
       rows.forEach((x, i) => {
@@ -2539,9 +2549,23 @@
       });
       b += '<tr><td colspan="6" class="r"><b>TOTAL FAKTUR</b></td><td class="r"><b>' + formatNum(total) + '</b></td></tr>';
       b += '</tbody></table></div>';
-      document.getElementById('mxdB').innerHTML = b;
+      document.getElementById('mxdB').innerHTML = '<div id="mxdFit">' + b + '</div>';
       document.getElementById('mixDetail').classList.add('open');
+      mixFit();
     }
+    /* Perkecil otomatis bila isi modal lebih tinggi dari layar, supaya tidak perlu scroll */
+    function mixFit() {
+      const body = document.getElementById('mxdB'), fit = document.getElementById('mxdFit');
+      if (!fit) return;
+      fit.style.zoom = '';
+      body.style.maxHeight = '';
+      const box = body.closest('.pm-box');
+      const other = box.offsetHeight - body.clientHeight;           // tinggi header + footer
+      const avail = window.innerHeight * 0.98 - 16 - other;
+      const need = fit.scrollHeight + 16;
+      if (need > avail) fit.style.zoom = Math.max(0.4, avail / need).toFixed(3);
+    }
+    window.addEventListener('resize', () => { if (document.getElementById('mixDetail').classList.contains('open')) mixFit(); });
     const mixCloseA = () => document.getElementById('mixAlert').classList.remove('open');
     const mixCloseD = () => document.getElementById('mixDetail').classList.remove('open');
     document.addEventListener('click', e => {
