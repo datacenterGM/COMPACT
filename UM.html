@@ -4569,6 +4569,12 @@ function toggleMenu(e) {
       for (const it of items) {
         for (const d of (store[mk]?.days || [])) {
           if (d.tgl !== it.tgl) continue;
+          if (it.deleted) {   // baris yang pernah dihapus → hapus lagi bila muncul kembali dari Excel
+            const i = (d.txns || []).findIndex(t => !t.koreksi && t.section === it.section &&
+              KOR_F.every(([f]) => it.orig[f] === undefined || String(t[f] == null ? '' : t[f]) === it.orig[f]) && KOR_AMT.every(f => (+t[f] || 0) === it.amt[f]));
+            if (i >= 0) { const t = d.txns.splice(i, 1)[0]; korKurangiTotal(d, t); n++; break; }
+            continue;
+          }
           const x = (d.txns || []).find(t => !t.koreksi && t.section === it.section &&
             KOR_F.every(([f]) => it.orig[f] === undefined || String(t[f] == null ? '' : t[f]) === it.orig[f]) && KOR_AMT.every(f => (+t[f] || 0) === it.amt[f]));
           if (x) { KOR_F.forEach(([f]) => { if (it.now[f] !== undefined) x[f] = it.now[f]; }); delete x._search; delete x._tq; x.koreksi = { id: it.id, orig: it.orig, hist: it.hist }; n++; break; }
@@ -4576,6 +4582,10 @@ function toggleMenu(e) {
       }
       if (n) markStoreDirty();
       return n;
+    }
+    function korKurangiTotal(d, t) {   // baris dihapus → total harian ikut berkurang (bila baris itu punya nominal)
+      d.mc = Math.max(0, (+d.mc || 0) - (+t.mCash || 0)); d.mt = Math.max(0, (+d.mt || 0) - (+t.mTf || 0));
+      d.rc = Math.max(0, (+d.rc || 0) - (+t.rCash || 0)); d.rt = Math.max(0, (+d.rt || 0) - (+t.rTf || 0));
     }
     function korKetOpts(cur) {
       cur = String(cur == null ? '' : cur);
@@ -4607,6 +4617,7 @@ function toggleMenu(e) {
         histHtml +
         '<div class="modal-actions kor-modal-actions">' +
           '<button class="btn btn-ghost" onclick="closeKoreksi()">Batal</button>' +
+          '<button class="btn btn-danger" style="margin-right:auto" onclick="hapusBarisUM()" title="Hapus baris ini dari data Uang Masuk (mis. faktur ternyata belum ada uang masuknya)">🗑 Hapus baris</button>' +
           (k ? '<button class="btn btn-ghost" onclick="revertKoreksi()">↩ Kembalikan ke data asli</button>' : '') +
           '<button class="btn btn-primary" onclick="saveKoreksi()">Simpan perubahan</button>' +
         '</div>';
@@ -4644,6 +4655,34 @@ function toggleMenu(e) {
         await korPersist(loc.mk, db);
         toast('Perubahan disimpan (' + ch.map(c => (KOR_F.find(f => f[0] === c.f) || [0, c.f])[1]).join(', ') + ')');
       } catch (e) { toast('Gagal menyimpan: ' + (e && e.message || e), 'error'); }
+    }
+    async function hapusBarisUM() {
+      const x = _korX; if (!x) return;
+      const loc = korFind(x); if (!loc) { toast('Baris tidak ditemukan', 'error'); return; }
+      const note = (document.getElementById('kNote').value || '').trim();
+      if (!note) { toast('Isi catatan terlebih dahulu (alasan baris dihapus)', 'error'); document.getElementById('kNote').focus(); return; }
+      const adaNominal = KOR_AMT.slice(1).some(f => (+x[f] || 0) > 0);
+      if (!confirm('Hapus baris ini dari data Uang Masuk?\n\n' + (x.toko || '—') + ' · ' + x.faktur + ' · ' + x.tgl +
+        (adaNominal ? '\n\nBaris ini punya nominal uang masuk — total harian ikut berkurang.' : '') +
+        '\n\nPenghapusan tetap berlaku walau Excel bulan ini di-upload ulang.')) return;
+      const day = (store[loc.mk].days || []).find(d => d.tgl === loc.tgl); if (!day) { toast('Tanggal tidak ditemukan', 'error'); return; }
+      const idx = day.txns.indexOf(x); if (idx < 0) { toast('Baris tidak ditemukan', 'error'); return; }
+      // nilai asli (sebelum koreksi bila ada) dipakai sebagai kunci pencocokan saat Excel di-upload ulang
+      const orig = Object.assign(korPick(x, KOR_F.map(f => f[0])), x.koreksi ? x.koreksi.orig : {});
+      const snapshot = JSON.parse(JSON.stringify(x, (k, v) => (k === '_search' || k === '_tq') ? undefined : v));
+      const bak = { mc: day.mc, mt: day.mt, rc: day.rc, rt: day.rt };
+      day.txns.splice(idx, 1); korKurangiTotal(day, x);
+      try {
+        const db = await korLoadDB();
+        if (x.koreksi) delete db.items[x.koreksi.id];
+        const id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        db.items[id] = { id, deleted: true, mk: loc.mk, tgl: loc.tgl, section: x.section, orig, amt: korPick(x, KOR_AMT), at: Date.now(), note, row: snapshot };
+        await korPersist(loc.mk, db);
+        toast('Baris dihapus: ' + (x.toko || x.faktur));
+      } catch (e) {
+        day.txns.splice(idx, 0, x); Object.assign(day, bak); markStoreDirty();
+        toast('Gagal menghapus: ' + (e && e.message || e), 'error');
+      }
     }
     async function revertKoreksi() {
       const x = _korX; if (!x || !x.koreksi) return;
