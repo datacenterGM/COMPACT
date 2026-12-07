@@ -752,7 +752,26 @@ function buildFakturRows(pay, rows, byPay) {
         if (e.idn.any) { e.flagBase = e.flag; e.flag = 'ident'; }
       }
       cashStatusKet(e, u);
-    } else e.flag = e.tk > um.last ? 'laporan' : 'belum';
+    } else {
+      /* Faktur Cash yang uang masuknya dicatat di bagian PIUTANG UM (dibayar belakangan, bukan setoran Cash Dropping):
+         cocokkan lewat nomor faktur yang persis sama + nama toko mirip. Tanpa kecocokan nama tetap dianggap belum ada. */
+      const pp = um.piut.get(e.k);
+      const nmOk = pp && cekSimN(cekNorm(e.cust), cekCore(e.cust), cekNorm(pp.toko), cekCore(pp.toko)) > 0;
+      if (pp && nmOk && pp.bayar > 0) {
+        const px = pp.pays[0] || {};
+        const u = { tgl: pp.tgl, fk0: e.k, toko: pp.toko, alamat: px.alamat || '', sales: pp.sales || '', mny: pp.mny, rpa: pp.rpa, bayar: pp.bayar, ket: pp.ket || '' };
+        e.um = { tgl: cekFmtIso(u.tgl), no: u.fk0, toko: u.toko, alamat: u.alamat, sales: u.sales, mny: u.mny, rpa: u.rpa, tot: u.bayar };
+        e.flag = Math.abs(u.bayar - e.tot) < 1 ? 'ok' : 'beda';
+        e.viaPiut = true;
+        e.inPer = inPeriodIso(String(u.tgl || ''));
+        if (e.flag === 'ok') {
+          e.idn = cekIdent(e, [{ toko: u.toko, alamat: u.alamat, sales: u.sales }]);
+          if (e.idn.any) { e.flagBase = e.flag; e.flag = 'ident'; }
+        }
+        cashStatusKet(e, u);
+        e.ket += ' — dibayar lewat bagian Piutang UM (' + cekFmtIso(u.tgl) + ')';
+      } else e.flag = e.tk > um.last ? 'laporan' : 'belum';
+    }
   });
   out.forEach(applyReview);
   return byPay ? out.filter(e => e.inPer) : out;
