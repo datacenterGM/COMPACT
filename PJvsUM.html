@@ -888,12 +888,9 @@ function render() {
     (curBy ? '<br>Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur yang dibayar pada periode terpilih (faktur boleh dari bulan lain). Kolom Total = pembayaran di periode ini; Sisa Piutang = sisa sampai data UM terakhir.' : '');
   else infoUM = ' · Ada di Uang Masuk: <b>' + nAda.toLocaleString('id-ID') + '</b> (Rp ' + Math.round(sU).toLocaleString('id-ID') + ') · Belum ada: <b>' + nBelum.toLocaleString('id-ID') + '</b> · Perlu dicek: <b>' + nCek.toLocaleString('id-ID') + '</b> · Laporan UM terakhir: <b>' + cekFmtIso(cekUM.last) + '</b>' +
     (curBy ? '<br>Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur cash yang masuk di UM / dropping pada periode terpilih (faktur boleh dari bulan lain). Faktur yang belum ada di UM tidak ditampilkan.' : '');
-  const legend = T
-    ? '<span class="lg cicil">Biru = titip / 2× titip (belum lunas)</span><span class="lg beda">Oranye = kelebihan bayar / tercatat Rp 0 (Customer &amp; Toko kuning = cek manual)</span><span class="lg nomor">Kuning = nomor UM beda ketik</span><span class="lg laporan">Abu-abu = belum bayar</span><span class="lg dicek">Hijau = sudah dicek &amp; lunas</span><span class="lg nomor">Kuning di Customer / Sales / Alamat = beda dengan data UM</span><span class="lg">Klik baris = rincian, catatan &amp; tandai dicek</span>'
-    : '<span class="lg nomor">Kuning = nomor faktur UM beda ketik</span><span class="lg beda">Oranye = nominal UM beda (Customer &amp; Toko kuning = cek manual)</span><span class="lg belum">Merah muda = belum ada di UM</span><span class="lg laporan">Abu-abu = belum ada laporan UM</span><span class="lg dicek">Hijau ✔ = sudah dicek &amp; lunas</span><span class="lg nomor">Kuning di Customer / Sales / Alamat = beda dengan data UM</span><span class="lg">Klik baris = rincian &amp; catatan</span>';
   if (T && cekUM && cekUM.moved && cekUM.moved.length) infoUM += ' · Nomor UM salah ketik, dipindah otomatis ke faktur toko yang benar: <b>' + cekUM.moved.length + '</b>';
   if (nDicek) infoUM += ' · Sudah dicek &amp; lunas: <b>' + nDicek.toLocaleString('id-ID') + '</b>';
-  info.innerHTML = 'Faktur: <b>' + list.length.toLocaleString('id-ID') + '</b> · Total PJ: <b>' + R(sPJ) + '</b>' + infoUM + '<span class="legend">' + legend + '</span>';
+  info.innerHTML = 'Faktur: <b>' + list.length.toLocaleString('id-ID') + '</b> · Total PJ: <b>' + R(sPJ) + '</b>' + infoUM;
 
   if (!list.length) {
     wrap.innerHTML = '<div class="msg">Tidak ada faktur pada filter ini.</div>';
