@@ -332,7 +332,12 @@ function textCmpRaw(a, b) {
   if (t1.length && t2.length) { const s2 = new Set(t2); let k = 0; t1.forEach(w => { if (s2.has(w)) k++; }); if (k / Math.min(t1.length, t2.length) >= 0.6) return 'OK'; }
   return 'DIFF';
 }
+/* Alias nama sales: beda ejaan tapi orang yang sama (salah ketik yang sudah dikonfirmasi). Format: 'EJAAN SALAH': 'EJAAN BENAR'.
+   Tambah baris baru di sini bila ada kasus serupa. */
+const SALES_ALIAS = { 'KHAFID': 'HAFID' };
+const salesAlias = v => String(v || '').replace(/[A-Za-z0-9]+/g, w => SALES_ALIAS[w.toUpperCase()] || w);
 function salesCmp(a, b) {
+  a = salesAlias(a); b = salesAlias(b);
   const r = textCmp(a, b);
   if (r === 'DIFF') { const x = toks(a)[0], y = toks(b)[0]; if (x && y && x === y) return 'OK'; }
   return r;
