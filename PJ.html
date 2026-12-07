@@ -418,6 +418,24 @@
     .ck-mut { color:var(--muted); }
     .pm-btn.titip { background:#4338ca; border-color:#4338ca; color:#fff; }
     .pm-btn.titip:hover:not(:disabled) { background:#3730a3; }
+    /* ===== Faktur Campur (Fitri + Rupa-Rupa) ===== */
+    .bd-mix { background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; cursor:pointer; }
+    .mix-link { cursor:pointer; color:#b91c1c; font-weight:700; text-decoration:underline dotted; white-space:nowrap; }
+    .mix-link:hover { color:#7f1d1d; }
+    :root[data-theme="dark"] .mix-link { color:#fca5a5; }
+    .btn-mix { padding:.35rem .9rem; border:1px solid #fca5a5; border-radius:6px; background:#fee2e2; color:#b91c1c; font-size:.8rem; font-weight:700; cursor:pointer; white-space:nowrap; }
+    .btn-mix:hover { background:#fecaca; }
+    .pm-box.mix-wide { max-width:860px; }
+    #mixDetail { z-index:410; }
+    .mix-note { margin:0 0 12px; padding:10px 12px; border-radius:8px; background:#fee2e2; color:#7f1d1d; border:1px solid #fca5a5; font-size:.84rem; line-height:1.45; }
+    .mix-tag { display:inline-block; padding:1px 7px; border-radius:4px; font-size:.7rem; font-weight:700; }
+    .mix-tag.f { background:#dbeafe; color:#1e40af; border:1px solid #93c5fd; }
+    .mix-tag.r { background:#fef3c7; color:#92400e; border:1px solid #fcd34d; }
+    .mix-tag.x { background:#e5e7eb; color:#374151; border:1px solid #cbd5e1; }
+    .pm-items tr.mix-x td { text-decoration:line-through; opacity:.55; }
+    .pm-items tr.mix-f td:first-child, .pm-items tr.mix-f td:nth-child(2) { }
+    .pm-items tr.mix-clk { cursor:pointer; }
+    .pm-items tr.mix-clk:hover td { background:rgba(220,38,38,.08); }
     .bd-ubah { background:#fae8ff; color:#86198f; border:1px solid #f0abfc; }
     .bd-ok { background:#dcfce7; color:#166534; border:1px solid #86efac; }
     .bd-wait { background:#e5e7eb; color:#374151; border:1px solid #cbd5e1; }
@@ -619,6 +637,7 @@
             <option value="RUPA">Rupa-Rupa</option>
           </select>
           <button type="button" id="btnTipis" class="btn-tipis" title="Tampilkan hanya produk Fitri dengan margin di bawah 2%">Fitri Margin Tipis</button>
+          <button type="button" id="btnMix" class="btn-mix" style="display:none" title="Faktur yang berisi produk Fitri dan Rupa-Rupa sekaligus (anomali)">⚠ Faktur Campur (<span id="mixCnt">0</span>)</button>
           <button type="button" id="btnXlsxLengkap" class="btn-xlsx" title="Simpan tabel yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print">📥 Simpan Excel</button>
         </div>
         <div class="table-wrapper"><div id="table-lengkap"></div></div>
@@ -700,6 +719,23 @@
       <div class="pm-hd"><div><div class="pm-t" id="pmTitle"></div><div class="pm-s" id="pmSub"></div></div><button type="button" class="pm-x" id="pmX" title="Tutup">✕</button></div>
       <div class="pm-body" id="pmBody"></div>
       <div class="pm-ft" id="pmFt"></div>
+    </div>
+  </div>
+
+  <!-- Popup peringatan: faktur produk campur -->
+  <div class="pm-ov" id="mixAlert">
+    <div class="pm-box mix-wide" role="alertdialog" aria-modal="true" aria-labelledby="mxaT">
+      <div class="pm-hd"><div><div class="pm-t" id="mxaT">⚠ Peringatan: ada faktur produk campur</div><div class="pm-s" id="mxaS"></div></div><button type="button" class="pm-x" id="mxaX" title="Tutup">✕</button></div>
+      <div class="pm-body" id="mxaB"></div>
+      <div class="pm-ft"><button type="button" class="pm-btn" id="mxaClose">Tutup</button></div>
+    </div>
+  </div>
+  <!-- Modal data lengkap satu faktur campur -->
+  <div class="pm-ov" id="mixDetail">
+    <div class="pm-box mix-wide" role="dialog" aria-modal="true" aria-labelledby="mxdT">
+      <div class="pm-hd"><div><div class="pm-t" id="mxdT"></div><div class="pm-s" id="mxdS"></div></div><button type="button" class="pm-x" id="mxdX" title="Tutup">✕</button></div>
+      <div class="pm-body" id="mxdB"></div>
+      <div class="pm-ft"><button type="button" class="pm-btn" id="mxdClose">Tutup</button></div>
     </div>
   </div>
 
@@ -1214,6 +1250,7 @@
       hbPopulate();
       globalSearch.value = '';
       renderTab(currentTab);
+      mixAutoAlert();
     }
 
     function sortKey(t) {
@@ -1289,6 +1326,8 @@
         if (!k) return;
         invTotals.set(k, (invTotals.get(k) || 0) + (Number(r.Total) || 0));
       });
+
+      computeMix();
 
       const MNYK = r => MINYAK_RE.test(String(r.Produk || ''));
       const CASH = r => isCash(r);
@@ -1491,7 +1530,7 @@
         const rcls = batalMap[fk] ? 'row-batal' : (r._pair ? 'row-pair' : '');
         html += '<tr' + (rcls ? ' class="' + rcls + '"' : '') + '>';
         html += '<td class="center">' + (show ? (r.Tanggal || '') : '') + '</td>';
-        html += '<td class="center">' + (show ? (r['No. Faktur'] || '') : '') + '</td>';
+        html += '<td class="center">' + (show ? (mixMap[fk] ? '<a class="mix-link" data-mixfk="' + pe(fk) + '" title="Faktur campur Fitri + Rupa-Rupa — klik untuk lihat data lengkap">' + (r['No. Faktur'] || '') + '<span class="bd bd-mix">⚠ CAMPUR</span></a>' : (r['No. Faktur'] || '')) : '') + '</td>';
         html += '<td class="col-produk">' + (r.Produk || '') + '</td>'; 
         html += '<td class="center">' + formatNum(r.Jumlah) + '</td>';
         html += '<td class="center">' + (r.Satuan || '') + '</td>';
@@ -2430,6 +2469,94 @@
     document.addEventListener('keydown', e => { if (e.key === 'Escape') payClose(); });
     /* ===================== /UBAH PEMBAYARAN ===================== */
 
+
+    /* ===================== FAKTUR CAMPUR (Fitri + Rupa-Rupa) ===================== */
+    /* Anomali: satu faktur berisi produk Minyak Fitri DAN produk lain (Rupa-Rupa).
+       Popup peringatan muncul otomatis; No. Faktur diberi tanda & bisa diklik untuk melihat data lengkap (siap screenshot). */
+    let mixMap = {};       // { FAKTUR: { fitri, rupa } }
+    let mixList = [];      // [{ fk, r (baris pertama), fitri, rupa }] urut tanggal terbaru
+    let mixShownSig = '';
+    function computeMix() {
+      const g = new Map();
+      allData.forEach(r => {
+        const k = fkey(r); if (!k || r._pair || batalMap[k]) return;
+        if (!g.has(k)) g.set(k, []);
+        g.get(k).push(r);
+      });
+      mixMap = {}; mixList = [];
+      g.forEach((rows, k) => {
+        let f = 0, o = 0;
+        rows.forEach(r => { if (MINYAK_RE.test(String(r.Produk || ''))) f++; else o++; });
+        if (f && o) { mixMap[k] = { fitri: f, rupa: o }; mixList.push({ fk: k, r: rows[0], fitri: f, rupa: o }); }
+      });
+      mixList.sort((a, b) => { const x = sortKey(a.r.Tanggal), y = sortKey(b.r.Tanggal); return x === y ? a.fk.localeCompare(b.fk) : (x < y ? 1 : -1); });
+      const btn = document.getElementById('btnMix');
+      if (btn) { btn.style.display = mixList.length ? '' : 'none'; document.getElementById('mixCnt').textContent = mixList.length; }
+    }
+    function mixAlertOpen() {
+      if (!mixList.length) return;
+      document.getElementById('mxaS').textContent = mixList.length + ' faktur berisi produk Minyak Fitri dan Rupa-Rupa sekaligus (anomali). Mohon dicek oleh bagian input faktur.';
+      let h = '<div class="mix-note">Faktur di bawah ini memuat <b>Fitri</b> dan <b>produk lain (Rupa-Rupa)</b> dalam satu nomor faktur. Klik baris untuk melihat data lengkap, lalu screenshot dan kirim ke bagian input faktur untuk dicek.</div>' +
+        '<div style="overflow:auto"><table class="pm-items"><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th class="r">Item Fitri</th><th class="r">Item Rupa-Rupa</th></tr></thead><tbody>';
+      mixList.forEach(m => {
+        h += '<tr class="mix-clk" data-mixfk="' + pe(m.fk) + '"><td>' + pe(m.r.Tanggal || '') + '</td><td><b>' + pe(m.r['No. Faktur'] || m.fk) + '</b></td><td>' + pe(m.r.Customer || '') + '</td><td>' + pe(m.r.Sales || '') + '</td><td class="r">' + m.fitri + '</td><td class="r">' + m.rupa + '</td></tr>';
+      });
+      h += '</tbody></table></div>';
+      document.getElementById('mxaB').innerHTML = h;
+      document.getElementById('mixAlert').classList.add('open');
+    }
+    function mixAutoAlert() {
+      const sig = mixList.map(m => m.fk).join('|');
+      if (!sig) { mixShownSig = ''; return; }
+      if (sig === mixShownSig) return;
+      mixShownSig = sig;
+      mixAlertOpen();
+    }
+    function mixOpen(fk) {
+      const rows = allData.filter(r => fkey(r) === fk);
+      if (!rows.length) return;
+      const f = rows[0], R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
+      const live = rows.filter(r => !r._pair);
+      const nF = live.filter(r => MINYAK_RE.test(String(r.Produk || ''))).length, nR = live.length - nF;
+      const total = rows.reduce((a, r) => a + (Number(r.Total) || 0), 0);
+      document.getElementById('mxdT').textContent = '⚠ Faktur ' + (f['No. Faktur'] || fk) + ' — Produk Campur';
+      document.getElementById('mxdS').textContent = 'Data lengkap faktur untuk pengecekan bagian input faktur';
+      let b = '<div class="mix-note"><b>ANOMALI:</b> faktur ini berisi produk <b>Minyak Fitri (' + nF + ' item)</b> dan <b>Rupa-Rupa (' + nR + ' item)</b> sekaligus dalam satu nomor faktur. Mohon dicek apakah input sudah benar.</div>';
+      b += '<div class="pm-grid">';
+      b += '<div class="k">No. Faktur</div><div><b>' + pe(f['No. Faktur'] || fk) + '</b></div>';
+      b += '<div class="k">Tanggal</div><div>' + pe(f.Tanggal || '') + '</div>';
+      b += '<div class="k">Customer</div><div>' + pe(f.Customer || '') + (f['Kd Customer'] ? ' <span style="color:var(--muted)">(' + pe(f['Kd Customer']) + ')</span>' : '') + '</div>';
+      b += '<div class="k">Alamat</div><div>' + pe(f.Alamat || '') + '</div>';
+      b += '<div class="k">Sales</div><div>' + pe(f.Sales || '') + '</div>';
+      b += '<div class="k">Pembayaran</div><div>' + pe(f.Pembayaran || '') + '</div>';
+      b += '<div class="k">Total faktur</div><div><b>' + R(total) + '</b></div>';
+      b += '</div>';
+      b += '<div style="overflow:auto"><table class="pm-items"><thead><tr><th>No</th><th>Produk</th><th>Kelompok</th><th class="r">Jumlah</th><th class="r">Harga Jual</th><th class="r">Disc</th><th class="r">Total</th></tr></thead><tbody>';
+      rows.forEach((x, i) => {
+        const isF = MINYAK_RE.test(String(x.Produk || ''));
+        const tag = x._pair ? '<span class="mix-tag x">BATAL</span>' : isF ? '<span class="mix-tag f">FITRI</span>' : '<span class="mix-tag r">RUPA-RUPA</span>';
+        b += '<tr class="' + (x._pair ? 'mix-x' : '') + '"><td>' + (i + 1) + '</td><td>' + pe(x.Produk) + '</td><td>' + tag + '</td><td class="r">' + formatNum(x.Jumlah) + ' ' + pe(x.Satuan || '') + '</td><td class="r">' + formatNum(x['Harga Jual']) + '</td><td class="r">' + ((Number(x.Discount) || 0) ? formatNum(x.Discount) : '') + '</td><td class="r">' + formatNum(x.Total) + '</td></tr>';
+      });
+      b += '<tr><td colspan="6" class="r"><b>TOTAL FAKTUR</b></td><td class="r"><b>' + formatNum(total) + '</b></td></tr>';
+      b += '</tbody></table></div>';
+      document.getElementById('mxdB').innerHTML = b;
+      document.getElementById('mixDetail').classList.add('open');
+    }
+    const mixCloseA = () => document.getElementById('mixAlert').classList.remove('open');
+    const mixCloseD = () => document.getElementById('mixDetail').classList.remove('open');
+    document.addEventListener('click', e => {
+      const t = e.target.closest('[data-mixfk]'); if (t) { e.preventDefault(); mixOpen(t.dataset.mixfk); }
+    });
+    document.getElementById('btnMix').addEventListener('click', mixAlertOpen);
+    ['mxaX', 'mxaClose'].forEach(id => document.getElementById(id).addEventListener('click', mixCloseA));
+    ['mxdX', 'mxdClose'].forEach(id => document.getElementById(id).addEventListener('click', mixCloseD));
+    document.getElementById('mixAlert').addEventListener('click', e => { if (e.target.id === 'mixAlert') mixCloseA(); });
+    document.getElementById('mixDetail').addEventListener('click', e => { if (e.target.id === 'mixDetail') mixCloseD(); });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (document.getElementById('mixDetail').classList.contains('open')) mixCloseD(); else mixCloseA();
+    });
+    /* ===================== /FAKTUR CAMPUR ===================== */
 
     loadBatal().then(loadHarga).then(loadBayar).then(loadPJ).then(cekLoadUM).then(cekBadgeSoon);
   </script>
