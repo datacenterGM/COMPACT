@@ -2450,6 +2450,10 @@ function toggleMenu(e) {
     // Indeks TITIP lintas bulan (alokasi pembayaran susulan). Dihitung SEKALI per perubahan
     // data (store version / jumlah bulan ter-load), bukan di setiap render/pagination.
     // Hanya baris TITIP & baris berpembayaran yang diproses; sisanya tidak dialokasikan.
+    // Lunas manual: faktur TITIP yang dinyatakan lunas oleh user (mis. selisih kecil / pembayaran susulan tak terdeteksi).
+    // Disimpan terpisah di IDB ('titipLunas'), jadi tetap berlaku walau Excel di-upload ulang.
+    let _titipManual = {};
+    function titipManKey(r) { return String(r._monthKey || '') + '|' + String(r.tgl || '') + '|' + titipNorm(r.faktur); }
     let _titipIndex = null;
     function getTitipIndex() {
       const sigv = _storeVersion + ':' + _loadedMonths.size;
@@ -2532,11 +2536,17 @@ function toggleMenu(e) {
           }
           const paidTotal = Math.min(total, ownPaid + susulan);
           const prevRows = cl.prev.map(p => ({ k: p.k, label: p.label, tgl: p.r.tgl, faktur: p.r.faktur, tagihan: Number(p.r.tagihan) || 0, own: p.paid }));
-          out.push({ ...t.r, _monthKey: t.k, _monthLabel: t.label, _dk: t.dk,
+          const _row = ({ ...t.r, _monthKey: t.k, _monthLabel: t.label, _dk: t.dk,
             _prev: prevRows, _chainN: prevRows.length + 1, _firstTagihan: prevRows.length ? prevRows[0].tagihan : total,
             _ownPaid: ownPaid, _susulan: susulan, _susByMonth: susByMonth, _susDetail: susDetail, _paidTotal: paidTotal,
             _sisa: Math.max(0, total - paidTotal),
             _status: remaining <= 0 ? 'LUNAS' : (paidTotal > 0 ? 'DIBAYAR SEBAGIAN' : 'BELUM DIBAYAR') });
+          const man = _titipManual[titipManKey(_row)];
+          if (man && _row._status !== 'LUNAS') {   // dilunasi manual → masuk status LUNAS, sisa dianggap 0
+            _row._manual = { ...man, sisaAsli: _row._sisa, statusAsli: _row._status };
+            _row._sisa = 0; _row._status = 'LUNAS';
+          }
+          out.push(_row);
         }
       }
       out.sort((a, b) => a._dk < b._dk ? -1 : (a._dk > b._dk ? 1 : 0));
@@ -2800,7 +2810,7 @@ function toggleMenu(e) {
           ${scanCols.map(m => m < r._monthKey ? '<td><span class="cek-na">·</span></td>'
               : (r._susByMonth[m] ? `<td><span class="cek-pay">${fmt(r._susByMonth[m])}</span></td>` : `<td>${fmtCell(0)}</td>`)).join('')}
           <td><b>${fmt(r._sisa)}</b></td>
-          <td class="text-left"><span class="${badge}">${esc(st)}</span></td>
+          <td class="text-left"><span class="${badge}">${esc(st)}</span>${r._manual ? `<span class="kor-mark" title="Dilunasi manual (selisih Rp ${fmt(r._manual.sisaAsli)})">✎</span>` : ''}</td>
         </tr>`);
       });
       body.innerHTML = out.join('');
@@ -2869,6 +2879,7 @@ function toggleMenu(e) {
           ${row('Bayar awal (' + esc(tglBayarAwal) + ')', 'Rp ' + fmt(r._ownPaid))}
           ${row('Bayar susulan', 'Rp ' + fmt(r._susulan))}
           ${row('Sisa TITIP', 'Rp ' + fmt(r._sisa))}
+          ${r._manual ? row('Dilunasi manual (selisih)', 'Rp ' + fmt(r._manual.sisaAsli)) : ''}
         </div></div>
         </div>
 
@@ -2895,8 +2906,44 @@ function toggleMenu(e) {
             <tbody>${payRows}</tbody>
           </table>
         </div>
-        <p class="cd-foot">Pembayaran dicocokkan dari <b>nama toko + alamat</b> (utama), lalu diurutkan berdasarkan <b>sales</b> (alias dalam kurung dianggap sama, mis. PAK ITO(RAJU) = RAJU) dan <b>produk</b> (Minyak / Rupa-rupa), dengan no faktur sebagai penguat. Bila no faktur <b>persis sama</b>, pembayaran tetap dihitung walau alamat atau nama toko tertulis beda. Tanda <b>beda</b> berarti pembayaran ini hanya cocok dari toko, jadi sebaiknya dicek ke bukti bayarnya.</p>`;
+        <p class="cd-foot">Pembayaran dicocokkan dari <b>nama toko + alamat</b> (utama), lalu diurutkan berdasarkan <b>sales</b> (alias dalam kurung dianggap sama, mis. PAK ITO(RAJU) = RAJU) dan <b>produk</b> (Minyak / Rupa-rupa), dengan no faktur sebagai penguat. Bila no faktur <b>persis sama</b>, pembayaran tetap dihitung walau alamat atau nama toko tertulis beda. Tanda <b>beda</b> berarti pembayaran ini hanya cocok dari toko, jadi sebaiknya dicek ke bukti bayarnya.</p>
+
+        <h4>Aksi</h4>
+        ${r._manual ? `
+          <div class="kor-ro" style="grid-template-columns:1fr"><div><span>Dilunasi manual · ${esc(new Date(r._manual.at).toLocaleString('id-ID'))}</span>Selisih Rp ${fmt(r._manual.sisaAsli)} (status semula: ${esc(r._manual.statusAsli)}) — Catatan: <i>${esc(r._manual.note)}</i></div></div>
+          <div class="modal-actions"><button class="btn btn-ghost" onclick="cekBatalLunas(${i})">↩ Batalkan lunas manual</button></div>`
+        : (st === 'LUNAS' ? '<p class="cd-foot">Faktur ini sudah lunas.</p>' : `
+          <div class="kor-note"><label for="cekLunasNote">Catatan (wajib) — mis. "Sisa Rp 40 pembulatan, dianggap lunas"</label>
+            <textarea class="kor-in" id="cekLunasNote" rows="2"></textarea></div>
+          <div class="modal-actions" style="margin-top:10px">
+            <button class="btn btn-ghost" onclick="closeCekDetail()">Tutup</button>
+            <button class="btn btn-primary" onclick="cekTandaiLunas(${i})">✔ Anggap LUNAS (sisa Rp ${fmt(r._sisa)})</button>
+          </div>`)}`;
       document.getElementById('cekModal').classList.add('show');
+    }
+    async function cekSaveManual(msg) {
+      try {
+        await idbSet('titipLunas', { v: 1, items: _titipManual });
+        markStoreDirty();
+        closeCekDetail(); renderCekTitip(); toast(msg);
+      } catch (e) { toast('Gagal menyimpan: ' + (e && e.message || e), 'error'); return false; }
+      return true;
+    }
+    async function cekTandaiLunas(i) {
+      const r = _cekView[i]; if (!r || r._status === 'LUNAS') return;
+      const note = (document.getElementById('cekLunasNote')?.value || '').trim();
+      if (!note) { toast('Isi catatan terlebih dahulu', 'error'); document.getElementById('cekLunasNote')?.focus(); return; }
+      if (!confirm('Anggap LUNAS?\n\n' + (r.toko || '—') + ' · ' + r.faktur + '\nSisa TITIP Rp ' + fmt(r._sisa) + ' akan dianggap lunas dan faktur dipindah ke status LUNAS.')) return;
+      const k = titipManKey(r), had = _titipManual[k];
+      _titipManual[k] = { at: Date.now(), note, faktur: r.faktur, toko: r.toko };
+      if (!(await cekSaveManual('Faktur ' + r.faktur + ' dipindah ke LUNAS'))) { if (had) _titipManual[k] = had; else delete _titipManual[k]; }
+    }
+    async function cekBatalLunas(i) {
+      const r = _cekView[i]; if (!r || !r._manual) return;
+      if (!confirm('Batalkan lunas manual? Status kembali dihitung otomatis (' + r._manual.statusAsli + ', sisa Rp ' + fmt(r._manual.sisaAsli) + ').')) return;
+      const k = titipManKey(r), had = _titipManual[k];
+      delete _titipManual[k];
+      if (!(await cekSaveManual('Lunas manual dibatalkan'))) _titipManual[k] = had;
     }
     function closeCekDetail() { document.getElementById('cekModal')?.classList.remove('show'); }
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCekDetail(); });
@@ -4739,6 +4786,7 @@ function toggleMenu(e) {
     (async function init() {
       try {
         store = await loadStoreAsync();
+        try { const v = await idbGet('titipLunas'); _titipManual = (v && v.items && typeof v.items === 'object') ? v.items : {}; } catch (e) {}
       } catch (e) {
         console.error('[init] load failed:', e);
         store = {};
