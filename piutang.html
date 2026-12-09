@@ -275,11 +275,12 @@ function jtCls(r) {
 }
 
 function render() {
-  var rows = S.view = filtered(), T = [0, 0, 0], tot = 0, totF = 0, bar = $('ptBody'), keep = bar.scrollTop;
-  rows.forEach(function (r) { T[r.b] += r.sisa; tot += r.sisa; totF += r.awal; });
+  var rows = S.view = filtered(), T = [0, 0, 0], tot = 0, totF = 0, totP = 0, bar = $('ptBody'), keep = bar.scrollTop;
+  rows.forEach(function (r) { T[r.b] += r.sisa; tot += r.sisa; totF += r.awal; totP += r.paid; });
   var d = new Date(), ds = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
   var cols = ['#22c55e', '#f59e0b', '#ef4444'], hasL = rows.some(function (r) { return r.lunas; });
   $('ptSum').innerHTML = '<span><i class="dot"></i>Total piutang: <b>Rp ' + rp(tot) + '</b> · ' + rows.length + ' faktur' + (hasL ? ' (termasuk yang lunas)' : '') + '</span>' +
+    '<span title="Jumlah seluruh nominal pembayaran pada faktur yang tampil (untuk dicocokkan dengan total di tab Uang Masuk)"><i class="dotc" style="background:#3b82f6"></i>Total nominal bayar: <b>Rp ' + rp(totP) + '</b></span>' +
     BK.map(function (n, i) { return '<span><i class="dotc" style="background:' + cols[i] + '"></i>' + n + ': <b>Rp ' + rp(T[i]) + '</b></span>'; }).join('') + '<span class="leg">per ' + ds + '</span>';
   var stv = $('ptSt').value;
   $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'LUNAS': ' — LUNAS' }[stv] || '');
@@ -303,7 +304,7 @@ function render() {
   });
   if (rows.length > lim) h += '<tr><td colspan="18" class="c"><button type="button" class="more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button></td></tr>';
   h += '</tbody></table>';
-  $('ptFoot').innerHTML = '<span>TOTAL <b>' + rows.length + '</b> FAKTUR</span><span>Total Faktur: <b>' + rp(totF) + '</b></span><span class="fs">SISA PIUTANG: <b>' + rp(tot) + '</b></span>';
+  $('ptFoot').innerHTML = '<span>TOTAL <b>' + rows.length + '</b> FAKTUR</span><span>Total Faktur: <b>' + rp(totF) + '</b></span><span title="Jumlah seluruh nominal pembayaran (untuk cross-check dengan tab Uang Masuk)">TOTAL NOMINAL BAYAR: <b>' + rp(totP) + '</b></span><span class="fs">SISA PIUTANG: <b>' + rp(tot) + '</b></span>';
   bar.innerHTML = h; bar.scrollTop = keep;
 }
 
@@ -336,8 +337,8 @@ async function exportXls() {
     if (q) fl.push('Cari: "' + q + '"');
     var bulan = selTxt('ptMon') || 'Semua Bulan';
     var now = new Date(), cetak = now.toLocaleString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    var tot = 0, totF = 0, T = [0, 0, 0];
-    rows.forEach(function (r) { tot += r.sisa; totF += r.awal; T[r.b] += r.sisa; });
+    var tot = 0, totF = 0, totP = 0, T = [0, 0, 0];
+    rows.forEach(function (r) { tot += r.sisa; totF += r.awal; totP += r.paid; T[r.b] += r.sisa; });
 
     var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Piutang');
     var W = [11, 11, 6, 13, 18, 11, 14, 30, 30];
@@ -353,7 +354,7 @@ async function exportXls() {
     line(1, judul, true, 14); ws.getRow(1).height = 22;
     line(2, 'Periode faktur: ' + bulan + '   |   Posisi per: ' + now.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }));
     line(3, 'Filter: ' + (fl.length ? fl.join(', ') : 'Semua data') + '   |   Faktur: ' + rows.length.toLocaleString('id-ID') + '   |   Dicetak: ' + cetak);
-    line(4, 'Total piutang: Rp ' + rp(tot) + '   |   Belum jatuh tempo: Rp ' + rp(T[0]) + '   |   Lewat JT, OD < 1 bulan: Rp ' + rp(T[1]) + '   |   OD ≥ 1 bulan: Rp ' + rp(T[2]), true, 10);
+    line(4, 'Total piutang: Rp ' + rp(tot) + '   |   Total nominal bayar: Rp ' + rp(totP) + '   |   Belum jatuh tempo: Rp ' + rp(T[0]) + '   |   Lewat JT, OD < 1 bulan: Rp ' + rp(T[1]) + '   |   OD ≥ 1 bulan: Rp ' + rp(T[2]), true, 10);
     line(5, 'Sumber: PJvsUM (pencocokan Penjualan Tempo ↔ Uang Masuk).   OD = hari sejak tgl faktur.  Merah = OD ≥ 1 bulan  |  Kuning = lewat jatuh tempo, OD < 1 bulan  |  Biru = titip (sudah dibayar sebagian)  |  Hijau = lunas.', false, 9, 'FF555555');
     ws.getRow(6).height = 6;
 
@@ -405,7 +406,7 @@ async function exportXls() {
     });
     var tv = ['TOTAL (' + rows.length.toLocaleString('id-ID') + ' faktur)', '', '', '', '', '', totF];
     while (tv.length < N) tv.push('');
-    tv[KT - 1] = 'SISA PIUTANG: Rp ' + rp(tot);
+    tv[KT - 1] = 'TOTAL NOMINAL BAYAR: Rp ' + rp(totP) + '   |   SISA PIUTANG: Rp ' + rp(tot);
     var tr = ws.addRow(tv);
     ws.mergeCells(tr.number, 1, tr.number, 6);
     for (var c2 = 1; c2 <= N; c2++) {
