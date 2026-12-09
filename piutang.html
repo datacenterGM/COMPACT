@@ -39,6 +39,31 @@ th{background:var(--head);color:var(--text);font-weight:600;padding:8px 10px;whi
 td{padding:7px 10px;white-space:nowrap;border-bottom:1px solid var(--line);border-right:1px solid var(--line);background:var(--card);color:var(--text)}
 td:last-child{border-right:0}
 tr:hover td{background:var(--hover)}
+tr.rw{cursor:pointer}
+#dtOv{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(15,23,42,.55);overflow:auto}
+#dtOv.on{display:flex}
+#dtWrap{width:100%;max-width:460px;margin:auto}
+#dtCard{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:18px 18px 14px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+#dtCard .tt{font-size:.7rem;font-weight:800;letter-spacing:.08em;color:var(--pri);display:flex;justify-content:space-between;align-items:center}
+#dtCard .cu2{font-size:1.15rem;font-weight:800;margin-top:4px;line-height:1.25}
+#dtCard .sb{font-size:.8rem;color:var(--mute);margin-top:2px}
+#dtCard .gd{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:12px 0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+#dtCard .gd div span{display:block;font-size:.66rem;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+#dtCard .gd div b{font-size:.92rem}
+#dtCard .gd .red{color:#dc2626}
+#dtCard table.py{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:4px}
+#dtCard table.py th{background:var(--head);padding:5px 6px;font-size:.68rem;text-align:right;border:1px solid var(--line)}
+#dtCard table.py td{padding:5px 6px;text-align:right;border:1px solid var(--line)}
+#dtCard table.py th:first-child,#dtCard table.py td:first-child{text-align:left}
+#dtCard .nop{font-size:.82rem;color:var(--mute);padding:6px 0}
+#dtCard .sis{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--blue)}
+#dtCard .sis span{font-size:.72rem;font-weight:800;letter-spacing:.05em}
+#dtCard .sis b{font-size:1.3rem}
+#dtCard .kt2{font-size:.8rem;margin-top:8px;color:var(--mute)}
+#dtCard .ft{font-size:.66rem;color:var(--mute);margin-top:10px;text-align:right}
+#dtAct{display:flex;gap:8px;justify-content:center;margin-top:10px}
+#dtAct button{height:36px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:.86rem;font-weight:600;cursor:pointer}
+#dtAct button.pri{background:var(--pri);border-color:var(--pri);color:#fff}
 td.c{text-align:center}td.r{text-align:right;font-variant-numeric:tabular-nums}
 td.cu,td.al,td.kt{overflow:hidden;text-overflow:ellipsis}
 td.cu{max-width:240px}td.al{max-width:230px}td.kt{max-width:220px}
@@ -93,6 +118,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   <div class="foot" id="ptFoot"></div>
 </section>
 
+<div id="dtOv"><div id="dtWrap"><div id="dtCard"></div><div id="dtAct"><button type="button" class="pri" id="dtCopy">📋 Salin teks</button><button type="button" id="dtClose">Tutup</button></div></div></div>
 <script>
 'use strict';
 /* ===== Tema ===== */
@@ -208,7 +234,7 @@ function compute() {
     var run = awal, pb = grp.map(function (q, i) { run = Math.max(0, run - q.bayar); return { tgl: q.tgl, bayar: q.bayar, s: i === grp.length - 1 ? sisa : run }; });
     out.push({ fk: e.k, no: e.no, tgl: e.tgl, tempo: tglTempoOf(f), lewat: l, od: odFaktur(e.tk, e.tgl), b: bucket(l, odFaktur(e.tk, e.tgl)), awal: awal, paid: paid, sisa: sisa,
       cust: String(e.cust || '').trim(), kd: String(e.kd || '').trim(), alamat: e.alamat || '', sales: String(e.sales || '').trim(),
-      lunas: lunas, kat: kat, p1: pb[0] || null, p2: pb[1] || null, p3: pb[2] || null, np: pays.length, ket: (!lunas && !pays.length) ? 'DATA UANG MASUK TIDAK DITEMUKAN DI APLIKASI' : (e.ket || ''), detail: e.detail || '', flag: e.flag, mk: monthKey(e.tgl) || '',
+      lunas: lunas, kat: kat, pl: (function () { var r2 = awal; return pays.map(function (q, i) { r2 = Math.max(0, r2 - q.bayar); return { tgl: q.tgl, bayar: q.bayar, s: i === pays.length - 1 ? sisa : r2 }; }); })(), p1: pb[0] || null, p2: pb[1] || null, p3: pb[2] || null, np: pays.length, ket: (!lunas && !pays.length) ? 'DATA UANG MASUK TIDAK DITEMUKAN DI APLIKASI' : (e.ket || ''), detail: e.detail || '', flag: e.flag, mk: monthKey(e.tgl) || '',
       st: lunas ? 'LUNAS' : (paid > 0 ? 'TITIP' : 'BELUM BAYAR') });
   });
   S.recs = out;
@@ -263,10 +289,10 @@ function render() {
   var h = '<table><thead><tr><th rowspan="2">Tgl Faktur</th><th rowspan="2">Tgl JT</th><th rowspan="2" title="Hari sejak tanggal faktur (sama dengan PJvsUM)">OD</th><th rowspan="2">Sales</th><th rowspan="2">No. Faktur</th><th rowspan="2">K Produk</th><th rowspan="2">Total Faktur</th><th rowspan="2">Customer</th><th rowspan="2">Alamat</th>' +
     '<th colspan="9">Pembayaran</th><th rowspan="2">Status</th><th rowspan="2">Ket</th><th rowspan="2">Kd Customer</th></tr>' +
     '<tr><th>Tgl Bayar 1</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 2</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 3</th><th>Nominal</th><th>Sisa</th></tr></thead><tbody>';
-  rows.slice(0, lim).forEach(function (r) {
+  rows.slice(0, lim).forEach(function (r, ri) {
     var j = jtCls(r), od = r.od;
     var t3 = r.np > 3 ? ' title="' + r.np + ' kali bayar; bayar ke-3 dst dijumlah, tanggal = pembayaran terakhir, Sisa = sisa sekarang"' : '';
-    h += '<tr><td class="c">' + pe(r.tgl) + '</td><td class="c' + j.jt + '"' + j.t + '>' + pe(r.tempo) + '</td><td class="c' + j.od + '"' + j.t + '>' + od + '</td>' +
+    h += '<tr class="rw" data-i="' + ri + '" title="Klik untuk melihat rincian"><td class="c">' + pe(r.tgl) + '</td><td class="c' + j.jt + '"' + j.t + '>' + pe(r.tempo) + '</td><td class="c' + j.od + '"' + j.t + '>' + od + '</td>' +
       '<td>' + pe(r.sales) + '</td><td class="c">' + pe(r.no) + '</td>' +
       '<td class="c kp"><span class="kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + r.kat + '</span></td>' +
       '<td class="r">' + rp(r.awal) + '</td><td class="cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>' +
@@ -431,7 +457,53 @@ $('ptQx').addEventListener('click', function () { $('ptQ').value = ''; lim = LIM
 $('ptReset').addEventListener('click', function () { ['ptQ', 'ptSales', 'ptMon', 'ptAge', 'ptKat', 'ptSt'].forEach(function (id) { $(id).value = ''; }); lim = LIM; render(); });
 $('ptXls').addEventListener('click', exportXls);
 $('btnRefresh').addEventListener('click', refresh);
-$('ptBody').addEventListener('click', function (e) { if (e.target.closest('.more')) { lim += LIM; render(); } });
+$('ptBody').addEventListener('click', function (e) {
+  if (e.target.closest('.more')) { lim += LIM; render(); return; }
+  var tr = e.target.closest('tr.rw'); if (tr && S.view[+tr.dataset.i]) showDetail(S.view[+tr.dataset.i]);
+});
+
+/* ===== Rincian satu faktur (modal, enak di-screenshot untuk dikirim ke bagian tagihan) ===== */
+var dtRec = null;
+function nowStr() { var d = new Date(); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function showDetail(r) {
+  dtRec = r;
+  var big = !r.lunas && r.od !== '' && r.od >= TJ_LIMIT;
+  var pay = r.pl.length
+    ? '<table class="py"><thead><tr><th>Tgl Bayar</th><th>Nominal</th><th>Sisa</th></tr></thead><tbody>' +
+      r.pl.map(function (q) { return '<tr><td>' + pe(dmy(q.tgl)) + '</td><td>' + rp(q.bayar) + '</td><td>' + rp(q.s) + '</td></tr>'; }).join('') + '</tbody></table>'
+    : '<div class="nop">Belum ada pembayaran tercatat.</div>';
+  $('dtCard').innerHTML =
+    '<div class="tt"><span>RINCIAN PIUTANG TEMPO</span><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + r.st + '</span></div>' +
+    '<div class="cu2">' + pe(r.cust) + '</div><div class="sb">' + pe(r.alamat) + (r.kd ? ' · Kode ' + pe(r.kd) : '') + ' · Sales ' + pe(r.sales) + '</div>' +
+    '<div class="gd">' +
+      '<div><span>No. Faktur</span><b>' + pe(r.no) + '</b></div><div><span>Produk</span><b>' + (r.kat === 'MINYAK' ? 'Minyak' : r.kat === 'CAMPUR' ? 'Minyak + Rupa-rupa' : 'Rupa-rupa') + '</b></div>' +
+      '<div><span>Tgl Faktur</span><b>' + pe(r.tgl) + '</b></div><div><span>Jatuh Tempo</span><b>' + pe(r.tempo) + '</b></div>' +
+      '<div><span>Total Faktur</span><b>Rp ' + rp(r.awal) + '</b></div><div><span>OD (hari sejak faktur)</span><b class="' + (big ? 'red' : '') + '">' + r.od + ' hari</b></div>' +
+    '</div>' +
+    '<div style="font-size:.72rem;font-weight:800;letter-spacing:.05em;color:var(--mute)">RIWAYAT PEMBAYARAN</div>' + pay +
+    '<div class="sis"><span>' + (r.lunas ? 'STATUS' : 'SISA PIUTANG') + '</span><b>' + (r.lunas ? 'LUNAS' : 'Rp ' + rp(r.sisa)) + '</b></div>' +
+    '<div class="kt2">' + pe(r.ket) + '</div>' +
+    '<div class="ft">Posisi per ' + nowStr() + '</div>';
+  $('dtOv').classList.add('on');
+}
+function hideDetail() { $('dtOv').classList.remove('on'); dtRec = null; }
+$('dtClose').addEventListener('click', hideDetail);
+$('dtOv').addEventListener('click', function (e) { if (e.target === this) hideDetail(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideDetail(); });
+$('dtCopy').addEventListener('click', function () {
+  var r = dtRec; if (!r) return;
+  var t = ['*RINCIAN PIUTANG TEMPO*', '*' + r.cust + '*' + (r.alamat ? ' (' + r.alamat + ')' : ''),
+    'Sales: ' + r.sales + (r.kd ? ' | Kode: ' + r.kd : ''),
+    'No. Faktur: ' + r.no, 'Tgl Faktur: ' + r.tgl + ' | Jatuh Tempo: ' + r.tempo + ' | OD: ' + r.od + ' hari',
+    'Total Faktur: Rp ' + rp(r.awal)];
+  if (r.pl.length) { t.push('Pembayaran:'); r.pl.forEach(function (q) { t.push('- ' + dmy(q.tgl) + ': Rp ' + rp(q.bayar) + ' (sisa Rp ' + rp(q.s) + ')'); }); }
+  else t.push('Pembayaran: belum ada');
+  t.push(r.lunas ? '*LUNAS*' : '*SISA PIUTANG: Rp ' + rp(r.sisa) + '*', 'Posisi per ' + nowStr());
+  var txt = t.join('\n'), b = this, old = b.textContent;
+  function ok() { b.textContent = '✓ Tersalin'; setTimeout(function () { b.textContent = old; }, 1500); }
+  function fb() { var a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) { alert('Gagal menyalin'); } a.remove(); }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fb); else fb();
+});
 /* Otomatis ikut berubah bila aplikasi utama menyimpan data baru */
 try { var bc = new BroadcastChannel('laporan-data'), _bt; bc.onmessage = function () { clearTimeout(_bt); _bt = setTimeout(refresh, 1500); }; } catch (e) {}
 document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
