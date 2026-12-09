@@ -100,6 +100,8 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   var t = null; try { t = localStorage.getItem('um_theme') || localStorage.getItem('theme') || localStorage.getItem('pt-theme'); } catch (e) {}
   if (t !== 'dark' && t !== 'light') t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
   document.documentElement.dataset.theme = t;
+  /* di dalam index.html tombol tema sudah ada di tab bar → sembunyikan yang ini agar tidak dobel */
+  try { if (window.top !== window) document.getElementById('btnTheme').style.display = 'none'; } catch (e) { document.getElementById('btnTheme').style.display = 'none'; }
   document.getElementById('btnTheme').onclick = function () {
     var n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = n; try { localStorage.setItem('pt-theme', n); localStorage.setItem('um_theme', n); localStorage.setItem('theme', n); } catch (e) {}
