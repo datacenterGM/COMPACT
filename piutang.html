@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0d47a1">
+<title>Piutang (AR)</title>
+<style>
+:root{--bg:#eef2f7;--card:#fff;--line:#d9e0ea;--text:#1f2937;--mute:#6b7280;--head:#e3e9f1;--blue:#dbe7ff;--hover:#f3f7fd;--pri:#2563eb;--in:#fff}
+:root[data-theme="dark"]{--bg:#0d1117;--card:#161b22;--line:#30363d;--text:#e6edf3;--mute:#8b949e;--head:#21262d;--blue:#1b3a5e;--hover:#1c2330;--pri:#2f6feb;--in:#0d1117;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:10px 12px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.top h1{font-size:1.05rem;margin-right:auto}
+.top .st{font-size:.76rem;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.f{display:flex;flex-direction:column;gap:3px;font-size:.66rem;color:var(--mute);letter-spacing:.03em;min-width:0}
+.grow{flex:1 1 260px;min-width:200px}
+.inwrap{position:relative;display:block}
+.f input,.f select{height:34px;border:1px solid var(--line);border-radius:6px;background:var(--in);color:var(--text);font:inherit;font-size:.86rem;padding:0 10px;outline:none}
+.inwrap input{width:100%;padding-right:30px;border-color:var(--pri);box-shadow:0 0 0 1px var(--pri) inset}
+.f select{min-width:120px;cursor:pointer}
+#ptQx{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mute);font-size:.95rem;cursor:pointer;padding:2px 5px;display:none}
+.btn{height:34px;padding:0 16px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--mute);font:inherit;font-size:.86rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--hover);color:var(--text)}
+.info{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:10px 2px;padding-top:9px;border-top:1px solid var(--line);font-size:.78rem;color:var(--mute)}
+.info b{font-weight:600;color:var(--text)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#22c55e}
+.leg{margin-left:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.hd{display:flex;align-items:center;gap:10px;padding:12px 14px 10px}
+.hd h3{display:flex;align-items:center;gap:8px;margin:0;font-size:.92rem;font-weight:700;margin-right:auto}
+.hd h3 i{display:inline-block;width:4px;height:17px;border-radius:2px;background:#16a34a}
+.cnt{font-size:.78rem;color:var(--mute)}
+.scroll{overflow:auto;height:calc(100vh - 215px);min-height:260px;border-top:1px solid var(--line)}
+table{border-collapse:collapse;font-size:.8rem;width:max-content;min-width:100%}
+thead{position:sticky;top:0;z-index:3}
+th{background:var(--head);color:var(--text);font-weight:600;padding:8px 10px;white-space:nowrap;text-align:center;border:1px solid var(--line)}
+td{padding:7px 10px;white-space:nowrap;border-bottom:1px solid var(--line);border-right:1px solid var(--line);background:var(--card);color:var(--text)}
+td:last-child{border-right:0}
+tr:hover td{background:var(--hover)}
+td.c{text-align:center}td.r{text-align:right;font-variant-numeric:tabular-nums}
+td.cu,td.al,td.kt{overflow:hidden;text-overflow:ellipsis}
+td.cu{max-width:240px}td.al{max-width:230px}td.kt{max-width:220px}
+td.kp{padding:7px 4px;width:1%}
+.kat{display:inline-block;padding:2px 6px;border-radius:6px;border:1px solid;font-size:.66rem;font-weight:700}
+.kat.rupa{background:#dbeafe;border-color:#93c5fd;color:#1e40af}
+.kat.fitri{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+.ket{display:inline-block;padding:2px 10px;border-radius:6px;border:1px solid;font-size:.72rem;font-weight:700}
+.ket.l{background:#dcfce7;border-color:#86efac;color:#166534}
+.ket.t{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+.ket.x{background:var(--head);border-color:var(--line);color:var(--mute)}
+td.jy{background:#fffef5}td.jr{background:#fff6f6}
+td.oy{background:#fff0a8;color:#854d0e;font-weight:700}
+td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
+:root[data-theme="dark"] td.jy{background:#1d1b10}:root[data-theme="dark"] td.jr{background:#241616}
+:root[data-theme="dark"] td.oy{background:#4d3f0a;color:#fde68a}:root[data-theme="dark"] td.or{background:#7f1d1d;color:#fecaca}
+.empty{padding:46px 16px;text-align:center;color:var(--mute);font-size:.86rem}
+.more{border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--pri);font:inherit;font-size:.8rem;font-weight:600;padding:6px 16px;cursor:pointer}
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 26px;padding:10px 16px;border-top:2px solid var(--line);background:var(--head);font-size:.82rem;font-weight:700}
+.foot:empty{display:none}
+.foot .fs{margin-left:auto;color:#b91c1c}
+:root[data-theme="dark"] .foot .fs{color:#f87171}
+.dotc{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.err{padding:12px 16px;margin-bottom:8px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;border-radius:8px;font-size:.85rem;display:none}
+@media(max-width:768px){.scroll{height:65vh}.leg{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>💳 Piutang (AR) — Tempo per Faktur</h1>
+  <span class="st" id="stat">Memuat data…</span>
+  <button class="btn" id="btnUpload" title="Upload file Excel penjualan (.xlsx / .xls) ke halaman ini">📂 Upload Excel</button>
+  <button class="btn" id="btnClearOwn" title="Hapus data yang diupload di halaman ini" style="display:none">🗑 Hapus data upload</button>
+  <input type="file" id="fileIn" accept=".xlsx,.xls" multiple style="display:none">
+  <button class="btn" id="btnRefresh" title="Baca ulang data">⟳ Muat ulang data</button>
+  <button class="btn" id="btnTheme" title="Terang / gelap">🌓</button>
+</div>
+<div class="err" id="err"></div>
+<div class="bar">
+  <label class="f grow">CARI CUSTOMER / KODE / SALES / FAKTUR
+    <span class="inwrap"><input type="text" id="ptQ" autocomplete="off" placeholder="Ketik untuk menyaring daftar piutang"><button type="button" id="ptQx" title="Hapus kata kunci">✕</button></span>
+  </label>
+  <label class="f">SALES<select id="ptSales"><option value="">Semua Sales</option></select></label>
+  <label class="f">K PRODUK<select id="ptKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA2">Rupa2</option><option value="CAMPUR">Campur</option></select></label>
+  <label class="f">STATUS<select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="LUNAS">Lunas</option></select></label>
+  <label class="f">UMUR<select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="2">Lewat ≥ 1 bulan</option></select></label>
+  <label class="f">BULAN FAKTUR<select id="ptMon"><option value="">Semua Bulan</option></select></label>
+  <button class="btn" id="ptReset">✕ Reset</button>
+  <button class="btn" id="ptXls">⬇ Excel</button>
+</div>
+<div class="info" id="ptSum"></div>
+<section class="card">
+  <div class="hd"><h3><i></i><span id="ptTitle">PIUTANG TEMPO PER FAKTUR</span></h3><span class="cnt" id="ptCnt"></span></div>
+  <div class="scroll" id="ptBody"><div class="empty">Memuat data…</div></div>
+  <div class="foot" id="ptFoot"></div>
+</section>
+
+<script>
+'use strict';
+/* ===== Tema ===== */
+(function () {
+  var t = null; try { t = localStorage.getItem('um_theme') || localStorage.getItem('theme') || localStorage.getItem('pt-theme'); } catch (e) {}
+  if (t !== 'dark' && t !== 'light') t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  document.getElementById('btnTheme').onclick = function () {
+    var n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = n; try { localStorage.setItem('pt-theme', n); localStorage.setItem('um_theme', n); localStorage.setItem('theme', n); } catch (e) {}
+  };
+})();
+
+var $ = function (id) { return document.getElementById(id); };
+var BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+var BK = ['Belum jatuh tempo', 'Lewat JT 0–29 hari', 'Lewat ≥ 1 bulan'];
+var TJ_LIMIT = 30, LIM = 300, lim = LIM;
+var MINYAK_RE = /FITRI/i;
+
+/* ===== Util ===== */
+function pe(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function rp(n) { return (Number(n) || 0).toLocaleString('id-ID'); }
+function umNum(v) { return Number(v) || 0; }
+function fkey(r) { return String(r['No. Faktur'] || '').trim().toUpperCase(); }
+function normProd(s) { return String(s || '').toUpperCase().replace(/\s+/g, ' ').trim(); }
+function monthKey(t) { var m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (!m) return ''; var y = m[3].length === 2 ? '20' + m[3] : m[3]; return y + '-' + m[2].padStart(2, '0'); }
+function monLabel(k) { var p = k.split('-'); return BULAN[parseInt(p[1], 10) - 1] + ' ' + p[0]; }
+function todayISO() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function dmy(iso) { var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); }
+function isTempo(r) { return /^tempo$/i.test(String(r.Pembayaran || '').trim()); }
+function jtDate(d) { var j = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 13); if (j.getDay() === 0) j.setDate(j.getDate() - 1); return j; }
+function tglTempoOf(r) {
+  if (!isTempo(r)) return '';
+  var m = String(r.Tanggal || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (!m) return '';
+  var y = +m[3]; if (y < 100) y += 2000;
+  var d = jtDate(new Date(y, +m[2] - 1, +m[1]));
+  return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getFullYear()).slice(-2);
+}
+function tjLewat(r) {
+  var tj = tglTempoOf(r), mj = String(tj).match(/^(\d{2})\/(\d{2})\/(\d{2})$/); if (!mj) return null;
+  var now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((t0 - new Date(2000 + +mj[3], +mj[2] - 1, +mj[1])) / 86400000);
+}
+function tjKelas(txt) {
+  var m = String(txt || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (!m) return { cls: '', tip: '', lewat: null };
+  var y = +m[3]; if (y < 100) y += 2000;
+  var now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var lewat = Math.round((t0 - new Date(y, +m[2] - 1, +m[1])) / 86400000);
+  if (lewat >= TJ_LIMIT) return { cls: 'tj-merah', tip: 'Lewat jatuh tempo ' + lewat + ' hari (≥ 1 bulan)', lewat: lewat };
+  if (lewat >= 0) return { cls: 'tj-kuning', tip: lewat === 0 ? 'Jatuh tempo hari ini' : 'Lewat jatuh tempo ' + lewat + ' hari', lewat: lewat };
+  return { cls: '', tip: '', lewat: lewat };
+}
+function bucket(l) { return (l == null || l < 0) ? 0 : (l < 30 ? 1 : 2); }
+
+/* ===== IndexedDB (nama sama dengan aplikasi utama; wajib satu folder/asal yang sama) ===== */
+function idbOpen(name, store) {
+  return new Promise(function (ok, no) {
+    var q = indexedDB.open(name, 1);
+    q.onupgradeneeded = function () { if (!q.result.objectStoreNames.contains(store)) q.result.createObjectStore(store); };
+    q.onsuccess = function () { var db = q.result; db.onversionchange = function () { db.close(); }; ok(db); };
+    q.onerror = function () { no(q.error); };
+  });
+}
+async function idbGet(name, store, key) {
+  var db = await idbOpen(name, store);
+  try {
+    return await new Promise(function (ok, no) {
+      var r = db.transaction(store, 'readonly').objectStore(store).get(key);
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); };
+    });
+  } finally { db.close(); }
+}
+async function idbCursor(name, store, fn) {
+  var db = await idbOpen(name, store);
+  try {
+    return await new Promise(function (ok, no) {
+      var c = db.transaction(store, 'readonly').objectStore(store).openCursor();
+      c.onsuccess = function () { var cur = c.result; if (cur) { fn(cur.key, cur.value); cur.continue(); } else ok(); };
+      c.onerror = function () { no(c.error); };
+    });
+  } finally { db.close(); }
+}
+function safe(p, def) { return p.catch(function (e) { console.warn(e); return def; }); }
+
+/* ===== Parse Excel (cadangan bila cache parse kosong) ===== */
+function loadXLSX() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise(function (ok, no) {
+    var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.onload = ok; s.onerror = function () { no(new Error('Library Excel gagal dimuat (perlu internet)')); };
+    document.head.appendChild(s);
+  });
+}
+function fmtDate(d) { return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getFullYear()).slice(-2); }
+function parseDate(val) {
+  if (!val && val !== 0) return '';
+  if (val instanceof Date && !isNaN(val.getTime())) return fmtDate(val);
+  if (typeof val === 'number' && val > 20000 && val < 80000) return fmtDate(new Date(new Date(1899, 11, 30).getTime() + Math.round(val) * 86400000));
+  if (typeof val === 'string') {
+    var s = val.trim().split(/\s+/)[0], n = Number(s);
+    if (!isNaN(n) && n > 20000 && n < 80000 && !/[\/-]/.test(s)) return fmtDate(new Date(new Date(1899, 11, 30).getTime() + Math.round(n) * 86400000));
+    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return String(+m[3]).padStart(2, '0') + '/' + String(+m[2]).padStart(2, '0') + '/' + m[1].slice(-2);
+    m = s.match(/^(\d{1,2})[\/\.-](\d{1,2})[\/\.-](\d{2,4})$/);
+    if (m) { var d = +m[1], mo = +m[2], y = m[3]; if (y.length === 4) y = y.slice(-2); if (mo > 12 && d <= 12) { var t = d; d = mo; mo = t; } return String(d).padStart(2, '0') + '/' + String(mo).padStart(2, '0') + '/' + y; }
+    return s;
+  }
+  return String(val);
+}
+function toNum(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  if (typeof v === 'number') return v;
+  var t = String(v).trim();
+  if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d+,\d+$/.test(t)) t = t.replace(',', '.');
+  else t = t.replace(/,/g, '');
+  var n = parseFloat(t); return isNaN(n) ? 0 : n;
+}
+async function parseBuffer(buf, name) {
+  await loadXLSX();
+  var wb = XLSX.read(buf, { type: 'array', cellDates: true }), sh = wb.Sheets[wb.SheetNames[0]];
+  var rows = XLSX.utils.sheet_to_json(sh, { defval: '', raw: true }), out = [];
+  rows.forEach(function (r) {
+    var p = String(r['Produk'] || '').trim().replace(/\bBOTOL\b/gi, '').replace(/\bBTL\b/gi, '').replace(/\s+/g, ' ').trim();
+    var row = {
+      Tanggal: parseDate(r['Tanggal'] || r['tanggal'] || ''),
+      'No. Faktur': String(r['No. Faktur'] || r['No Faktur'] || r['No.Faktur'] || '').trim(), Produk: p,
+      Jumlah: toNum(r['Jumlah']), Satuan: String(r['Satuan'] || '').trim(), 'Harga Beli': toNum(r['Harga Beli'] || r['HargaBeli']),
+      Discount: toNum(r['Discount'] || r['Diskon'] || 0), 'Harga Jual': toNum(r['Harga Jual'] || r['HargaJual']), Total: toNum(r['Total']),
+      Sales: String(r['Sales'] || '').trim(), Customer: String(r['Customer'] || '').trim(), 'Kd Customer': String(r['Kd Customer'] || r['KdCustomer'] || '').trim(),
+      Alamat: String(r['Alamat'] || '').trim(), Pembayaran: String(r['Pembayaran'] || '').trim(), _source: name
+    };
+    if (row['No. Faktur'] || row.Produk) out.push(row);
+  });
+  return out;
+}
+
+/* ===== Muat semua data ===== */
+var S = { all: [], invTotals: new Map(), batal: {}, um: [], tt: [], tg: [], bb: new Set(), recs: [], view: [] };
+
+async function loadAll() {
+  var res = await Promise.all([
+    safe(idbGet('pj-v1', 'pj-data', 'latest'), null),
+    safe(idbGet('pj-parse-v1', 'c', 'parsed'), null),
+    safe(idbGet('pjbatal-v1', 'pjbatal-data', 'latest'), null),
+    safe(idbGet('pjitembatal-v1', 'pjitembatal-data', 'latest'), null),
+    safe(idbGet('pjuangmasuk-v1', 'pjuangmasuk-data', 'latest'), null),
+    safe(idbGet('pjtagihan-v1', 'pjtagihan-data', 'latest'), null),
+    safe(idbGet('pjtitip-v1', 'pjtitip-data', 'latest'), null),
+    safe(idbGet('pjbelumbayar-v1', 'pjbelumbayar-data', 'latest'), null)
+  ]);
+  var pj = res[0], pc = res[1], bt = res[2], ib = res[3], um = res[4], tg = res[5], tt = res[6], bb = res[7];
+  S.batal = (bt && bt.items) || {};
+  var itemBatal = (ib && ib.items) || {};
+  S.tt = (tt && Array.isArray(tt.items)) ? tt.items : [];
+  S.tg = (tg && Array.isArray(tg.items)) ? tg.items : [];
+  S.bb = new Set(((bb && bb.items) || []).map(function (x) { return x.fk; }));
+
+  /* Penjualan: pakai cache parse bila ada, kalau tidak parse file Excel tersimpan */
+  var all = [], cache = (pc && pc.files) || {}, files = (pj && pj.files) || [];
+  /* Tanpa data dari aplikasi utama: pakai file yang diupload langsung di halaman ini */
+  var own = await safe(idbGet('piutang-own-v1', 'd', 'files'), null);
+  S.ownMode = false;
+  if (!files.length && own && own.length) {
+    S.ownMode = true;
+    own.forEach(function (f) { (f.rows || []).forEach(function (r) { all.push(r); }); });
+  }
+  for (var i = 0; i < files.length; i++) {
+    var f = files[i], hit = cache[f.name];
+    if (hit && Array.isArray(hit.rows)) { hit.rows.forEach(function (r) { all.push(r); }); continue; }
+    var buf = f.buf; if (!buf) continue;
+    if (!(buf instanceof ArrayBuffer)) buf = buf.buffer ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) : buf;
+    (await parseBuffer(buf, f.name)).forEach(function (r) { all.push(r); });
+  }
+  /* Hapus baris dobel antar file (sama seperti aplikasi utama) */
+  var keyOf = function (r) { return [r.Tanggal, r['No. Faktur'], r.Produk, r.Jumlah, r.Satuan, r['Harga Jual'], r.Discount, r.Total, r['Harga Beli'], r.Customer].join('\u0001'); };
+  var groups = new Map();
+  all.forEach(function (r) { var k = keyOf(r); if (!groups.has(k)) groups.set(k, new Map()); var b = groups.get(k), s = r._source || ''; if (!b.has(s)) b.set(s, []); b.get(s).push(r); });
+  var keep = new Set();
+  groups.forEach(function (b) { var best = null; b.forEach(function (a) { if (!best || a.length > best.length) best = a; }); best.forEach(function (r) { keep.add(r); }); });
+  if (keep.size !== all.length) all = all.filter(function (r) { return keep.has(r); });
+  /* Kunci item + item batal -> Total 0 */
+  var cnt = new Map();
+  all = all.map(function (r) {
+    var fk = fkey(r); if (!fk) return r;
+    var base = fk + '|' + normProd(r.Produk) + '|' + Math.round((Number(r.Jumlah) || 0) * 1e6), n = (cnt.get(base) || 0) + 1; cnt.set(base, n);
+    var ik = base + '|' + n;
+    return itemBatal[ik] ? Object.assign({}, r, { Total: 0, Jumlah: 0 }) : r;
+  });
+  S.all = all;
+  S.invTotals = new Map();
+  all.forEach(function (r) { var k = fkey(r); if (k) S.invTotals.set(k, (S.invTotals.get(k) || 0) + (Number(r.Total) || 0)); });
+
+  /* Uang Masuk: aktif + arsip */
+  var umAll = [], seen = new Set();
+  if (um && Array.isArray(um.items)) {
+    var d0 = (um.meta && um.meta.date) || todayISO();
+    um.items.forEach(function (it) { if (!it || !it.fk) return; var k = d0 + '|' + it.fk; if (!seen.has(k)) { seen.add(k); umAll.push({ date: d0, it: it }); } });
+  }
+  await safe(idbCursor('pjarsip-v1', 'arsip', function (key, v) {
+    if (!v || v.type !== 'um') return;
+    (v.items || []).forEach(function (it) { if (!it || !it.fk) return; var k = v.date + '|' + it.fk; if (seen.has(k)) return; seen.add(k); umAll.push({ date: v.date, it: it }); });
+  }), null);
+  S.um = umAll;
+}
+
+/* ===== Hitung piutang ===== */
+function ttPays(x) {
+  return [{ tgl: x.tglTitip || '', bayar: umNum(x.bayar) }, { tgl: (x.t2 && x.t2.tgl) || '', bayar: umNum(x.t2 && x.t2.bayar) }, { tgl: (x.t3 && x.t3.tgl) || '', bayar: umNum(x.t3 && x.t3.bayar) }];
+}
+function ttPaid(x) { return ttPays(x).reduce(function (a, q) { return a + q.bayar; }, 0); }
+
+function compute() {
+  var byFk = new Map();
+  S.all.forEach(function (r) { var k = fkey(r); if (!k) return; var a = byFk.get(k); if (!a) { a = []; byFk.set(k, a); } a.push(r); });
+  var um = new Map();
+  S.um.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).forEach(function (x) {
+    var it = x.it, o = um.get(it.fk); if (!o) { o = { paid: 0, tag: 0, lunas: false, pays: [], ket: '' }; um.set(it.fk, o); }
+    var amt = umNum(it.mc) + umNum(it.mt) + umNum(it.rc) + umNum(it.rt);
+    o.paid += amt; if (amt > 0) o.pays.push({ tgl: x.date, bayar: amt });
+    o.tag = Math.max(o.tag, umNum(it.tagihan));
+    if (String(it.ket || '').trim().toUpperCase() === 'LUNAS') o.lunas = true;
+    if (it.ket) o.ket = String(it.ket);
+  });
+  var tt = new Map();
+  S.tt.forEach(function (x) { var c = tt.get(x.fk); if (!c || (c.status === 'L' && x.status !== 'L')) tt.set(x.fk, x); });
+  var tg = new Map();
+  S.tg.forEach(function (x) { if (x && x.fk && !x.bbk && !tg.has(x.fk)) tg.set(x.fk, x); });
+  var out = [];
+  byFk.forEach(function (lines, fk) {
+    var f = lines[0];
+    if (!isTempo(f) || S.batal[fk]) return;
+    var total = S.invTotals.get(fk) || 0; if (!(total > 0)) return;
+    var te = tt.get(fk), u = um.get(fk), g = tg.get(fk), awal, paid, sisa, pays = [], ket = '';
+    if (te) {
+      awal = umNum(te.tagihan) || total; paid = ttPaid(te);
+      sisa = te.status === 'L' ? 0 : Math.max(0, awal - paid);
+      pays = ttPays(te).filter(function (q) { return q.bayar > 0; });
+      ket = te.catatan || '';
+    } else {
+      awal = (u && u.tag) || (g && (umNum(g.asal) || umNum(g.tagihan))) || total;
+      paid = (u ? u.paid : 0) + (!u && g ? umNum(g.pc) + umNum(g.pt) : 0);
+      sisa = (u && u.lunas) ? 0 : Math.max(0, awal - paid);
+      if (u) pays = u.pays.slice();
+      else if (g && (umNum(g.pc) + umNum(g.pt)) > 0) pays = [{ tgl: '', bayar: umNum(g.pc) + umNum(g.pt) }];
+      ket = (u && u.ket) || '';
+    }
+    if (!ket && S.bbMap && S.bbMap[fk]) ket = S.bbMap[fk];
+    var lunas = !(sisa > 0), hasM = false, hasR = false;
+    lines.forEach(function (ln) { if (MINYAK_RE.test(String(ln.Produk || ''))) hasM = true; else hasR = true; });
+    var kat = hasM && hasR ? 'CAMPUR' : (hasM ? 'MINYAK' : 'RUPA2');
+    var l = lunas ? null : tjLewat(f);
+    var p1 = pays[0] || null, p2 = null, s1 = '', s2 = '';
+    if (p1) {
+      if (pays.length > 1) { p2 = { tgl: pays[pays.length - 1].tgl, bayar: pays.slice(1).reduce(function (a, q) { return a + q.bayar; }, 0) }; s1 = Math.max(0, awal - p1.bayar); s2 = sisa; }
+      else s1 = sisa;
+    }
+    out.push({ fk: fk, no: f['No. Faktur'], tgl: f.Tanggal, tempo: tglTempoOf(f), lewat: l, b: bucket(l), awal: awal, paid: paid, sisa: sisa,
+      cust: String(f.Customer || '').trim(), kd: String(f['Kd Customer'] || '').trim(), alamat: f.Alamat || '', sales: String(f.Sales || '').trim(),
+      lunas: lunas, kat: kat, p1: p1, p2: p2, s1: s1, s2: s2, np: pays.length, ket: ket, mk: monthKey(f.Tanggal) || '',
+      st: lunas ? 'LUNAS' : (paid > 0 ? 'TITIP' : 'BELUM BAYAR') });
+  });
+  S.recs = out;
+}
+
+function fillSelects() {
+  var s = $('ptSales'), cs = s.value, m = new Map();
+  S.recs.forEach(function (r) { var k = r.sales.toUpperCase(); if (k && !m.has(k)) m.set(k, r.sales); });
+  var arr = Array.from(m.entries()).sort(function (a, b) { return a[1].localeCompare(b[1], 'id'); });
+  s.innerHTML = '<option value="">Semua Sales</option>' + arr.map(function (e) { return '<option value="' + pe(e[0]) + '">' + pe(e[1]) + '</option>'; }).join('');
+  s.value = m.has(cs) ? cs : '';
+  var mo = $('ptMon'), cm = mo.value, ks = Array.from(new Set(S.recs.map(function (r) { return r.mk; }).filter(Boolean))).sort().reverse();
+  mo.innerHTML = '<option value="">Semua Bulan</option>' + ks.map(function (k) { return '<option value="' + k + '">' + monLabel(k) + '</option>'; }).join('');
+  mo.value = ks.indexOf(cm) >= 0 ? cm : '';
+}
+
+function filtered() {
+  var q = $('ptQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ptSales').value, mo = $('ptMon').value, ag = $('ptAge').value, kt = $('ptKat').value, st = $('ptSt').value;
+  var rows = S.recs.filter(function (r) {
+    if (sl && r.sales.toUpperCase() !== sl) return false;
+    if (mo && r.mk !== mo) return false;
+    if (kt && r.kat !== kt) return false;
+    if (st && r.st !== st) return false;
+    if (ag === '0' && r.b !== 0) return false;
+    if (ag === '1' && r.b === 0) return false;
+    if (ag === '2' && r.b !== 2) return false;
+    if (q.length) { var h = (r.cust + ' ' + r.kd + ' ' + r.sales + ' ' + r.no + ' ' + r.alamat).toLowerCase(); for (var i = 0; i < q.length; i++) if (h.indexOf(q[i]) < 0) return false; }
+    return true;
+  });
+  rows.sort(function (a, b) { return (b.lewat == null ? -999 : b.lewat) - (a.lewat == null ? -999 : a.lewat) || a.cust.localeCompare(b.cust, 'id') || String(a.no).localeCompare(String(b.no)); });
+  return rows;
+}
+function jtCls(r) {
+  var k = r.lunas ? { cls: '', tip: '' } : tjKelas(r.tempo), m = k.cls === 'tj-merah' ? 'r' : (k.cls ? 'y' : '');
+  return { jt: m ? ' j' + m : '', od: m ? ' o' + m : '', t: k.tip ? ' title="' + k.tip + '"' : '' };
+}
+
+function render() {
+  var rows = S.view = filtered(), T = [0, 0, 0], tot = 0, totF = 0, bar = $('ptBody'), keep = bar.scrollTop;
+  rows.forEach(function (r) { T[r.b] += r.sisa; tot += r.sisa; totF += r.awal; });
+  var d = new Date(), ds = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+  var cols = ['#22c55e', '#f59e0b', '#ef4444'], hasL = rows.some(function (r) { return r.lunas; });
+  $('ptSum').innerHTML = '<span><i class="dot"></i>Total piutang: <b>Rp ' + rp(tot) + '</b> · ' + rows.length + ' faktur' + (hasL ? ' (termasuk yang lunas)' : '') + '</span>' +
+    BK.map(function (n, i) { return '<span><i class="dotc" style="background:' + cols[i] + '"></i>' + n + ': <b>Rp ' + rp(T[i]) + '</b></span>'; }).join('') + '<span class="leg">per ' + ds + '</span>';
+  var stv = $('ptSt').value;
+  $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'LUNAS': ' — LUNAS' }[stv] || '');
+  $('ptQx').style.display = $('ptQ').value ? 'block' : 'none';
+  $('ptCnt').textContent = rows.length + ' faktur' + (hasL ? ' (termasuk lunas)' : '');
+  if (!rows.length) { bar.innerHTML = '<div class="empty">' + (S.all.length ? 'Tidak ada piutang Tempo yang cocok.' : 'Belum ada data. Klik <b>📂 Upload Excel</b> di kanan atas untuk memulai (file penjualan dengan kolom Tanggal, No. Faktur, Total, Customer, Sales, Pembayaran).') + '</div>'; $('ptFoot').innerHTML = ''; return; }
+  var h = '<table><thead><tr><th rowspan="2">Tgl Faktur</th><th rowspan="2">Tgl JT</th><th rowspan="2" title="Hari lewat jatuh tempo">OD</th><th rowspan="2">Sales</th><th rowspan="2">No. Faktur</th><th rowspan="2">K Produk</th><th rowspan="2">Total Faktur</th><th rowspan="2">Customer</th><th rowspan="2">Alamat</th>' +
+    '<th colspan="6">Pembayaran</th><th rowspan="2">Status</th><th rowspan="2">Ket</th><th rowspan="2">Kd Customer</th></tr>' +
+    '<tr><th>Tgl Bayar 1</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 2</th><th>Nominal</th><th>Sisa</th></tr></thead><tbody>';
+  rows.slice(0, lim).forEach(function (r) {
+    var j = jtCls(r), od = (r.lewat != null && r.lewat > 0) ? r.lewat : (r.lewat === 0 ? 0 : '');
+    var t2 = r.np > 2 ? ' title="' + r.np + ' kali bayar; bayar ke-2 dst dijumlah, tanggal = pembayaran terakhir, Sisa = sisa sekarang"' : '';
+    h += '<tr><td class="c">' + pe(r.tgl) + '</td><td class="c' + j.jt + '"' + j.t + '>' + pe(r.tempo) + '</td><td class="c' + j.od + '"' + j.t + '>' + od + '</td>' +
+      '<td>' + pe(r.sales) + '</td><td class="c">' + pe(r.no) + '</td>' +
+      '<td class="c kp"><span class="kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + r.kat + '</span></td>' +
+      '<td class="r">' + rp(r.awal) + '</td><td class="cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>' +
+      '<td class="c">' + (r.p1 ? pe(dmy(r.p1.tgl)) : '') + '</td><td class="r">' + (r.p1 ? rp(r.p1.bayar) : '') + '</td><td class="r">' + (r.p1 ? rp(r.s1) : '') + '</td>' +
+      '<td class="c"' + t2 + '>' + (r.p2 ? pe(dmy(r.p2.tgl)) : '') + '</td><td class="r"' + t2 + '>' + (r.p2 ? rp(r.p2.bayar) : '') + '</td><td class="r"' + t2 + '>' + (r.p2 ? rp(r.s2) : '') + '</td>' +
+      '<td class="c"><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + r.st + '</span></td>' +
+      '<td class="kt" title="' + pe(r.ket) + '">' + pe(r.ket) + '</td><td class="c">' + pe(r.kd) + '</td></tr>';
+  });
+  if (rows.length > lim) h += '<tr><td colspan="18" class="c"><button type="button" class="more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button></td></tr>';
+  h += '</tbody></table>';
+  $('ptFoot').innerHTML = '<span>TOTAL <b>' + rows.length + '</b> FAKTUR</span><span>Total Faktur: <b>' + rp(totF) + '</b></span><span class="fs">SISA PIUTANG: <b>' + rp(tot) + '</b></span>';
+  bar.innerHTML = h; bar.scrollTop = keep;
+}
+
+async function exportXls() {
+  if (!S.view.length) return;
+  try { await loadXLSX(); } catch (e) { alert(e.message); return; }
+  var A = [['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat', 'Pembayaran', '', '', '', '', '', 'Status', 'Ket', 'Kd Customer'],
+           ['', '', '', '', '', '', '', '', '', 'Tgl Bayar 1', 'Nominal', 'Sisa', 'Tgl Bayar 2', 'Nominal', 'Sisa', '', '', '']];
+  S.view.forEach(function (r) {
+    A.push([r.tgl, r.tempo, r.lewat != null && r.lewat >= 0 ? r.lewat : '', r.sales, r.no, r.kat, r.awal, r.cust, r.alamat,
+      r.p1 ? dmy(r.p1.tgl) : '', r.p1 ? r.p1.bayar : '', r.p1 ? r.s1 : '', r.p2 ? dmy(r.p2.tgl) : '', r.p2 ? r.p2.bayar : '', r.p2 ? r.s2 : '', r.st, r.ket, r.kd]);
+  });
+  var ws = XLSX.utils.aoa_to_sheet(A), mg = [{ s: { r: 0, c: 9 }, e: { r: 0, c: 14 } }];
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 16, 17].forEach(function (c) { mg.push({ s: { r: 0, c: c }, e: { r: 1, c: c } }); });
+  ws['!merges'] = mg;
+  ws['!cols'] = [11, 11, 6, 14, 18, 12, 14, 30, 30, 12, 13, 13, 12, 13, 13, 14, 24, 14].map(function (w) { return { wch: w }; });
+  var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Piutang per Faktur');
+  var d = new Date();
+  XLSX.writeFile(wb, 'Piutang_' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.xlsx');
+}
+
+async function refresh() {
+  $('stat').textContent = 'Memuat data…'; $('err').style.display = 'none';
+  try {
+    await loadAll();
+    /* catatan Belum Bayar (dipakai sebagai Ket bila kosong) */
+    S.bbMap = {};
+    try { var bb = await idbGet('pjbelumbayar-v1', 'pjbelumbayar-data', 'latest'); ((bb && bb.items) || []).forEach(function (x) { if (x && x.fk && !S.bbMap[x.fk]) S.bbMap[x.fk] = x.catatan || ''; }); } catch (e) {}
+    compute(); fillSelects(); lim = LIM; render();
+    $('btnClearOwn').style.display = S.ownMode ? '' : 'none';
+    var t = new Date();
+    $('stat').textContent = S.all.length.toLocaleString('id-ID') + ' baris penjualan · diperbarui ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+  } catch (e) {
+    console.error(e);
+    $('stat').textContent = 'Gagal memuat';
+    var b = $('err'); b.style.display = 'block'; b.textContent = 'Gagal membaca data: ' + (e && e.message || e) + '. Pastikan file ini berada di folder/alamat yang sama dengan index.html.';
+  }
+}
+
+var _t;
+$('ptQ').addEventListener('input', function () { clearTimeout(_t); _t = setTimeout(function () { lim = LIM; render(); }, 200); });
+$('ptQx').addEventListener('click', function () { $('ptQ').value = ''; lim = LIM; render(); $('ptQ').focus(); });
+['ptSales', 'ptMon', 'ptAge', 'ptKat', 'ptSt'].forEach(function (id) { $(id).addEventListener('change', function () { lim = LIM; render(); }); });
+$('ptReset').addEventListener('click', function () { ['ptQ', 'ptSales', 'ptMon', 'ptAge', 'ptKat', 'ptSt'].forEach(function (id) { $(id).value = ''; }); lim = LIM; render(); });
+$('ptXls').addEventListener('click', exportXls);
+$('btnRefresh').addEventListener('click', refresh);
+async function putOwn(list) {
+  var db = await idbOpen('piutang-own-v1', 'd');
+  try {
+    await new Promise(function (ok, no) {
+      var tx = db.transaction('d', 'readwrite');
+      if (list && list.length) tx.objectStore('d').put(list, 'files'); else tx.objectStore('d').delete('files');
+      tx.oncomplete = ok; tx.onerror = tx.onabort = function () { no(tx.error); };
+    });
+  } finally { db.close(); }
+}
+$('btnUpload').addEventListener('click', function () { $('fileIn').click(); });
+$('fileIn').addEventListener('change', async function () {
+  var fl = Array.from(this.files); this.value = ''; if (!fl.length) return;
+  $('stat').textContent = 'Membaca file…';
+  try {
+    var cur = (await safe(idbGet('piutang-own-v1', 'd', 'files'), null)) || [];
+    for (var i = 0; i < fl.length; i++) {
+      if (!/\.(xlsx|xls)$/i.test(fl[i].name)) continue;
+      var rows = await parseBuffer(await fl[i].arrayBuffer(), fl[i].name);
+      cur = cur.filter(function (x) { return x.name !== fl[i].name; }); cur.push({ name: fl[i].name, rows: rows });
+    }
+    await putOwn(cur);
+  } catch (e) { alert('Gagal membaca file: ' + (e && e.message || e)); }
+  refresh();
+});
+$('btnClearOwn').addEventListener('click', async function () {
+  if (!confirm('Hapus data yang diupload di halaman ini?')) return;
+  await putOwn(null); refresh();
+});
+$('ptBody').addEventListener('click', function (e) { if (e.target.closest('.more')) { lim += LIM; render(); } });
+/* Otomatis ikut berubah bila aplikasi utama menyimpan data baru */
+try { var bc = new BroadcastChannel('laporan-data'), _bt; bc.onmessage = function () { clearTimeout(_bt); _bt = setTimeout(refresh, 1500); }; } catch (e) {}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+refresh();
+</script>
+</body>
+</html>
