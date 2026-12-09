@@ -150,7 +150,7 @@ function tjKelas(txt) {
 }
 function bucket(l) { return (l == null || l < 0) ? 0 : (l < 30 ? 1 : 2); }
 
-/* ===== IndexedDB (nama sama dengan aplikasi utama; wajib satu folder/asal yang sama) ===== */
+/* ===== IndexedDB (nama sama dengan PJ.html & UM.html; wajib satu folder/asal yang sama) ===== */
 function idbOpen(name, store) {
   return new Promise(function (ok, no) {
     var q = indexedDB.open(name, 1);
@@ -233,30 +233,48 @@ async function parseBuffer(buf, name) {
   return out;
 }
 
-/* ===== Muat semua data ===== */
-var S = { all: [], invTotals: new Map(), batal: {}, um: [], tt: [], tg: [], bb: new Set(), recs: [], view: [] };
+/* ===== Muat semua data (sumber: PJ.html & UM.html) ===== */
+var S = { all: [], invTotals: new Map(), batal: {}, pay: {}, um: [], recs: [], view: [] };
+
+/* Jembatan UM -> { records }, sama seperti yang dibaca PJ.html (tidak membuat database baru bila belum ada) */
+function readUM() {
+  return new Promise(function (ok) {
+    if (typeof indexedDB === 'undefined') return ok(null);
+    var created = false, req;
+    try { req = indexedDB.open('um-fixv1'); } catch (e) { return ok(null); }
+    req.onupgradeneeded = function () { created = true; };
+    req.onerror = function () { ok(null); };
+    req.onsuccess = function () {
+      var db = req.result; db.onversionchange = function () { db.close(); };
+      if (created || !db.objectStoreNames.contains('um-data')) {
+        db.close(); if (created) { try { indexedDB.deleteDatabase('um-fixv1'); } catch (e) {} }
+        return ok(null);
+      }
+      try {
+        var g = db.transaction('um-data', 'readonly').objectStore('um-data').get('latest');
+        g.onsuccess = function () { db.close(); ok(g.result || null); };
+        g.onerror = function () { db.close(); ok(null); };
+      } catch (e) { db.close(); ok(null); }
+    };
+  });
+}
 
 async function loadAll() {
   var res = await Promise.all([
     safe(idbGet('pj-v1', 'pj-data', 'latest'), null),
     safe(idbGet('pj-parse-v1', 'c', 'parsed'), null),
     safe(idbGet('pjbatal-v1', 'pjbatal-data', 'latest'), null),
-    safe(idbGet('pjitembatal-v1', 'pjitembatal-data', 'latest'), null),
-    safe(idbGet('pjuangmasuk-v1', 'pjuangmasuk-data', 'latest'), null),
-    safe(idbGet('pjtagihan-v1', 'pjtagihan-data', 'latest'), null),
-    safe(idbGet('pjtitip-v1', 'pjtitip-data', 'latest'), null),
-    safe(idbGet('pjbelumbayar-v1', 'pjbelumbayar-data', 'latest'), null)
+    safe(idbGet('pjbayar-v1', 'pjbayar-data', 'latest'), null),
+    safe(readUM(), null)
   ]);
-  var pj = res[0], pc = res[1], bt = res[2], ib = res[3], um = res[4], tg = res[5], tt = res[6], bb = res[7];
+  var pj = res[0], pc = res[1], bt = res[2], py = res[3], um = res[4];
   S.batal = (bt && bt.items) || {};
-  var itemBatal = (ib && ib.items) || {};
-  S.tt = (tt && Array.isArray(tt.items)) ? tt.items : [];
-  S.tg = (tg && Array.isArray(tg.items)) ? tg.items : [];
-  S.bb = new Set(((bb && bb.items) || []).map(function (x) { return x.fk; }));
+  S.pay = (py && py.items) || {};       /* ubah pembayaran Cash <-> Tempo dari PJ */
+  S.um = (um && Array.isArray(um.records)) ? um.records : [];
 
   /* Penjualan: pakai cache parse bila ada, kalau tidak parse file Excel tersimpan */
   var all = [], cache = (pc && pc.files) || {}, files = (pj && pj.files) || [];
-  /* Tanpa data dari aplikasi utama: pakai file yang diupload langsung di halaman ini */
+  /* Tanpa data dari PJ: pakai file yang diupload langsung di halaman ini */
   var own = await safe(idbGet('piutang-own-v1', 'd', 'files'), null);
   S.ownMode = false;
   if (!files.length && own && own.length) {
@@ -270,80 +288,44 @@ async function loadAll() {
     if (!(buf instanceof ArrayBuffer)) buf = buf.buffer ? buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) : buf;
     (await parseBuffer(buf, f.name)).forEach(function (r) { all.push(r); });
   }
-  /* Hapus baris dobel antar file (sama seperti aplikasi utama) */
+  /* Hapus baris dobel antar file */
   var keyOf = function (r) { return [r.Tanggal, r['No. Faktur'], r.Produk, r.Jumlah, r.Satuan, r['Harga Jual'], r.Discount, r.Total, r['Harga Beli'], r.Customer].join('\u0001'); };
   var groups = new Map();
   all.forEach(function (r) { var k = keyOf(r); if (!groups.has(k)) groups.set(k, new Map()); var b = groups.get(k), s = r._source || ''; if (!b.has(s)) b.set(s, []); b.get(s).push(r); });
   var keep = new Set();
   groups.forEach(function (b) { var best = null; b.forEach(function (a) { if (!best || a.length > best.length) best = a; }); best.forEach(function (r) { keep.add(r); }); });
   if (keep.size !== all.length) all = all.filter(function (r) { return keep.has(r); });
-  /* Kunci item + item batal -> Total 0 */
-  var cnt = new Map();
+  /* Terapkan ubah pembayaran (Cash <-> Tempo) dari PJ */
   all = all.map(function (r) {
-    var fk = fkey(r); if (!fk) return r;
-    var base = fk + '|' + normProd(r.Produk) + '|' + Math.round((Number(r.Jumlah) || 0) * 1e6), n = (cnt.get(base) || 0) + 1; cnt.set(base, n);
-    var ik = base + '|' + n;
-    return itemBatal[ik] ? Object.assign({}, r, { Total: 0, Jumlah: 0 }) : r;
+    var o = S.pay[fkey(r)];
+    if (!o || !o.to || String(r.Pembayaran || '').trim().toLowerCase() === String(o.to).toLowerCase()) return r;
+    return Object.assign({}, r, { Pembayaran: o.to });
   });
   S.all = all;
   S.invTotals = new Map();
   all.forEach(function (r) { var k = fkey(r); if (k) S.invTotals.set(k, (S.invTotals.get(k) || 0) + (Number(r.Total) || 0)); });
-
-  /* Uang Masuk: aktif + arsip */
-  var umAll = [], seen = new Set();
-  if (um && Array.isArray(um.items)) {
-    var d0 = (um.meta && um.meta.date) || todayISO();
-    um.items.forEach(function (it) { if (!it || !it.fk) return; var k = d0 + '|' + it.fk; if (!seen.has(k)) { seen.add(k); umAll.push({ date: d0, it: it }); } });
-  }
-  await safe(idbCursor('pjarsip-v1', 'arsip', function (key, v) {
-    if (!v || v.type !== 'um') return;
-    (v.items || []).forEach(function (it) { if (!it || !it.fk) return; var k = v.date + '|' + it.fk; if (seen.has(k)) return; seen.add(k); umAll.push({ date: v.date, it: it }); });
-  }), null);
-  S.um = umAll;
 }
 
-/* ===== Hitung piutang ===== */
-function ttPays(x) {
-  return [{ tgl: x.tglTitip || '', bayar: umNum(x.bayar) }, { tgl: (x.t2 && x.t2.tgl) || '', bayar: umNum(x.t2 && x.t2.bayar) }, { tgl: (x.t3 && x.t3.tgl) || '', bayar: umNum(x.t3 && x.t3.bayar) }];
-}
-function ttPaid(x) { return ttPays(x).reduce(function (a, q) { return a + q.bayar; }, 0); }
-
+/* ===== Hitung piutang: satu baris = satu faktur Tempo ===== */
 function compute() {
   var byFk = new Map();
   S.all.forEach(function (r) { var k = fkey(r); if (!k) return; var a = byFk.get(k); if (!a) { a = []; byFk.set(k, a); } a.push(r); });
   var um = new Map();
-  S.um.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).forEach(function (x) {
-    var it = x.it, o = um.get(it.fk); if (!o) { o = { paid: 0, tag: 0, lunas: false, pays: [], ket: '' }; um.set(it.fk, o); }
-    var amt = umNum(it.mc) + umNum(it.mt) + umNum(it.rc) + umNum(it.rt);
-    o.paid += amt; if (amt > 0) o.pays.push({ tgl: x.date, bayar: amt });
-    o.tag = Math.max(o.tag, umNum(it.tagihan));
-    if (String(it.ket || '').trim().toUpperCase() === 'LUNAS') o.lunas = true;
-    if (it.ket) o.ket = String(it.ket);
+  S.um.slice().sort(function (a, b) { return String(a.tanggal_laporan_str || '').localeCompare(String(b.tanggal_laporan_str || '')); }).forEach(function (r) {
+    var fk = String(r.no_faktur || '').trim().toUpperCase(); if (!fk) return;
+    var o = um.get(fk); if (!o) { o = { paid: 0, tag: 0, pays: [], ket: '' }; um.set(fk, o); }
+    var amt = umNum(r.total_bayar) || (umNum(r.minyak_cash) + umNum(r.minyak_tf) + umNum(r.rupa_cash) + umNum(r.rupa_tf));
+    o.paid += amt; if (amt > 0) o.pays.push({ tgl: r.tanggal_laporan_str || '', bayar: amt });
+    o.tag = Math.max(o.tag, umNum(r.tagihan));
+    var st = String(r.status || '').trim().toUpperCase(); if (st) o.ket = st;
   });
-  var tt = new Map();
-  S.tt.forEach(function (x) { var c = tt.get(x.fk); if (!c || (c.status === 'L' && x.status !== 'L')) tt.set(x.fk, x); });
-  var tg = new Map();
-  S.tg.forEach(function (x) { if (x && x.fk && !x.bbk && !tg.has(x.fk)) tg.set(x.fk, x); });
   var out = [];
   byFk.forEach(function (lines, fk) {
     var f = lines[0];
     if (!isTempo(f) || S.batal[fk]) return;
     var total = S.invTotals.get(fk) || 0; if (!(total > 0)) return;
-    var te = tt.get(fk), u = um.get(fk), g = tg.get(fk), awal, paid, sisa, pays = [], ket = '';
-    if (te) {
-      awal = umNum(te.tagihan) || total; paid = ttPaid(te);
-      sisa = te.status === 'L' ? 0 : Math.max(0, awal - paid);
-      pays = ttPays(te).filter(function (q) { return q.bayar > 0; });
-      ket = te.catatan || '';
-    } else {
-      awal = (u && u.tag) || (g && (umNum(g.asal) || umNum(g.tagihan))) || total;
-      paid = (u ? u.paid : 0) + (!u && g ? umNum(g.pc) + umNum(g.pt) : 0);
-      sisa = (u && u.lunas) ? 0 : Math.max(0, awal - paid);
-      if (u) pays = u.pays.slice();
-      else if (g && (umNum(g.pc) + umNum(g.pt)) > 0) pays = [{ tgl: '', bayar: umNum(g.pc) + umNum(g.pt) }];
-      ket = (u && u.ket) || '';
-    }
-    if (!ket && S.bbMap && S.bbMap[fk]) ket = S.bbMap[fk];
+    var u = um.get(fk), awal = (u && u.tag) || total, paid = u ? u.paid : 0, pays = u ? u.pays.slice() : [], ket = u ? u.ket : '';
+    var sisa = (u && /^LUNAS\b/.test(ket)) ? 0 : Math.max(0, awal - paid);
     var lunas = !(sisa > 0), hasM = false, hasR = false;
     lines.forEach(function (ln) { if (MINYAK_RE.test(String(ln.Produk || ''))) hasM = true; else hasR = true; });
     var kat = hasM && hasR ? 'CAMPUR' : (hasM ? 'MINYAK' : 'RUPA2');
@@ -448,9 +430,6 @@ async function refresh() {
   $('stat').textContent = 'Memuat data…'; $('err').style.display = 'none';
   try {
     await loadAll();
-    /* catatan Belum Bayar (dipakai sebagai Ket bila kosong) */
-    S.bbMap = {};
-    try { var bb = await idbGet('pjbelumbayar-v1', 'pjbelumbayar-data', 'latest'); ((bb && bb.items) || []).forEach(function (x) { if (x && x.fk && !S.bbMap[x.fk]) S.bbMap[x.fk] = x.catatan || ''; }); } catch (e) {}
     compute(); fillSelects(); lim = LIM; render();
     $('btnClearOwn').style.display = S.ownMode ? '' : 'none';
     var t = new Date();
@@ -458,7 +437,7 @@ async function refresh() {
   } catch (e) {
     console.error(e);
     $('stat').textContent = 'Gagal memuat';
-    var b = $('err'); b.style.display = 'block'; b.textContent = 'Gagal membaca data: ' + (e && e.message || e) + '. Pastikan file ini berada di folder/alamat yang sama dengan index.html.';
+    var b = $('err'); b.style.display = 'block'; b.textContent = 'Gagal membaca data: ' + (e && e.message || e) + '. Pastikan file ini berada di folder/alamat yang sama dengan PJ.html dan UM.html.';
   }
 }
 
