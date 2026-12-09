@@ -271,22 +271,110 @@ function render() {
   bar.innerHTML = h; bar.scrollTop = keep;
 }
 
-async function exportXls() {
-  if (!S.view.length) return;
-  try { await loadXLSX(); } catch (e) { alert(e.message); return; }
-  var A = [['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat', 'Pembayaran', '', '', '', '', '', 'Status', 'Ket', 'Kd Customer'],
-           ['', '', '', '', '', '', '', '', '', 'Tgl Bayar 1', 'Nominal', 'Sisa', 'Tgl Bayar 2', 'Nominal', 'Sisa', '', '', '']];
-  S.view.forEach(function (r) {
-    A.push([r.tgl, r.tempo, r.lewat != null && r.lewat >= 0 ? r.lewat : '', r.sales, r.no, r.kat, r.awal, r.cust, r.alamat,
-      r.p1 ? dmy(r.p1.tgl) : '', r.p1 ? r.p1.bayar : '', r.p1 ? r.s1 : '', r.p2 ? dmy(r.p2.tgl) : '', r.p2 ? r.p2.bayar : '', r.p2 ? r.s2 : '', r.st, r.ket, r.kd]);
+function loadExcelJS() {
+  if (window.ExcelJS) return Promise.resolve();
+  return new Promise(function (ok, no) {
+    var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+    s.onload = ok; s.onerror = function () { no(new Error('Library Excel gagal dimuat. Cek koneksi internet.')); };
+    document.head.appendChild(s);
   });
-  var ws = XLSX.utils.aoa_to_sheet(A), mg = [{ s: { r: 0, c: 9 }, e: { r: 0, c: 14 } }];
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 15, 16, 17].forEach(function (c) { mg.push({ s: { r: 0, c: c }, e: { r: 1, c: c } }); });
-  ws['!merges'] = mg;
-  ws['!cols'] = [11, 11, 6, 14, 18, 12, 14, 30, 30, 12, 13, 13, 12, 13, 13, 14, 24, 14].map(function (w) { return { wch: w }; });
-  var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Piutang per Faktur');
-  var d = new Date();
-  XLSX.writeFile(wb, 'Piutang_' + d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '.xlsx');
+}
+function selTxt(id) { var s = $(id); return (s && s.value && s.selectedOptions[0]) ? s.selectedOptions[0].text : ''; }
+
+async function exportXls() {
+  if (!S.view.length) { alert('Tidak ada data untuk disimpan.'); return; }
+  var btn = $('ptXls'), old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
+  try {
+    await loadExcelJS();
+    var rows = S.view, N = 18, HR = 7;
+    var stv = selTxt('ptSt'), q = $('ptQ').value.trim();
+    var judul = 'LAPORAN PIUTANG TEMPO PER FAKTUR' + (stv ? ' — ' + stv.toUpperCase() : '');
+    var fl = [];
+    if (selTxt('ptSales')) fl.push('Sales: ' + selTxt('ptSales'));
+    if (selTxt('ptKat')) fl.push('Produk: ' + selTxt('ptKat'));
+    if (stv) fl.push('Status: ' + stv);
+    if (selTxt('ptAge')) fl.push('Umur: ' + selTxt('ptAge'));
+    if (q) fl.push('Cari: "' + q + '"');
+    var bulan = selTxt('ptMon') || 'Semua Bulan';
+    var now = new Date(), cetak = now.toLocaleString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    var tot = 0, totF = 0, T = [0, 0, 0];
+    rows.forEach(function (r) { tot += r.sisa; totF += r.awal; T[r.b] += r.sisa; });
+
+    var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Piutang');
+    var W = [11, 11, 6, 13, 18, 11, 14, 30, 30, 11, 13, 13, 11, 13, 13, 14, 46, 14];
+    ws.columns = W.map(function (w) { return { width: w }; });
+    var thin = function (c) { return { style: 'thin', color: { argb: c } }; };
+    var fill = function (c) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: c } }; };
+    var line = function (rn, txt, bold, size, color) {
+      ws.mergeCells(rn, 1, rn, N); var c = ws.getCell(rn, 1); c.value = txt;
+      c.font = { bold: !!bold, size: size || 10, color: { argb: color || 'FF000000' } }; c.alignment = { horizontal: 'left', vertical: 'middle' };
+    };
+    line(1, judul, true, 14); ws.getRow(1).height = 22;
+    line(2, 'Periode faktur: ' + bulan + '   |   Posisi per: ' + now.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }));
+    line(3, 'Filter: ' + (fl.length ? fl.join(', ') : 'Semua data') + '   |   Faktur: ' + rows.length.toLocaleString('id-ID') + '   |   Dicetak: ' + cetak);
+    line(4, 'Total piutang: Rp ' + rp(tot) + '   |   Belum jatuh tempo: Rp ' + rp(T[0]) + '   |   Lewat JT 0–29 hari: Rp ' + rp(T[1]) + '   |   Lewat ≥ 1 bulan: Rp ' + rp(T[2]), true, 10);
+    line(5, 'Sumber: PJvsUM (pencocokan Penjualan Tempo ↔ Uang Masuk).   Merah = lewat jatuh tempo ≥ 1 bulan  |  Kuning = lewat jatuh tempo < 1 bulan  |  Biru = titip (sudah dibayar sebagian)  |  Hijau = lunas.', false, 9, 'FF555555');
+    ws.getRow(6).height = 6;
+
+    var H1 = ['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat', 'Pembayaran', '', '', '', '', '', 'Status', 'Keterangan', 'Kd Customer'];
+    var H2 = ['', '', '', '', '', '', '', '', '', 'Tgl Bayar 1', 'Nominal', 'Sisa', 'Tgl Bayar 2', 'Nominal', 'Sisa', '', '', ''];
+    var r1 = ws.getRow(HR), r2 = ws.getRow(HR + 1); r1.height = 20; r2.height = 20;
+    for (var ci = 1; ci <= N; ci++) {
+      [r1, r2].forEach(function (rw, k) {
+        var c = rw.getCell(ci); c.value = (k ? H2 : H1)[ci - 1] || null;
+        c.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; c.fill = fill('FF0D47A1');
+        c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        c.border = { top: thin('FF000000'), bottom: thin('FF000000'), left: thin('FF000000'), right: thin('FF000000') };
+      });
+    }
+    ws.mergeCells(HR, 10, HR, 15);
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18].forEach(function (c) { ws.mergeCells(HR, c, HR + 1, c); });
+
+    var AL = ['center', 'center', 'center', 'left', 'center', 'center', 'right', 'left', 'left', 'center', 'right', 'right', 'center', 'right', 'right', 'center', 'left', 'center'];
+    rows.forEach(function (r) {
+      var od = (r.lewat != null && r.lewat >= 0) ? r.lewat : '';
+      var vals = [r.tgl, r.tempo, od, r.sales, r.no, r.kat, r.awal, r.cust, r.alamat,
+        r.p1 ? dmy(r.p1.tgl) : '', r.p1 ? r.p1.bayar : '', r.p1 ? r.s1 : '', r.p2 ? dmy(r.p2.tgl) : '', r.p2 ? r.p2.bayar : '', r.p2 ? r.s2 : '',
+        r.st, r.ket + (r.np > 2 && r.detail ? ' → ' + r.detail : ''), r.kd];
+      var row = ws.addRow(vals);
+      for (var c = 1; c <= N; c++) {
+        var cell = row.getCell(c);
+        cell.font = { size: 10, bold: c === 7 }; cell.alignment = { horizontal: AL[c - 1], vertical: 'middle' };
+        cell.border = { top: thin('FF999999'), bottom: thin('FF999999'), left: thin('FF999999'), right: thin('FF999999') };
+        if (c === 7 || c === 11 || c === 12 || c === 14 || c === 15) cell.numFmt = '#,##0';
+      }
+      row.getCell(7).fill = fill('FFFFF3E0');
+      if (!r.lunas && r.lewat != null) {
+        var red = r.lewat >= TJ_LIMIT, yel = r.lewat >= 0 && !red;
+        if (red || yel) [2, 3].forEach(function (c) {
+          var cl = row.getCell(c); cl.fill = fill(red ? 'FFFCA5A5' : 'FFFFF0A8'); cl.font = { size: 10, bold: true, color: { argb: red ? 'FF7F1D1D' : 'FF854D0E' } };
+        });
+      }
+      var sc = row.getCell(16);
+      if (r.lunas) { sc.fill = fill('FFDCFCE7'); sc.font = { size: 10, bold: true, color: { argb: 'FF166534' } }; }
+      else if (r.st === 'TITIP') { sc.fill = fill('FFE0E7FF'); sc.font = { size: 10, bold: true, color: { argb: 'FF1E3A8A' } }; for (var k = 10; k <= 15; k++) row.getCell(k).fill = fill('FFE0E7FF'); }
+    });
+    var tr = ws.addRow(['TOTAL (' + rows.length.toLocaleString('id-ID') + ' faktur)', '', '', '', '', '', totF, '', '', '', '', '', '', '', '', '', 'SISA PIUTANG: Rp ' + rp(tot), '']);
+    ws.mergeCells(tr.number, 1, tr.number, 6);
+    for (var c2 = 1; c2 <= N; c2++) {
+      var tc = tr.getCell(c2); tc.font = { bold: true, size: 10 }; tc.fill = fill('FFE3F2FD');
+      tc.border = { top: thin('FF000000'), bottom: { style: 'double', color: { argb: 'FF000000' } } };
+      tc.alignment = { horizontal: c2 === 1 ? 'left' : (c2 === 17 ? 'right' : 'right'), vertical: 'middle' };
+      if (c2 === 7) tc.numFmt = '#,##0';
+    }
+    ws.views = [{ state: 'frozen', ySplit: HR + 1 }];
+    ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
+      printTitlesRow: HR + ':' + (HR + 1), margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.55, header: 0.25, footer: 0.25 } };
+    ws.headerFooter.oddFooter = '&L&8' + judul + ' — dicetak ' + cetak + '&R&8Halaman &P dari &N';
+
+    var buf = await wb.xlsx.writeBuffer();
+    var fname = ['Piutang', bulan.replace(/\s+/g, '-')].concat(fl.map(function (x) { return x.split(': ')[1]; }))
+      .concat([now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0')]).join('_').replace(/[^\w\-.]+/g, '-').replace(/-+/g, '-') + '.xlsx';
+    var url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    var a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  } catch (e) { console.error(e); alert('Gagal membuat Excel: ' + (e.message || e)); }
+  finally { btn.disabled = false; btn.textContent = old; }
 }
 
 var busy = false, again = false;
