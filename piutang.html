@@ -203,14 +203,12 @@ function compute() {
     var paid = pays.reduce(function (a, q) { return a + q.bayar; }, 0);
     var kat = e.mny && e.oth ? 'CAMPUR' : (e.mny ? 'MINYAK' : 'RUPA2');
     var l = lunas ? null : tjLewat(f);
-    var p1 = pays[0] || null, p2 = null, s1 = '', s2 = '';
-    if (p1) {
-      if (pays.length > 1) { p2 = { tgl: pays[pays.length - 1].tgl, bayar: pays.slice(1).reduce(function (a, q) { return a + q.bayar; }, 0) }; s1 = Math.max(0, awal - p1.bayar); s2 = sisa; }
-      else s1 = sisa;
-    }
+    /* maks. 3 blok pembayaran; bila lebih dari 3 kali bayar, blok ke-3 = gabungan bayar ke-3 dst (tanggal = terakhir) */
+    var grp = pays.length > 3 ? [pays[0], pays[1], { tgl: pays[pays.length - 1].tgl, bayar: pays.slice(2).reduce(function (a, q) { return a + q.bayar; }, 0) }] : pays;
+    var run = awal, pb = grp.map(function (q, i) { run = Math.max(0, run - q.bayar); return { tgl: q.tgl, bayar: q.bayar, s: i === grp.length - 1 ? sisa : run }; });
     out.push({ fk: e.k, no: e.no, tgl: e.tgl, tempo: tglTempoOf(f), lewat: l, od: odFaktur(e.tk, e.tgl), b: bucket(l, odFaktur(e.tk, e.tgl)), awal: awal, paid: paid, sisa: sisa,
       cust: String(e.cust || '').trim(), kd: String(e.kd || '').trim(), alamat: e.alamat || '', sales: String(e.sales || '').trim(),
-      lunas: lunas, kat: kat, p1: p1, p2: p2, s1: s1, s2: s2, np: pays.length, ket: e.ket || '', detail: e.detail || '', flag: e.flag, mk: monthKey(e.tgl) || '',
+      lunas: lunas, kat: kat, p1: pb[0] || null, p2: pb[1] || null, p3: pb[2] || null, np: pays.length, ket: e.ket || '', detail: e.detail || '', flag: e.flag, mk: monthKey(e.tgl) || '',
       st: lunas ? 'LUNAS' : (paid > 0 ? 'TITIP' : 'BELUM BAYAR') });
   });
   S.recs = out;
@@ -263,17 +261,17 @@ function render() {
   $('ptCnt').textContent = rows.length + ' faktur' + (hasL ? ' (termasuk lunas)' : '');
   if (!rows.length) { bar.innerHTML = '<div class="empty">' + (!S.snap.nSales ? 'Data penjualan belum ada. Buka tab <b>PJ</b> dan upload file Excel penjualan, lalu klik <b>⟳ Muat ulang data</b>.' : !S.snap.hasUM ? 'Data Uang Masuk belum terbaca. Buka tab <b>UM</b> dan upload Excel Uang Masuk, lalu klik <b>⟳ Muat ulang data</b>.' : 'Tidak ada piutang Tempo yang cocok.') + '</div>'; $('ptFoot').innerHTML = ''; return; }
   var h = '<table><thead><tr><th rowspan="2">Tgl Faktur</th><th rowspan="2">Tgl JT</th><th rowspan="2" title="Hari sejak tanggal faktur (sama dengan PJvsUM)">OD</th><th rowspan="2">Sales</th><th rowspan="2">No. Faktur</th><th rowspan="2">K Produk</th><th rowspan="2">Total Faktur</th><th rowspan="2">Customer</th><th rowspan="2">Alamat</th>' +
-    '<th colspan="6">Pembayaran</th><th rowspan="2">Status</th><th rowspan="2">Ket</th><th rowspan="2">Kd Customer</th></tr>' +
-    '<tr><th>Tgl Bayar 1</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 2</th><th>Nominal</th><th>Sisa</th></tr></thead><tbody>';
+    '<th colspan="9">Pembayaran</th><th rowspan="2">Status</th><th rowspan="2">Ket</th><th rowspan="2">Kd Customer</th></tr>' +
+    '<tr><th>Tgl Bayar 1</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 2</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 3</th><th>Nominal</th><th>Sisa</th></tr></thead><tbody>';
   rows.slice(0, lim).forEach(function (r) {
     var j = jtCls(r), od = r.od;
-    var t2 = r.np > 2 ? ' title="' + r.np + ' kali bayar; bayar ke-2 dst dijumlah, tanggal = pembayaran terakhir, Sisa = sisa sekarang"' : '';
+    var t3 = r.np > 3 ? ' title="' + r.np + ' kali bayar; bayar ke-3 dst dijumlah, tanggal = pembayaran terakhir, Sisa = sisa sekarang"' : '';
     h += '<tr><td class="c">' + pe(r.tgl) + '</td><td class="c' + j.jt + '"' + j.t + '>' + pe(r.tempo) + '</td><td class="c' + j.od + '"' + j.t + '>' + od + '</td>' +
       '<td>' + pe(r.sales) + '</td><td class="c">' + pe(r.no) + '</td>' +
       '<td class="c kp"><span class="kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + r.kat + '</span></td>' +
       '<td class="r">' + rp(r.awal) + '</td><td class="cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>' +
-      '<td class="c">' + (r.p1 ? pe(dmy(r.p1.tgl)) : '') + '</td><td class="r">' + (r.p1 ? rp(r.p1.bayar) : '') + '</td><td class="r">' + (r.p1 ? rp(r.s1) : '') + '</td>' +
-      '<td class="c"' + t2 + '>' + (r.p2 ? pe(dmy(r.p2.tgl)) : '') + '</td><td class="r"' + t2 + '>' + (r.p2 ? rp(r.p2.bayar) : '') + '</td><td class="r"' + t2 + '>' + (r.p2 ? rp(r.s2) : '') + '</td>' +
+      [r.p1, r.p2, r.p3].map(function (q, i) { var t = i === 2 ? t3 : '';
+        return '<td class="c"' + t + '>' + (q ? pe(dmy(q.tgl)) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.bayar) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.s) : '') + '</td>'; }).join('') +
       '<td class="c"><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + r.st + '</span></td>' +
       '<td class="kt" title="' + pe(r.ket + (r.detail ? ' | Pembayaran: ' + r.detail : '')) + '">' + pe(r.ket) + '</td><td class="c">' + pe(r.kd) + '</td></tr>';
   });
@@ -298,7 +296,7 @@ async function exportXls() {
   var btn = $('ptXls'), old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
   try {
     await loadExcelJS();
-    var rows = S.view, N = 18, HR = 7;
+    var rows = S.view, N = 21, HR = 7;
     var stv = selTxt('ptSt'), q = $('ptQ').value.trim();
     var judul = 'LAPORAN PIUTANG TEMPO PER FAKTUR' + (stv ? ' — ' + stv.toUpperCase() : '');
     var fl = [];
@@ -313,7 +311,7 @@ async function exportXls() {
     rows.forEach(function (r) { tot += r.sisa; totF += r.awal; T[r.b] += r.sisa; });
 
     var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Piutang');
-    var W = [11, 11, 6, 13, 18, 11, 14, 30, 30, 11, 13, 13, 11, 13, 13, 14, 46, 14];
+    var W = [11, 11, 6, 13, 18, 11, 14, 30, 30, 11, 13, 13, 11, 13, 13, 11, 13, 13, 14, 46, 14];
     ws.columns = W.map(function (w) { return { width: w }; });
     var thin = function (c) { return { style: 'thin', color: { argb: c } }; };
     var fill = function (c) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: c } }; };
@@ -328,8 +326,8 @@ async function exportXls() {
     line(5, 'Sumber: PJvsUM (pencocokan Penjualan Tempo ↔ Uang Masuk).   OD = hari sejak tgl faktur.  Merah = OD ≥ 1 bulan  |  Kuning = lewat jatuh tempo, OD < 1 bulan  |  Biru = titip (sudah dibayar sebagian)  |  Hijau = lunas.', false, 9, 'FF555555');
     ws.getRow(6).height = 6;
 
-    var H1 = ['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat', 'Pembayaran', '', '', '', '', '', 'Status', 'Keterangan', 'Kd Customer'];
-    var H2 = ['', '', '', '', '', '', '', '', '', 'Tgl Bayar 1', 'Nominal', 'Sisa', 'Tgl Bayar 2', 'Nominal', 'Sisa', '', '', ''];
+    var H1 = ['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat', 'Pembayaran', '', '', '', '', '', '', '', '', 'Status', 'Keterangan', 'Kd Customer'];
+    var H2 = ['', '', '', '', '', '', '', '', '', 'Tgl Bayar 1', 'Nominal', 'Sisa', 'Tgl Bayar 2', 'Nominal', 'Sisa', 'Tgl Bayar 3', 'Nominal', 'Sisa', '', '', ''];
     var r1 = ws.getRow(HR), r2 = ws.getRow(HR + 1); r1.height = 20; r2.height = 20;
     for (var ci = 1; ci <= N; ci++) {
       [r1, r2].forEach(function (rw, k) {
@@ -339,21 +337,21 @@ async function exportXls() {
         c.border = { top: thin('FF000000'), bottom: thin('FF000000'), left: thin('FF000000'), right: thin('FF000000') };
       });
     }
-    ws.mergeCells(HR, 10, HR, 15);
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18].forEach(function (c) { ws.mergeCells(HR, c, HR + 1, c); });
+    ws.mergeCells(HR, 10, HR, 18);
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 19, 20, 21].forEach(function (c) { ws.mergeCells(HR, c, HR + 1, c); });
 
-    var AL = ['center', 'center', 'center', 'left', 'center', 'center', 'right', 'left', 'left', 'center', 'right', 'right', 'center', 'right', 'right', 'center', 'left', 'center'];
+    var AL = ['center', 'center', 'center', 'left', 'center', 'center', 'right', 'left', 'left', 'center', 'right', 'right', 'center', 'right', 'right', 'center', 'right', 'right', 'center', 'left', 'center'];
     rows.forEach(function (r) {
       var od = r.od;
       var vals = [r.tgl, r.tempo, od, r.sales, r.no, r.kat, r.awal, r.cust, r.alamat,
-        r.p1 ? dmy(r.p1.tgl) : '', r.p1 ? r.p1.bayar : '', r.p1 ? r.s1 : '', r.p2 ? dmy(r.p2.tgl) : '', r.p2 ? r.p2.bayar : '', r.p2 ? r.s2 : '',
-        r.st, r.ket + (r.np > 2 && r.detail ? ' → ' + r.detail : ''), r.kd];
+        r.p1 ? dmy(r.p1.tgl) : '', r.p1 ? r.p1.bayar : '', r.p1 ? r.p1.s : '', r.p2 ? dmy(r.p2.tgl) : '', r.p2 ? r.p2.bayar : '', r.p2 ? r.p2.s : '', r.p3 ? dmy(r.p3.tgl) : '', r.p3 ? r.p3.bayar : '', r.p3 ? r.p3.s : '',
+        r.st, r.ket + (r.np > 3 && r.detail ? ' → ' + r.detail : ''), r.kd];
       var row = ws.addRow(vals);
       for (var c = 1; c <= N; c++) {
         var cell = row.getCell(c);
         cell.font = { size: 10, bold: c === 7 }; cell.alignment = { horizontal: AL[c - 1], vertical: 'middle' };
         cell.border = { top: thin('FF999999'), bottom: thin('FF999999'), left: thin('FF999999'), right: thin('FF999999') };
-        if (c === 7 || c === 11 || c === 12 || c === 14 || c === 15) cell.numFmt = '#,##0';
+        if (c === 7 || c === 11 || c === 12 || c === 14 || c === 15 || c === 17 || c === 18) cell.numFmt = '#,##0';
       }
       row.getCell(7).fill = fill('FFFFF3E0');
       if (!r.lunas && r.lewat != null) {
@@ -362,16 +360,16 @@ async function exportXls() {
           var cl = row.getCell(c); cl.fill = fill(red ? 'FFFCA5A5' : 'FFFFF0A8'); cl.font = { size: 10, bold: true, color: { argb: red ? 'FF7F1D1D' : 'FF854D0E' } };
         });
       }
-      var sc = row.getCell(16);
+      var sc = row.getCell(19);
       if (r.lunas) { sc.fill = fill('FFDCFCE7'); sc.font = { size: 10, bold: true, color: { argb: 'FF166534' } }; }
-      else if (r.st === 'TITIP') { sc.fill = fill('FFE0E7FF'); sc.font = { size: 10, bold: true, color: { argb: 'FF1E3A8A' } }; for (var k = 10; k <= 15; k++) row.getCell(k).fill = fill('FFE0E7FF'); }
+      else if (r.st === 'TITIP') { sc.fill = fill('FFE0E7FF'); sc.font = { size: 10, bold: true, color: { argb: 'FF1E3A8A' } }; for (var k = 10; k <= 18; k++) row.getCell(k).fill = fill('FFE0E7FF'); }
     });
-    var tr = ws.addRow(['TOTAL (' + rows.length.toLocaleString('id-ID') + ' faktur)', '', '', '', '', '', totF, '', '', '', '', '', '', '', '', '', 'SISA PIUTANG: Rp ' + rp(tot), '']);
+    var tr = ws.addRow(['TOTAL (' + rows.length.toLocaleString('id-ID') + ' faktur)', '', '', '', '', '', totF, '', '', '', '', '', '', '', '', '', '', '', '', 'SISA PIUTANG: Rp ' + rp(tot), '']);
     ws.mergeCells(tr.number, 1, tr.number, 6);
     for (var c2 = 1; c2 <= N; c2++) {
       var tc = tr.getCell(c2); tc.font = { bold: true, size: 10 }; tc.fill = fill('FFE3F2FD');
       tc.border = { top: thin('FF000000'), bottom: { style: 'double', color: { argb: 'FF000000' } } };
-      tc.alignment = { horizontal: c2 === 1 ? 'left' : (c2 === 17 ? 'right' : 'right'), vertical: 'middle' };
+      tc.alignment = { horizontal: c2 === 1 ? 'left' : 'right', vertical: 'middle' };
       if (c2 === 7) tc.numFmt = '#,##0';
     }
     ws.views = [{ state: 'frozen', ySplit: HR + 1 }];
