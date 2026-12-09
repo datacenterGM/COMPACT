@@ -334,7 +334,7 @@ function cekBuildUM(v) {
       dropRecs.set(k, a);
     }
   });
-  return { dropRecs, piut, precs, moved: [], last, n: recs.length, at: v.updatedAt || 0 };
+  return { dropRecs, piut, precs, recs, moved: [], last, n: recs.length, at: v.updatedAt || 0 };
 }
 function cekPJFak() {
   const m = new Map();
@@ -592,7 +592,8 @@ function computeMatches() {
   const m2 = cekMatch(otherC0, units0, used0, true);   // faktur Tempo PJ <-> baris Dropping tersisa (dibayar tunai)
   const m3 = cekMatch(otherC0.filter(c => !m2.has(c.k)), units0, used0, 'loose');   // sisa faktur Tempo <-> Dropping (nominal beda / nomor salah ketik)
   m3.forEach((v, k) => m2.set(k, v));
-  cekCache = { m1, m2 };
+  const m1ids = new Set(), m2ids = new Set(); m1.forEach(v => m1ids.add(v.u.id)); m2.forEach(v => m2ids.add(v.u.id));
+  cekCache = { m1, m2, units: units0, m1ids, m2ids };
 }
 
 /* ===================== MUAT SEMUA DATA ===================== */
@@ -1475,6 +1476,38 @@ window.getPiutangSnapshot = function () {
     mny: !!e.mny, oth: !!e.oth, tot: e.tot, paid: e.paid || 0, sisa: e.sisa || 0, flag: e.flag || '', ket: e.ket || '', detail: e.detail || '',
     pays: (e.pays || []).map(x => ({ tgl: x.tgl, bayar: x.bayar }))
   }));
+  return out;
+};
+
+/* ===== Jembatan untuk tab CROSSCHECK (crosscheck.html) =====
+   Setiap pembayaran di Uang Masuk (bagian Piutang Tempo & Cash Dropping) + nasibnya di PJvsUM:
+   st = 'tempo' (dibayarkan ke faktur Tempo) | 'cash' (ke faktur Cash) | 'none' (tidak ada faktur pasangannya).
+   raw = seluruh baris mentah UM (untuk total "Tab UM", termasuk baris tanpa nomor faktur). */
+window.getCrosscheckSnapshot = function () {
+  if (!loaded) return null;
+  const out = { hasUM: !!cekUM, last: cekUM ? cekUM.last : '', nPJ: allData.length, ent: [], raw: [] };
+  if (!cekUM || !cekCache) return out;
+  const tList = buildFakturRows('TEMPO', allData.filter(isTempo), false);
+  const cList = buildFakturRows('CASH', allData.filter(isCash), false);
+  const tMap = new Map(tList.map(e => [e.k, e])), cMap = new Map(cList.map(e => [e.k, e]));
+  const pjKeys = cekPJFak();
+  const iso = s => String(s || '').slice(0, 10);
+  const why = k => batalMap[k] ? 'Faktur ini sudah dibatalkan di PJ' : (pjKeys.has(k) ? 'Nomor ada di PJ, tetapi nama toko / nominal / sisa tagihan tidak cocok' : 'Nomor faktur tidak ada di data PJ');
+  cekUM.piut.forEach((e, k) => e.pays.forEach(x => {
+    let st = 'none', fk = '', cust = '', y = '';
+    if (tMap.has(k)) { st = 'tempo'; fk = k; cust = tMap.get(k).cust; }
+    else if (cMap.has(k) && cMap.get(k).viaPiut) { st = 'cash'; fk = k; cust = cMap.get(k).cust; }
+    else y = why(k);
+    out.ent.push({ sec: 'P', tgl: iso(x.tgl), bayar: x.bayar, toko: x.toko || e.toko || '', no: x.mv || k, fk, cust, st, why: y, mv: x.mv || '' });
+  }));
+  const idm = new Map();
+  cekCache.m1.forEach((v, k) => idm.set(v.u.id, { k, st: 'cash' }));
+  cekCache.m2.forEach((v, k) => idm.set(v.u.id, { k, st: 'tempo' }));
+  cekCache.units.forEach(u => {
+    const m = idm.get(u.id), k = m ? m.k : '', f = m ? (m.st === 'cash' ? cMap.get(k) : tMap.get(k)) : null;
+    out.ent.push({ sec: 'D', tgl: iso(u.tgl), bayar: u.bayar, toko: u.toko || '', no: u.fk0, fk: k, cust: f ? f.cust : '', st: m ? m.st : 'none', why: m ? '' : why(u.fk0), mv: '' });
+  });
+  (cekUM.recs || []).forEach(r => out.raw.push({ sec: r.section === 'PIUTANG' ? 'P' : 'D', tgl: iso(r.tanggal_laporan_str), bayar: Number(r.total_bayar) || 0, toko: r.nama_toko || '', no: String(r.no_faktur || '').trim(), hasNo: !!String(r.no_faktur || '').trim() }));
   return out;
 };
 

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cross-check Uang Masuk</title>
+<style>
+:root{--bg:#eef2f7;--card:#fff;--line:#d9e0ea;--text:#1f2937;--mute:#6b7280;--head:#e3e9f1;--blue:#dbe7ff;--hover:#f3f7fd;--pri:#2563eb;--in:#fff;--ok:#166534;--okb:#dcfce7;--bad:#991b1b;--badb:#fee2e2}
+:root[data-theme="dark"]{--bg:#0d1117;--card:#161b22;--line:#30363d;--text:#e6edf3;--mute:#8b949e;--head:#21262d;--blue:#1b3a5e;--hover:#1c2330;--pri:#2f6feb;--in:#0d1117;--ok:#86efac;--okb:#14351f;--bad:#fca5a5;--badb:#3b1414;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:10px 12px 30px;font-size:14px}
+.top{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+.top h1{font-size:1.05rem;margin-right:auto}
+.top .st{font-size:.76rem;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-bottom:10px}
+.f{display:flex;flex-direction:column;gap:3px;font-size:.66rem;color:var(--mute);letter-spacing:.03em}
+.f select{height:34px;min-width:170px;border:1px solid var(--line);border-radius:6px;background:var(--in);color:var(--text);font:inherit;font-size:.86rem;padding:0 10px;cursor:pointer}
+.btn{height:34px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:.84rem;font-weight:600;cursor:pointer}
+.btn:hover{border-color:var(--pri)}
+.btn:disabled{opacity:.6;cursor:wait}
+.err{display:none;background:var(--badb);color:var(--bad);border:1px solid var(--bad);border-radius:8px;padding:8px 12px;margin-bottom:8px;font-size:.84rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.card h2{font-size:.82rem;letter-spacing:.04em;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.card h2:before{content:'';width:4px;height:16px;background:var(--pri);border-radius:2px}
+.card p.nt{font-size:.74rem;color:var(--mute);margin-top:8px;line-height:1.5}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid var(--line);padding:6px 9px;font-size:.84rem}
+th{background:var(--head);font-size:.72rem;text-align:center}
+td.r{text-align:right;font-variant-numeric:tabular-nums}
+td.c{text-align:center}
+tr.tot td{font-weight:800;background:var(--blue)}
+tr.sub td{color:var(--mute)}
+tr.sub td:first-child{padding-left:26px}
+.badge{display:inline-block;padding:2px 10px;border-radius:6px;font-size:.72rem;font-weight:800}
+.badge.ok{background:var(--okb);color:var(--ok)}
+.badge.bad{background:var(--badb);color:var(--bad)}
+.scroll{overflow-x:auto}
+.empty{padding:10px;color:var(--mute);font-size:.84rem}
+.neg{color:var(--bad)}
+</style>
+<script>
+(function(){var t='dark';try{t=localStorage.getItem('um_theme')||localStorage.getItem('theme')||'light';}catch(e){}
+document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');})();
+</script>
+</head>
+<body>
+<div class="top">
+  <h1>✅ Cross-check Uang Masuk ↔ PJvsUM</h1>
+  <span class="st" id="stat">Memuat data…</span>
+  <button class="btn" id="btnRefresh" title="Ambil ulang data dari PJvsUM">⟳ Muat ulang data</button>
+</div>
+<div class="err" id="err"></div>
+<div class="bar">
+  <label class="f">BULAN UANG MASUK<select id="mon"></select></label>
+  <button class="btn" id="btnXls">⬇ Excel</button>
+</div>
+<div id="out"></div>
+
+<script>
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+function pe(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function rp(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+function rps(n) { n = Math.round(Number(n) || 0); return (n < 0 ? '−' : '') + Math.abs(n).toLocaleString('id-ID'); }
+function dmy(iso) { var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : (iso || ''); }
+var BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+function monName(k) { var a = String(k).split('-'); return BLN[+a[1] - 1] + ' ' + a[0]; }
+
+var S = { snap: null, mon: '', R: null };
+var hub = null, hubFresh = false, busy = false, again = false;
+
+function getHub() {
+  if (hub) return Promise.resolve(hub);
+  return new Promise(function (ok, no) {
+    var f = document.createElement('iframe');
+    f.src = 'PJvsUM.html'; f.title = 'sumber data PJvsUM'; f.setAttribute('aria-hidden', 'true');
+    f.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(f);
+    var t0 = Date.now(), iv = setInterval(function () {
+      try {
+        var w = f.contentWindow;
+        if (w && typeof w.getCrosscheckSnapshot === 'function' && w.getCrosscheckSnapshot()) { clearInterval(iv); hub = f; hubFresh = true; ok(f); return; }
+      } catch (e) {}
+      if (Date.now() - t0 > 40000) { clearInterval(iv); f.remove(); no(new Error('PJvsUM.html tidak merespons (pastikan PJvsUM.html versi terbaru ada di folder yang sama)')); }
+    }, 200);
+  });
+}
+async function loadAll() {
+  var f = await getHub(), w = f.contentWindow;
+  if (!hubFresh) await w.reloadAll();
+  hubFresh = false;
+  S.snap = JSON.parse(JSON.stringify(w.getCrosscheckSnapshot()));
+}
+
+/* ===== hitung rekonsiliasi untuk satu bulan ===== */
+function calc(mon) {
+  var sn = S.snap, inM = function (x) { return String(x.tgl).slice(0, 7) === mon; };
+  var R = { mon: mon, umP: 0, umD: 0, P: { tempo: 0, cash: 0, none: 0 }, D: { tempo: 0, cash: 0, none: 0 }, noP: 0, noD: 0, none: [], moved: [], nNoP: 0, nNoD: 0 };
+  sn.raw.filter(inM).forEach(function (r) {
+    if (r.sec === 'P') R.umP += r.bayar; else R.umD += r.bayar;
+    if (!r.hasNo && r.bayar) { if (r.sec === 'P') { R.noP += r.bayar; R.nNoP++; } else { R.noD += r.bayar; R.nNoD++; } R.none.push({ tgl: r.tgl, sec: r.sec, toko: r.toko, no: '(tanpa nomor faktur)', bayar: r.bayar, why: 'Baris UM tidak punya nomor faktur' }); }
+  });
+  sn.ent.filter(inM).forEach(function (e) {
+    var g = e.sec === 'P' ? R.P : R.D; g[e.st] += e.bayar;
+    if (e.st === 'none') R.none.push({ tgl: e.tgl, sec: e.sec, toko: e.toko, no: e.no, bayar: e.bayar, why: e.why });
+    else if ((e.sec === 'P' && e.st === 'cash') || (e.sec === 'D' && e.st === 'tempo')) R.moved.push(e);
+  });
+  R.pjT = R.P.tempo + R.D.tempo;           /* PJvsUM: Piutang Tempo */
+  R.pjC = R.D.cash + R.P.cash;             /* PJvsUM: Cash */
+  R.resP = R.umP - R.P.tempo - R.P.cash - R.P.none - R.noP;   /* selisih yang tidak terklasifikasi */
+  R.resD = R.umD - R.D.tempo - R.D.cash - R.D.none - R.noD;
+  R.none.sort(function (a, b) { return a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : (b.bayar - a.bayar); });
+  R.moved.sort(function (a, b) { return a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : 0; });
+  R.unm = R.P.none + R.D.none + R.noP + R.noD + R.resP + R.resD;
+  R.diff = (R.umP + R.umD) - (R.pjT + R.pjC);
+  S.R = R; return R;
+}
+
+function badge(d) { return Math.abs(d) < 1 ? '<span class="badge ok">✓ SESUAI</span>' : '<span class="badge bad">⚠ SELISIH</span>'; }
+function secName(s) { return s === 'P' ? 'Piutang Tempo' : 'Cash Dropping'; }
+
+function render() {
+  var sn = S.snap, o = $('out');
+  if (!sn.hasUM || !sn.raw.length) { o.innerHTML = '<div class="card empty">Data Uang Masuk belum terbaca. Buka tab <b>UM</b> dan upload Excel Uang Masuk, lalu klik <b>⟳ Muat ulang data</b>.</div>'; return; }
+  var R = calc(S.mon), h = '';
+  /* 1. ringkasan */
+  h += '<div class="card"><h2>RINGKASAN — ' + pe(monName(R.mon).toUpperCase()) + '</h2><div class="scroll"><table><thead><tr><th>Kelompok</th><th>Tab UM</th><th>PJvsUM</th><th>Selisih</th><th>Status</th></tr></thead><tbody>' +
+    '<tr><td>Piutang Tempo</td><td class="r">' + rp(R.umP) + '</td><td class="r">' + rp(R.pjT) + '</td><td class="r">' + rps(R.umP - R.pjT) + '</td><td class="c">' + badge(R.umP - R.pjT) + '</td></tr>' +
+    '<tr><td>Cash Dropping / Cash</td><td class="r">' + rp(R.umD) + '</td><td class="r">' + rp(R.pjC) + '</td><td class="r">' + rps(R.umD - R.pjC) + '</td><td class="c">' + badge(R.umD - R.pjC) + '</td></tr>' +
+    '<tr class="tot"><td>TOTAL UANG MASUK</td><td class="r">' + rp(R.umP + R.umD) + '</td><td class="r">' + rp(R.pjT + R.pjC) + '</td><td class="r">' + rps(R.diff) + '</td><td class="c">' + badge(R.diff) + '</td></tr>' +
+    '</tbody></table></div><p class="nt">Tab UM = jumlah baris uang masuk bulan ini di laporan UM. PJvsUM = uang masuk yang berhasil dipasangkan ke faktur (mode "Bulan = tanggal uang masuk"). Selisih per kelompok bisa saling meniadakan bila uang masuk dicatat di bagian UM yang berbeda dari jenis fakturnya — lihat jembatan di bawah.</p></div>';
+  /* 2. jembatan */
+  function line(lbl, v, sub, sign) { return '<tr class="' + (sub ? 'sub' : '') + '"><td>' + lbl + '</td><td class="r' + (v && sign < 0 ? ' neg' : '') + '">' + (sign < 0 && v ? '−' : (sign > 0 && v ? '+' : '')) + rp(v) + '</td></tr>'; }
+  h += '<div class="card"><h2>JEMBATAN: DARI TAB UM KE PJvsUM</h2><div class="scroll"><table><thead><tr><th>Uraian</th><th>Rp</th></tr></thead><tbody>' +
+    '<tr class="tot"><td>Piutang Tempo — Tab UM</td><td class="r">' + rp(R.umP) + '</td></tr>' +
+    line('Dipakai membayar faktur Cash (dicatat di bagian Piutang UM)', R.P.cash, 1, -1) +
+    line('Tidak ada faktur pasangannya di PJvsUM', R.P.none, 1, -1) +
+    line('Baris tanpa nomor faktur', R.noP, 1, -1) +
+    (Math.abs(R.resP) >= 1 ? line('Lain-lain (belum terklasifikasi)', R.resP, 1, -1) : '') +
+    line('Cash Dropping yang ternyata membayar faktur Tempo', R.D.tempo, 1, 1) +
+    '<tr class="tot"><td>= Piutang Tempo — PJvsUM</td><td class="r">' + rp(R.pjT) + '</td></tr>' +
+    '<tr class="tot"><td>Cash Dropping — Tab UM</td><td class="r">' + rp(R.umD) + '</td></tr>' +
+    line('Dipakai membayar faktur Tempo', R.D.tempo, 1, -1) +
+    line('Tidak ada faktur pasangannya di PJvsUM', R.D.none, 1, -1) +
+    line('Baris tanpa nomor faktur', R.noD, 1, -1) +
+    (Math.abs(R.resD) >= 1 ? line('Lain-lain (belum terklasifikasi)', R.resD, 1, -1) : '') +
+    line('Faktur Cash yang uang masuknya dicatat di bagian Piutang UM', R.P.cash, 1, 1) +
+    '<tr class="tot"><td>= Cash — PJvsUM</td><td class="r">' + rp(R.pjC) + '</td></tr>' +
+    '</tbody></table></div><p class="nt">Dua baris perpindahan (Tempo ↔ Cash) hanya memindahkan angka antar kelompok, total keseluruhan tidak berubah. Yang membuat total berbeda hanya uang masuk <b>tanpa faktur pasangan</b> dan <b>tanpa nomor faktur</b>: Rp ' + rp(R.unm) + '.</p></div>';
+  /* 3. perlu ditindaklanjuti */
+  h += '<div class="card"><h2>PERLU DITINDAKLANJUTI — UANG MASUK TANPA FAKTUR PASANGAN (' + R.none.length + ' baris · Rp ' + rp(R.unm) + ')</h2>';
+  if (!R.none.length) h += '<div class="empty">Semua uang masuk bulan ini sudah berpasangan dengan faktur. 👍</div>';
+  else h += '<div class="scroll"><table><thead><tr><th>Tanggal</th><th>Bagian UM</th><th>Toko (UM)</th><th>No. Faktur di UM</th><th>Nominal</th><th>Kemungkinan sebab</th></tr></thead><tbody>' +
+    R.none.map(function (x) { return '<tr><td class="c">' + dmy(x.tgl) + '</td><td class="c">' + secName(x.sec) + '</td><td>' + pe(x.toko) + '</td><td class="c">' + pe(x.no) + '</td><td class="r">' + rp(x.bayar) + '</td><td>' + pe(x.why) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  h += '</div>';
+  /* 4. berpindah kelompok */
+  h += '<div class="card"><h2>BERPINDAH KELOMPOK (' + R.moved.length + ' baris · Rp ' + rp(R.moved.reduce(function (a, x) { return a + x.bayar; }, 0)) + ')</h2>';
+  if (!R.moved.length) h += '<div class="empty">Tidak ada.</div>';
+  else h += '<div class="scroll"><table><thead><tr><th>Tanggal</th><th>Dicatat di UM sebagai</th><th>Dihitung PJvsUM sebagai</th><th>Toko (UM)</th><th>No. di UM</th><th>Faktur PJ</th><th>Customer (PJ)</th><th>Nominal</th></tr></thead><tbody>' +
+    R.moved.map(function (x) { return '<tr><td class="c">' + dmy(x.tgl) + '</td><td class="c">' + secName(x.sec) + '</td><td class="c">' + (x.sec === 'P' ? 'Cash' : 'Piutang Tempo') + '</td><td>' + pe(x.toko) + '</td><td class="c">' + pe(x.no) + '</td><td class="c">' + pe(x.fk) + '</td><td>' + pe(x.cust) + '</td><td class="r">' + rp(x.bayar) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  h += '</div>';
+  o.innerHTML = h;
+}
+
+function fillMonths() {
+  var sn = S.snap, set = {};
+  sn.raw.concat(sn.ent).forEach(function (x) { var k = String(x.tgl).slice(0, 7); if (/^\d{4}-\d{2}$/.test(k)) set[k] = 1; });
+  var ks = Object.keys(set).sort().reverse(), sel = $('mon');
+  sel.innerHTML = ks.map(function (k) { return '<option value="' + k + '">' + monName(k) + '</option>'; }).join('');
+  if (!S.mon || !set[S.mon]) S.mon = ks[0] || '';
+  sel.value = S.mon;
+}
+
+async function refresh() {
+  if (busy) { again = true; return; }
+  busy = true; $('stat').textContent = 'Mengambil data dari PJvsUM…'; $('err').style.display = 'none';
+  try {
+    await loadAll(); fillMonths(); render();
+    var t = new Date(), sn = S.snap;
+    $('stat').textContent = 'sumber: PJvsUM' + (sn.last ? ' · laporan UM terakhir ' + dmy(sn.last) : '') + ' · diperbarui ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+  } catch (e) {
+    console.error(e); $('stat').textContent = 'Gagal memuat';
+    var b = $('err'); b.style.display = 'block'; b.textContent = 'Gagal mengambil data dari PJvsUM: ' + (e && e.message || e) + '. Pastikan crosscheck.html dan PJvsUM.html berada di folder/alamat yang sama (bukan dibuka lewat file://).';
+  } finally { busy = false; if (again) { again = false; refresh(); } }
+}
+
+/* ===== Excel ===== */
+function loadExcelJS() {
+  if (window.ExcelJS) return Promise.resolve();
+  return new Promise(function (ok, no) {
+    var s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+    s.onload = ok; s.onerror = function () { no(new Error('Library Excel gagal dimuat. Cek koneksi internet.')); };
+    document.head.appendChild(s);
+  });
+}
+async function exportXls() {
+  if (!S.R) { alert('Belum ada data.'); return; }
+  var btn = $('btnXls'), old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
+  try {
+    await loadExcelJS();
+    var R = S.R, N = 8, now = new Date();
+    var cetak = now.toLocaleString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Cross-check');
+    [14, 16, 30, 26, 22, 16, 30, 16].forEach(function (w, i) { ws.getColumn(i + 1).width = w; });
+    var thin = { style: 'thin', color: { argb: 'FF999999' } }, bd = { top: thin, bottom: thin, left: thin, right: thin };
+    var fill = function (c) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: c } }; };
+    function txt(t, bold, size, color) { var r = ws.addRow([t]); ws.mergeCells(r.number, 1, r.number, N); r.getCell(1).font = { bold: !!bold, size: size || 10, color: { argb: color || 'FF000000' } }; return r; }
+    function head(cols) { var r = ws.addRow(cols); r.eachCell(function (c) { c.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; c.fill = fill('FF0D47A1'); c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = bd; }); r.height = 20; return r; }
+    function body(vals, money, bold, bg) { var r = ws.addRow(vals); r.eachCell({ includeEmpty: true }, function (c, i) { c.border = bd; c.font = { size: 10, bold: !!bold }; if (money.indexOf(i) >= 0) { c.numFmt = '#,##0;[Red]-#,##0'; c.alignment = { horizontal: 'right' }; } if (bg) c.fill = fill(bg); }); return r; }
+    txt('CROSS-CHECK UANG MASUK (TAB UM ↔ PJvsUM) — ' + monName(R.mon).toUpperCase(), true, 14);
+    txt('Dicetak: ' + cetak + '   |   Laporan UM terakhir: ' + dmy(S.snap.last) + '   |   Sumber: PJvsUM', false, 10);
+    txt('Status: ' + (Math.abs(R.diff) < 1 ? 'SESUAI' : 'ADA SELISIH Rp ' + rp(R.diff) + ' (uang masuk tanpa faktur pasangan: Rp ' + rp(R.unm) + ')'), true, 10);
+    ws.addRow([]);
+    head(['Kelompok', 'Tab UM', 'PJvsUM', 'Selisih', 'Status']);
+    [['Piutang Tempo', R.umP, R.pjT], ['Cash Dropping / Cash', R.umD, R.pjC], ['TOTAL UANG MASUK', R.umP + R.umD, R.pjT + R.pjC]].forEach(function (a, i) {
+      var d = a[1] - a[2]; body([a[0], a[1], a[2], d, Math.abs(d) < 1 ? 'SESUAI' : 'SELISIH'], [2, 3, 4], i === 2, i === 2 ? 'FFE3F2FD' : null);
+    });
+    ws.addRow([]); txt('JEMBATAN DARI TAB UM KE PJvsUM', true, 11);
+    head(['Uraian', '', '', 'Rp']);
+    function br(lbl, v, bold) { var r = body([lbl, '', '', v], [4], bold, bold ? 'FFE3F2FD' : null); ws.mergeCells(r.number, 1, r.number, 3); }
+    br('Piutang Tempo — Tab UM', R.umP, true);
+    br('  − Dipakai membayar faktur Cash (dicatat di bagian Piutang UM)', -R.P.cash); br('  − Tidak ada faktur pasangannya di PJvsUM', -R.P.none); br('  − Baris tanpa nomor faktur', -R.noP);
+    if (Math.abs(R.resP) >= 1) br('  − Lain-lain (belum terklasifikasi)', -R.resP);
+    br('  + Cash Dropping yang membayar faktur Tempo', R.D.tempo); br('= Piutang Tempo — PJvsUM', R.pjT, true);
+    br('Cash Dropping — Tab UM', R.umD, true);
+    br('  − Dipakai membayar faktur Tempo', -R.D.tempo); br('  − Tidak ada faktur pasangannya di PJvsUM', -R.D.none); br('  − Baris tanpa nomor faktur', -R.noD);
+    if (Math.abs(R.resD) >= 1) br('  − Lain-lain (belum terklasifikasi)', -R.resD);
+    br('  + Faktur Cash yang dicatat di bagian Piutang UM', R.P.cash); br('= Cash — PJvsUM', R.pjC, true);
+    ws.addRow([]); txt('PERLU DITINDAKLANJUTI — UANG MASUK TANPA FAKTUR PASANGAN (' + R.none.length + ' baris)', true, 11);
+    if (R.none.length) {
+      head(['Tanggal', 'Bagian UM', 'Toko (UM)', 'No. Faktur di UM', 'Nominal', 'Kemungkinan sebab']);
+      R.none.forEach(function (x) { var r = body([dmy(x.tgl), secName(x.sec), x.toko, x.no, x.bayar, x.why], [5]); ws.mergeCells(r.number, 6, r.number, N); });
+      body(['TOTAL', '', '', '', R.none.reduce(function (a, x) { return a + x.bayar; }, 0), ''], [5], true, 'FFE3F2FD');
+    } else txt('Tidak ada.', false, 10);
+    ws.addRow([]); txt('BERPINDAH KELOMPOK (' + R.moved.length + ' baris)', true, 11);
+    if (R.moved.length) {
+      head(['Tanggal', 'Dicatat di UM sebagai', 'Toko (UM)', 'No. di UM', 'Faktur PJ', 'Customer (PJ)', 'Dihitung sebagai', 'Nominal']);
+      R.moved.forEach(function (x) { body([dmy(x.tgl), secName(x.sec), x.toko, x.no, x.fk, x.cust, x.sec === 'P' ? 'Cash' : 'Piutang Tempo', x.bayar], [8]); });
+    } else txt('Tidak ada.', false, 10);
+    ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.55, header: 0.25, footer: 0.25 } };
+    ws.headerFooter.oddFooter = '&L&8Cross-check Uang Masuk ' + monName(R.mon) + ' — dicetak ' + cetak + '&R&8Halaman &P dari &N';
+    var buf = await wb.xlsx.writeBuffer();
+    var fname = 'Crosscheck-UM_' + monName(R.mon).replace(/\s+/g, '-') + '_' + now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0') + '.xlsx';
+    var url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    var a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  } catch (e) { console.error(e); alert('Gagal membuat Excel: ' + (e.message || e)); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+
+$('mon').addEventListener('change', function () { S.mon = this.value; render(); });
+$('btnRefresh').addEventListener('click', refresh);
+$('btnXls').addEventListener('click', exportXls);
+try { var bc = new BroadcastChannel('laporan-data'); bc.onmessage = function () { clearTimeout(window._t); window._t = setTimeout(refresh, 1500); }; } catch (e) {}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+refresh();
+</script>
+</body>
+</html>
