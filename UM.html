@@ -597,6 +597,7 @@
         <button class="tab" data-tab="titip" onclick="switchTab('titip')">🤝 TITIP</button>
         <button class="tab" data-tab="piutang" onclick="switchTab('piutang')">Piutang Tempo</button>
         <button class="tab" data-tab="dropping" onclick="switchTab('dropping')">Cash Dropping</button>
+        <button class="tab" data-tab="laporan" onclick="switchTab('laporan')">📋 Laporan Harian</button>
         <!-- Tombol tab manage disembunyikan lewat CSS, tapi tetap ada di HTML untuk logic -->
         <button class="tab" data-tab="manage" onclick="switchTab('manage')">Kelola Bulan</button>
       </div>
@@ -1056,6 +1057,29 @@
         </table>
       </div>
       <div class="pagination" id="droppingPagination"></div>
+    </div>
+
+    <div id="tab-laporan" style="display:none">
+      <div class="section-title">📋 Laporan Harian — Simpan ke Excel</div>
+      <p style="color:var(--muted);font-size:0.85rem;margin-bottom:12px">
+        Simpan satu bulan ke Excel dengan format laporan uang masuk harian: satu sheet per tanggal (Piutang Tempo per sales, Cash Dropping, Total Uang Masuk, kolom tanda tangan). Siap cetak A4 landscape.
+      </p>
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <select id="lhMonth" onchange="lhRender()"></select>
+          <button type="button" class="btn btn-primary btn-sm" onclick="exportLaporanHarianExcel()">📊 Simpan Excel</button>
+          <span id="lhInfo" style="color:var(--muted);font-size:0.78rem"></span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th class="text-left">No</th><th class="text-left">Tanggal</th><th>Faktur Piutang</th><th>Faktur Dropping</th>
+            <th>Minyak Cash</th><th>Minyak TF</th><th>Rupa Cash</th><th>Rupa TF</th><th>Total</th>
+          </tr></thead>
+          <tbody id="lhBody"></tbody>
+        </table>
+      </div>
     </div>
 
     <div id="tab-manage" style="display:none">
@@ -4899,5 +4923,326 @@ function toggleMenu(e) {
     }
   </script>
 
+  <script>
+    // ===================== TAB BARU: LAPORAN HARIAN (Excel mirip format laporan) =====================
+    // Murni data → worksheet (tanpa akses DOM). Satu sheet per hari, format mengikuti
+    // "LAPORAN UANG MASUK HARIAN": Piutang Tempo per sales, Cash Dropping, total uang masuk, tanda tangan.
+    const LH_HARI = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU'];
+    const LH_BULAN = ['', 'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
+    const LH_FMT_ACC = '_(* #,##0_);_(* \\(#,##0\\);_(* "-"_);_(@_)';
+    const LH_FMT_RP = '_-[$Rp-3809]* #,##0_-;\\-[$Rp-3809]* #,##0_-;_-[$Rp-3809]* "-"??_-;_-@_-';
+    const LH_COL = { head: 'F8CBAD', gold: 'FFC000', blue: 'CCD4DE' };
+
+    function lhParseDate(s) {
+      const m = String(s == null ? '' : s).trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+      if (!m) return null;
+      let d = +m[1], mo = +m[2], y = +m[3];
+      if (m[3].length === 2) y += 2000;
+      if (d < 1 || d > 31 || mo < 1 || mo > 12 || y < 2000 || y > 2100) return null;
+      return Date.UTC(y, mo - 1, d) / 86400000 + 25569;
+    }
+
+    function lhBuildDaySheet(XL, day, ym, ketOf) {
+      const [yy, mm] = ym.split('-').map(Number);
+      const dd = parseInt(String(day.tgl).split('-')[0], 10) || 1;
+      const dow = LH_HARI[new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay()];
+      const tglLabel = `${dow} ${String(dd).padStart(2, '0')}/${String(mm).padStart(2, '0')}/${yy}`;
+
+      const ws = {}, merges = [], rowsH = [];
+      let maxR = 1, maxC = 1;
+      const thin = { style: 'thin', color: { rgb: '000000' } };
+      const BORDER = { top: thin, bottom: thin, left: thin, right: thin };
+      const ci = L => L.charCodeAt(0) - 65;
+      const addr = (r, c) => XL.utils.encode_cell({ r: r - 1, c });
+
+      function sty(o) {
+        o = o || {};
+        const s = { font: { name: 'Calibri', sz: o.sz || 11, bold: !!o.b } };
+        if (o.fill) s.fill = { patternType: 'solid', fgColor: { rgb: o.fill } };
+        if (o.border) s.border = BORDER;
+        if (o.h || o.v || o.wrap) s.alignment = { horizontal: o.h, vertical: o.v || 'center', wrapText: !!o.wrap };
+        if (o.z) s.numFmt = o.z;
+        return s;
+      }
+      function put(r, c, v, o) {
+        const cell = { s: sty(o) };
+        if (o && o.f) { cell.t = 'n'; cell.f = o.f; cell.v = v; }
+        else if (typeof v === 'number') { cell.t = 'n'; cell.v = v; }
+        else { cell.t = 's'; cell.v = v == null ? '' : String(v); }
+        ws[addr(r, c)] = cell;
+        if (r > maxR) maxR = r; if (c > maxC) maxC = c;
+      }
+      function box(r1, c1, r2, c2, o) {   // isi seluruh sel dalam area (supaya border/fill merge tampil)
+        for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) if (!ws[addr(r, c)]) put(r, c, '', o);
+      }
+      function merge(r1, c1, r2, c2) { merges.push({ s: { r: r1 - 1, c: c1 }, e: { r: r2 - 1, c: c2 } }); }
+      function mput(r1, c1, r2, c2, v, o) { put(r1, c1, v, o); box(r1, c1, r2, c2, o); merge(r1, c1, r2, c2); }
+      const H12 = { b: 1, sz: 12, fill: LH_COL.head, border: 1, h: 'center', v: 'center' };
+
+      // ---- judul ----
+      put(2, ci('B'), 'LAPORAN UANG MASUK HARIAN', { b: 1 });
+      mput(3, ci('B'), 3, ci('D'), 'MINYAK & RUPA-RUPA', { b: 1, h: 'left' });
+      mput(4, ci('L'), 4, ci('O'), tglLabel, { b: 1, h: 'center' });
+
+      function header(r, kind) {
+        const p = kind === 'P';
+        const lab = ['NO', p ? 'SALES' : 'DROPPING/SALES', 'NO FAKTUR', 'NAMA TOKO', 'ALAMAT', 'TGL FAKTUR', 'JT', p ? 'TAGIHAN' : 'NOMINAL FAKTUR'];
+        lab.forEach((t, i) => { mput(r, 1 + i, r + 1, 1 + i, t, H12); put(r + 2, 1 + i, '', H12); });
+        mput(r, ci('J'), r, ci('N'), 'PEMBAYARAN', H12);
+        mput(r + 1, ci('J'), r + 1, ci('K'), 'MINYAK', { b: 1, sz: 12, fill: LH_COL.gold, border: 1, h: 'center' });
+        mput(r + 1, ci('L'), r + 1, ci('M'), 'RUPA-RUPA', { b: 1, sz: 12, fill: LH_COL.blue, border: 1, h: 'center' });
+        put(r + 1, ci('N'), 'KET', H12); put(r + 2, ci('N'), '', H12);
+        mput(r, ci('O'), r + 1, ci('O'), 'TOTAL', H12); put(r + 2, ci('O'), '', H12);
+        const tf = p ? 'TRANSFER/BG' : 'TRANSFER';
+        put(r + 2, ci('J'), 'CASH', { b: 1, sz: 12, fill: LH_COL.gold, border: 1, h: 'center' });
+        put(r + 2, ci('K'), tf, { b: 1, sz: 12, fill: LH_COL.gold, border: 1, h: 'center' });
+        put(r + 2, ci('L'), 'CASH', { b: 1, sz: 12, fill: LH_COL.blue, border: 1, h: 'center' });
+        put(r + 2, ci('M'), tf, { b: 1, sz: 12, fill: LH_COL.blue, border: 1, h: 'center' });
+        for (let k = 0; k < 3; k++) rowsH[r + k - 1] = 15.75;
+      }
+
+      function dataRow(r, no, salesLbl, x) {
+        const B = { border: 1 };
+        put(r, ci('B'), no, { sz: 10, border: 1, h: 'center' });
+        put(r, ci('C'), salesLbl || '', { b: 1, border: 1, h: 'left' });
+        if (!x) {
+          for (const L of 'DEFGHI') put(r, ci(L), '', B);
+          put(r, ci('J'), '', { border: 1, fill: LH_COL.gold }); put(r, ci('K'), '', { border: 1, fill: LH_COL.gold });
+          put(r, ci('L'), '', { border: 1, fill: LH_COL.blue }); put(r, ci('M'), '', { border: 1, fill: LH_COL.blue });
+          put(r, ci('N'), '', B); put(r, ci('O'), '', B);
+          return;
+        }
+        put(r, ci('D'), x.faktur || '', { border: 1, h: 'left' });
+        put(r, ci('E'), x.toko || '', B);
+        put(r, ci('F'), x.alamat || '', B);
+        [['G', x.tglFaktur], ['H', x.jt]].forEach(([L, s]) => {
+          const ser = lhParseDate(s);
+          if (ser != null) put(r, ci(L), ser, { border: 1, h: 'center', z: 'dd/mm/yyyy' });
+          else put(r, ci(L), s || '', { border: 1, h: 'center' });
+        });
+        const pay = (x.mCash || 0) + (x.mTf || 0) + (x.rCash || 0) + (x.rTf || 0);
+        const tag = x.tagihan || pay;
+        put(r, ci('I'), tag || '', { border: 1, z: LH_FMT_ACC });
+        [['J', x.mCash, LH_COL.gold], ['K', x.mTf, LH_COL.gold], ['L', x.rCash, LH_COL.blue], ['M', x.rTf, LH_COL.blue]].forEach(([L, v, f]) => {
+          put(r, ci(L), v ? v : '', { border: 1, fill: f, z: LH_FMT_ACC });
+        });
+        put(r, ci('N'), ketOf(x) || '', { border: 1, h: 'center' });
+        put(r, ci('O'), '', B);
+      }
+
+      const sum4 = rows => rows.reduce((a, x) => { a[0] += x.mCash || 0; a[1] += x.mTf || 0; a[2] += x.rCash || 0; a[3] += x.rTf || 0; return a; }, [0, 0, 0, 0]);
+
+      function totalRow(r, r1, r2, vals) {   // baris TOTAL satu blok (rumus SUM)
+        mput(r, ci('B'), r, ci('I'), 'TOTAL', { b: 1, fill: LH_COL.head, border: 1, h: 'center' });
+        'JKLM'.split('').forEach((L, i) => put(r, ci(L), vals[i], {
+          b: 1, border: 1, fill: i < 2 ? LH_COL.gold : LH_COL.blue, z: LH_FMT_RP, f: `SUM(${L}${r1}:${L}${r2})`
+        }));
+        put(r, ci('N'), '', { border: 1 });
+        put(r, ci('O'), vals[0] + vals[1] + vals[2] + vals[3], { b: 1, border: 1, fill: LH_COL.head, z: LH_FMT_RP, f: `J${r}+K${r}+L${r}+M${r}` });
+        rowsH[r - 1] = 15.75;
+      }
+
+      function sumRow(r, label, c1, c2, refs, vals) {   // baris ringkasan (jumlah dari beberapa TOTAL)
+        mput(r, ci(c1), r, ci(c2), label, { b: 1, fill: LH_COL.head, border: 1, h: 'center' });
+        'JKLM'.split('').forEach((L, i) => put(r, ci(L), vals[i], {
+          b: 1, border: 1, fill: i < 2 ? LH_COL.gold : LH_COL.blue, z: LH_FMT_RP, f: refs.map(x => L + x).join('+')
+        }));
+        put(r, ci('O'), vals[0] + vals[1] + vals[2] + vals[3], { b: 1, border: 1, fill: LH_COL.head, z: LH_FMT_RP, f: `J${r}+K${r}+L${r}+M${r}` });
+        rowsH[r - 1] = 15.75;
+      }
+
+      const txns = day.txns || [];
+      const piutang = txns.filter(x => x.section === 'PIUTANG');
+      const dropping = txns.filter(x => x.section !== 'PIUTANG');
+
+      // ---- PIUTANG TEMPO ----
+      let r = 5;
+      mput(r, ci('B'), r, ci('D'), 'PIUTANG TEMPO', { b: 1, h: 'left' });
+      header(6, 'P');
+      r = 9;
+      // kelompokkan per sales (berurutan); nama sales hanya di baris pertama kelompok
+      const groups = [];
+      piutang.forEach(x => {
+        const s = (x.sales || '').trim();
+        const g = groups[groups.length - 1];
+        if (g && g.sales === s) g.rows.push(x); else groups.push({ sales: s, rows: [x] });
+      });
+      if (!groups.length) groups.push({ sales: '', rows: [] });
+      const pTotRows = [], pTotVals = [];
+      groups.forEach(g => {
+        const r1 = r;
+        const rowsG = g.rows.length ? g.rows : [null];
+        rowsG.forEach((x, i) => { dataRow(r, i + 1, i === 0 ? g.sales : '', x); r++; });
+        const v = sum4(g.rows);
+        totalRow(r, r1, r - 1, v);
+        pTotRows.push(r); pTotVals.push(v);
+        r += 2;   // satu baris kosong pemisah
+      });
+      r += 1;     // total 2 baris kosong sebelum ringkasan (sama seperti format asli)
+      const pAll = [0, 1, 2, 3].map(i => pTotVals.reduce((a, v) => a + v[i], 0));
+      const rowUMP = r;
+      sumRow(r, 'UANG MASUK DARI PIUTANG', 'G', 'I', pTotRows, pAll);
+      r += 2;
+
+      // ---- CASH DROPPING ----
+      mput(r, ci('B'), r, ci('D'), 'CASH DROPPING', { b: 1, h: 'left' });
+      r++;
+      header(r, 'D');
+      r += 3;
+      const dBlocks = [];
+      const blk1 = dropping.length ? dropping : [];
+      const n1 = Math.max(10, blk1.length);
+      let b1 = r;
+      for (let i = 0; i < n1; i++) { const x = blk1[i] || null; dataRow(r, i + 1, x ? (x.sales || '') : '', x); r++; }
+      const v1 = sum4(blk1);
+      totalRow(r, b1, r - 1, v1); dBlocks.push({ row: r, v: v1 }); r += 2;
+      let b2 = r;
+      for (let i = 0; i < 10; i++) { dataRow(r, i + 1, '', null); r++; }
+      totalRow(r, b2, r - 1, [0, 0, 0, 0]); dBlocks.push({ row: r, v: [0, 0, 0, 0] }); r += 2;
+      const dAll = [0, 1, 2, 3].map(i => dBlocks.reduce((a, b) => a + b.v[i], 0));
+      const rowUMC = r;
+      sumRow(r, 'UANG MASUK CASH', 'H', 'I', dBlocks.map(b => b.row), dAll);
+      r += 2;
+
+      // ---- TOTAL UANG MASUK ----
+      const rT = r;
+      mput(rT, ci('H'), rT + 2, ci('I'), 'TOTAL UANG MASUK', { b: 1, fill: LH_COL.head, border: 1, h: 'center' });
+      mput(rT, ci('J'), rT, ci('K'), 'MINYAK', { b: 1, fill: LH_COL.gold, border: 1, h: 'center' });
+      mput(rT, ci('L'), rT, ci('M'), 'RUPA-RUPA', { b: 1, fill: LH_COL.blue, border: 1, h: 'center' });
+      mput(rT, ci('O'), rT + 2, ci('O'), '', { b: 1, fill: LH_COL.head, border: 1 });
+      ['CASH', 'TRANSFER', 'CASH', 'TRANSFER'].forEach((t, i) => put(rT + 1, ci('JKLM'[i]), t, { b: 1, border: 1, fill: i < 2 ? LH_COL.gold : LH_COL.blue, h: 'center' }));
+      const grand = [0, 1, 2, 3].map(i => pAll[i] + dAll[i]);
+      'JKLM'.split('').forEach((L, i) => put(rT + 2, ci(L), grand[i], {
+        b: 1, border: 1, fill: i < 2 ? LH_COL.gold : LH_COL.blue, z: LH_FMT_RP, f: `${L}${rowUMP}+${L}${rowUMC}`
+      }));
+      [0, 1, 2].forEach(k => rowsH[rT - 1 + k] = 15.75);
+      const rC = rT + 4;
+      mput(rC, ci('L'), rC, ci('M'), 'TOTAL CASH', { b: 1, fill: LH_COL.head, border: 1, h: 'center' });
+      mput(rC + 1, ci('L'), rC + 1, ci('M'), 'TOTAL TRANSFER', { b: 1, fill: LH_COL.head, border: 1, h: 'center' });
+      const tCash = grand[0] + grand[2], tTf = grand[1] + grand[3];
+      put(rC, ci('N'), tCash, { b: 1, fill: LH_COL.head, border: 1, z: LH_FMT_RP, f: `J${rT + 2}+L${rT + 2}` });
+      put(rC + 1, ci('N'), tTf, { b: 1, fill: LH_COL.head, border: 1, z: LH_FMT_RP, f: `K${rT + 2}+M${rT + 2}` });
+      mput(rC, ci('O'), rC + 1, ci('O'), tCash + tTf, { b: 1, fill: LH_COL.head, border: 1, z: LH_FMT_RP, f: `N${rC}+N${rC + 1}` });
+      rowsH[rC - 1] = 18.75; rowsH[rC] = 18.75;
+
+      // ---- TANDA TANGAN ----
+      const rS = rC + 3;
+      put(rS, ci('D'), 'MENGETAHUI', { b: 1 });
+      [['D', 'ADMIN'], ['F', 'SUPERVISOR'], ['H', 'HEAD OFFICE'], ['J', 'OWNER']].forEach(([L, t]) => {
+        put(rS + 2, ci(L), t, { b: 1, h: 'center' });
+        put(rS + 6, ci(L), '(                         )', { b: 1, h: 'center' });
+      });
+
+      // ---- finalisasi sheet ----
+      ws['!ref'] = XL.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: maxR - 1, c: maxC } });
+      ws['!merges'] = merges;
+      ws['!cols'] = [2.14, 4.29, 16, 17, 22, 27, 12.71, 12.71, 19.14, 16.57, 17.43, 15.57, 17.57, 22.29, 22.14].map(w => ({ wch: w }));
+      ws['!rows'] = rowsH.map(h => h ? { hpt: h } : undefined);
+      ws['!margins'] = { left: 0.25, right: 0.25, top: 0.3, bottom: 0.3, header: 0.1, footer: 0.1 };
+      return { ws, lastRow: rS + 6, totals: { pAll, dAll, grand, tCash, tTf } };
+    }
+
+    // Pengaturan cetak tiap sheet (library tidak menulisnya): A4 landscape, muat 1 halaman lebar, rata tengah.
+    async function lhPatchPrint(bytes) {
+      const JSZip = await ensureJSZip();
+      const zip = await JSZip.loadAsync(bytes);
+      const names = Object.keys(zip.files).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+      for (const n of names) {
+        let x = await zip.file(n).async('string');
+        if (!x.includes('<sheetPr')) x = x.replace('<dimension', '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension');
+        x = x.replace(/<pageMargins[^>]*\/>/, m => '<printOptions horizontalCentered="1"/>' + m +
+          '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>');
+        zip.file(n, x);
+      }
+      return await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+    }
+
+    function lhMonthLabel(ym) { const [y, m] = String(ym).split('-').map(Number); return `${LH_BULAN[m] || m} ${y}`; }
+
+    function lhFillMonths() {
+      const sel = document.getElementById('lhMonth');
+      if (!sel) return;
+      const keys = monthKeys();
+      const prev = sel.value;
+      sel.innerHTML = keys.map(k => `<option value="${esc(k)}">${esc((store[k] && store[k].label) || k)}</option>`).join('');
+      if (prev && keys.includes(prev)) sel.value = prev;
+      else if (keys.length) sel.value = keys[keys.length - 1];
+    }
+
+    async function lhRender() {
+      lhFillMonths();
+      const sel = document.getElementById('lhMonth'), body = document.getElementById('lhBody'), info = document.getElementById('lhInfo');
+      if (!sel || !body) return;
+      const key = sel.value;
+      if (!key || !store[key]) {
+        body.innerHTML = '<tr><td colspan="9" class="empty">Belum ada data bulan. Upload Excel laporan harian dulu.</td></tr>';
+        if (info) info.textContent = '';
+        return;
+      }
+      await ensureMonthLoaded(key);
+      const days = (store[key].days || []).slice().sort((a, b) => String(a.tgl).localeCompare(String(b.tgl)));
+      let tot = 0, nf = 0;
+      body.innerHTML = days.map((d, i) => {
+        const tx = d.txns || [];
+        const np = tx.filter(x => x.section === 'PIUTANG').length, nd = tx.length - np;
+        const g = (d.mc || 0) + (d.mt || 0) + (d.rc || 0) + (d.rt || 0);
+        tot += g; nf += tx.length;
+        return `<tr><td class="text-left">${i + 1}</td><td class="text-left">${esc(d.tgl)}</td><td>${fmt(np)}</td><td>${fmt(nd)}</td>` +
+          `<td>${fmtCell(d.mc || 0)}</td><td>${fmtCell(d.mt || 0)}</td><td>${fmtCell(d.rc || 0)}</td><td>${fmtCell(d.rt || 0)}</td><td><b>${fmtCell(g)}</b></td></tr>`;
+      }).join('') + `<tr class="total-row"><td></td><td class="text-left">TOTAL</td><td colspan="6"></td><td>${fmtCell(tot)}</td></tr>`;
+      if (info) info.textContent = `${days.length} sheet (satu per tanggal) · ${fmt(nf)} faktur · ${lhMonthLabel(key)}`;
+    }
+
+    async function exportLaporanHarianExcel() {
+      const key = document.getElementById('lhMonth')?.value;
+      if (!key || !store[key]) { toast('Pilih bulan yang akan disimpan dulu.', 'error'); return; }
+      const loaded = await ensureMonthLoaded(key);
+      if (!loaded) { toast('Gagal memuat data bulan ini dari storage. Coba reload halaman.', 'error'); return; }
+      let XL;
+      try { XL = await ensureXLSXStyle(); }
+      catch (e) { toast(e.message || 'Gagal memuat library Excel', 'error'); return; }
+      const days = (store[key].days || []).slice().sort((a, b) => String(a.tgl).localeCompare(String(b.tgl)));
+      if (!days.length) { toast('Bulan ini belum punya data harian.', 'error'); return; }
+      const wb = XL.utils.book_new(), names = [];
+      let nf = 0;
+      days.forEach((d, i) => {
+        const nm = String(d.tgl).replace(/[\\\/\?\*\[\]:]/g, '-').slice(0, 31);
+        const { ws, lastRow } = lhBuildDaySheet(XL, d, key, x => getDisplayKet(x) || x.ket || '');
+        XL.utils.book_append_sheet(wb, ws, nm);
+        names.push({ Name: '_xlnm.Print_Area', Ref: `'${nm}'!$B$2:$O$${lastRow}`, Sheet: i });
+        nf += (d.txns || []).length;
+      });
+      wb.Workbook = { Names: names };
+      let bytes = XL.write(wb, { bookType: 'xlsx', type: 'array' });
+      let printOk = true;
+      try { bytes = await lhPatchPrint(bytes); } catch (e) { printOk = false; }
+      const [yy, mm] = key.split('-').map(Number);
+      const fname = `LAPORAN_UANG_MASUK_HARIAN_${LH_BULAN[mm] || mm}_${yy}.xlsx`;
+      const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = fname;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast(`Excel diunduh: ${days.length} sheet, ${fmt(nf)} faktur` + (printOk ? '' : ' (atur Landscape + Fit to 1 page wide sebelum cetak)'));
+    }
+
+    // Sambungkan tab baru ke switchTab tanpa mengubah fungsi aslinya
+    (function () {
+      const orig = window.switchTab;
+      const OTHERS = ['dashboard', 'detail', 'rincian', 'minyak', 'rupa', 'titip', 'piutang', 'dropping', 'manage'];
+      window.switchTab = async function (name) {
+        const lh = document.getElementById('tab-laporan');
+        if (name === 'laporan' && lh && !document.documentElement.classList.contains('titip-only')) {
+          document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'laporan'));
+          OTHERS.forEach(t => { const el = document.getElementById('tab-' + t); if (el) el.style.display = 'none'; });
+          lh.style.display = 'block';
+          await lhRender();
+          return;
+        }
+        if (lh) lh.style.display = 'none';
+        return orig.apply(this, arguments);
+      };
+    })();
+  </script>
 <script src="backup.js"></script>
 </body></html>
