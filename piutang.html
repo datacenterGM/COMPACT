@@ -20,6 +20,15 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--
 .f input,.f select{height:34px;border:1px solid var(--line);border-radius:6px;background:var(--in);color:var(--text);font:inherit;font-size:.86rem;padding:0 10px;outline:none}
 .inwrap input{width:100%;padding-right:30px;border-color:var(--pri);box-shadow:0 0 0 1px var(--pri) inset}
 .f select{min-width:120px;cursor:pointer}
+.msw{position:relative}
+.msbtn{height:34px;min-width:150px;max-width:260px;border:1px solid var(--line);border-radius:6px;background:var(--in);color:var(--text);font:inherit;font-size:.86rem;padding:0 28px 0 10px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.msbtn::after{content:'';position:absolute;right:10px;top:50%;width:6px;height:6px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:translateY(-70%) rotate(45deg)}
+.mspanel{position:absolute;top:100%;left:0;margin-top:3px;min-width:100%;width:max-content;max-height:320px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:50;padding:4px}
+.mspanel[hidden]{display:none}
+.mspanel label{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:6px;font-size:.86rem;color:var(--text);letter-spacing:0;cursor:pointer;white-space:nowrap}
+.mspanel label:hover{background:var(--hover)}
+.mspanel label.all{border-bottom:1px solid var(--line);border-radius:6px 6px 0 0;font-weight:600;margin-bottom:3px}
+.mspanel input{width:16px;height:16px;accent-color:var(--pri);cursor:pointer;margin:0}
 #ptQx{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mute);font-size:.95rem;cursor:pointer;padding:2px 5px;display:none}
 .btn{height:34px;padding:0 16px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--mute);font:inherit;font-size:.86rem;font-weight:600;cursor:pointer;white-space:nowrap}
 .btn:hover{background:var(--hover);color:var(--text)}
@@ -107,7 +116,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   <label class="f">K PRODUK<select id="ptKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA2">Rupa2</option><option value="CAMPUR">Campur</option></select></label>
   <label class="f">STATUS<select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="LUNAS">Lunas</option></select></label>
   <label class="f">UMUR<select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="2">OD ≥ 1 bulan (30+ hari)</option></select></label>
-  <label class="f">BULAN FAKTUR<select id="ptMon"><option value="">Semua Bulan</option></select></label>
+  <div class="f msw" id="ptMonW">BULAN FAKTUR<button type="button" class="msbtn" id="ptMonBtn">Semua Bulan</button><div class="mspanel" id="ptMon" hidden></div></div>
   <button class="btn" id="ptReset">✕ Reset</button>
   <button class="btn" id="ptXls">⬇ Excel</button>
 </div>
@@ -246,16 +255,31 @@ function fillSelects() {
   var arr = Array.from(m.entries()).sort(function (a, b) { return a[1].localeCompare(b[1], 'id'); });
   s.innerHTML = '<option value="">Semua Sales</option>' + arr.map(function (e) { return '<option value="' + pe(e[0]) + '">' + pe(e[1]) + '</option>'; }).join('');
   s.value = m.has(cs) ? cs : '';
-  var mo = $('ptMon'), cm = mo.value, ks = Array.from(new Set(S.recs.map(function (r) { return r.mk; }).filter(Boolean))).sort().reverse();
-  mo.innerHTML = '<option value="">Semua Bulan</option>' + ks.map(function (k) { return '<option value="' + k + '">' + monLabel(k) + '</option>'; }).join('');
-  mo.value = ks.indexOf(cm) >= 0 ? cm : '';
+  var ks = Array.from(new Set(S.recs.map(function (r) { return r.mk; }).filter(Boolean))).sort().reverse();
+  MON = MON.filter(function (k) { return ks.indexOf(k) >= 0; });
+  $('ptMon').innerHTML = '<label class="all"><input type="checkbox" data-all="1"> Semua Bulan</label>' +
+    ks.map(function (k) { return '<label><input type="checkbox" value="' + k + '"> ' + monLabel(k) + '</label>'; }).join('');
+  syncMon();
+}
+var MON = [];
+function monText() {
+  if (!MON.length) return 'Semua Bulan';
+  var a = MON.slice().sort().reverse().map(monLabel);
+  return a.length <= 2 ? a.join(', ') : a.length + ' bulan dipilih';
+}
+function syncMon() {
+  var cbs = $('ptMon').querySelectorAll('input[value]'), all = $('ptMon').querySelector('input[data-all]');
+  Array.prototype.forEach.call(cbs, function (c) { c.checked = MON.indexOf(c.value) >= 0; });
+  if (all) all.checked = !MON.length;
+  $('ptMonBtn').textContent = monText();
+  $('ptMonBtn').title = MON.length ? MON.slice().sort().reverse().map(monLabel).join(', ') : '';
 }
 
 function filtered() {
-  var q = $('ptQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ptSales').value, mo = $('ptMon').value, ag = $('ptAge').value, kt = $('ptKat').value, st = $('ptSt').value;
+  var q = $('ptQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ptSales').value, ag = $('ptAge').value, kt = $('ptKat').value, st = $('ptSt').value;
   var rows = S.recs.filter(function (r) {
     if (sl && r.sales.toUpperCase() !== sl) return false;
-    if (mo && r.mk !== mo) return false;
+    if (MON.length && MON.indexOf(r.mk) < 0) return false;
     if (kt && r.kat !== kt) return false;
     if (st && r.st !== st) return false;
     if (ag === '0' && r.b !== 0) return false;
@@ -335,7 +359,7 @@ async function exportXls() {
     if (stv) fl.push('Status: ' + stv);
     if (selTxt('ptAge')) fl.push('Umur: ' + selTxt('ptAge'));
     if (q) fl.push('Cari: "' + q + '"');
-    var bulan = selTxt('ptMon') || 'Semua Bulan';
+    var bulan = MON.length ? MON.slice().sort().map(monLabel).join(', ') : 'Semua Bulan';
     var now = new Date(), cetak = now.toLocaleString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     var tot = 0, totF = 0, totP = 0, T = [0, 0, 0];
     rows.forEach(function (r) { tot += r.sisa; totF += r.awal; totP += r.paid; T[r.b] += r.sisa; });
@@ -454,8 +478,21 @@ async function refresh() {
 var _t;
 $('ptQ').addEventListener('input', function () { clearTimeout(_t); _t = setTimeout(function () { lim = LIM; render(); }, 200); });
 $('ptQx').addEventListener('click', function () { $('ptQ').value = ''; lim = LIM; render(); $('ptQ').focus(); });
-['ptSales', 'ptMon', 'ptAge', 'ptKat', 'ptSt'].forEach(function (id) { $(id).addEventListener('change', function () { lim = LIM; render(); }); });
-$('ptReset').addEventListener('click', function () { ['ptQ', 'ptSales', 'ptMon', 'ptAge', 'ptKat', 'ptSt'].forEach(function (id) { $(id).value = ''; }); lim = LIM; render(); });
+['ptSales', 'ptAge', 'ptKat', 'ptSt'].forEach(function (id) { $(id).addEventListener('change', function () { lim = LIM; render(); }); });
+$('ptReset').addEventListener('click', function () { ['ptQ', 'ptSales', 'ptAge', 'ptKat', 'ptSt'].forEach(function (id) { $(id).value = ''; }); MON = []; syncMon(); lim = LIM; render(); });
+$('ptMonBtn').addEventListener('click', function (e) { e.stopPropagation(); $('ptMon').hidden = !$('ptMon').hidden; });
+$('ptMon').addEventListener('click', function (e) { e.stopPropagation(); });
+$('ptMon').addEventListener('change', function (e) {
+  var t = e.target;
+  if (t.getAttribute('data-all')) MON = [];
+  else {
+    var k = t.value, i = MON.indexOf(k);
+    if (t.checked && i < 0) MON.push(k); else if (!t.checked && i >= 0) MON.splice(i, 1);
+  }
+  syncMon(); lim = LIM; render();
+});
+document.addEventListener('click', function () { $('ptMon').hidden = true; });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('ptMon').hidden = true; });
 $('ptXls').addEventListener('click', exportXls);
 $('btnRefresh').addEventListener('click', refresh);
 $('ptBody').addEventListener('click', function (e) {
