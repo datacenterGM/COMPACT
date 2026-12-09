@@ -1462,6 +1462,22 @@ function buildUMWorkbook(ExcelJS, c) {
   });
 })();
 
+/* ===== Jembatan untuk tab PIUTANG (piutang.html) =====
+   Daftar SEMUA faktur Tempo + pembayarannya, memakai mesin pencocokan di atas (sama persis dengan tampilan Penjualan Tempo di sini),
+   tidak terpengaruh filter bulan / sales / pencarian yang sedang dipilih. */
+window.getPiutangSnapshot = function () {
+  if (!loaded) return null;
+  const out = { nSales: allData.length, hasUM: !!cekUM, last: cekUM ? cekUM.last : '', moved: (cekUM && cekUM.moved) ? cekUM.moved.length : 0, rows: [] };
+  if (!allData.length || !cekUM) return out;
+  const list = buildFakturRows('TEMPO', allData.filter(isTempo), false);
+  out.rows = list.map(e => ({
+    k: e.k, tgl: e.Tanggal, tk: e.tk, no: e.no, cust: e.cust, sales: e.sales, alamat: e.alamat, kd: e.kd,
+    mny: !!e.mny, oth: !!e.oth, tot: e.tot, paid: e.paid || 0, sisa: e.sisa || 0, flag: e.flag || '', ket: e.ket || '', detail: e.detail || '',
+    pays: (e.pays || []).map(x => ({ tgl: x.tgl, bayar: x.bayar }))
+  }));
+  return out;
+};
+
 syncBasis();
 reloadAll();
 </script>
