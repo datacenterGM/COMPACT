@@ -296,7 +296,10 @@ async function exportXls() {
   var btn = $('ptXls'), old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
   try {
     await loadExcelJS();
-    var rows = S.view, N = 21, HR = 7;
+    var rows = S.view, HR = 7;
+    /* kolom Pembayaran hanya ikut diunduh bila ada pembayaran; jumlah blok = pembayaran terbanyak pada data yang tampil (maks. 3) */
+    var nb = 0; rows.forEach(function (r) { nb = Math.max(nb, r.p3 ? 3 : (r.p2 ? 2 : (r.p1 ? 1 : 0))); });
+    var HH = nb ? 2 : 1, PS = 10, ST = PS + 3 * nb, KT = ST + 1, KD = ST + 2, N = KD;
     var stv = selTxt('ptSt'), q = $('ptQ').value.trim();
     var judul = 'LAPORAN PIUTANG TEMPO PER FAKTUR' + (stv ? ' — ' + stv.toUpperCase() : '');
     var fl = [];
@@ -311,7 +314,9 @@ async function exportXls() {
     rows.forEach(function (r) { tot += r.sisa; totF += r.awal; T[r.b] += r.sisa; });
 
     var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Piutang');
-    var W = [11, 11, 6, 13, 18, 11, 14, 30, 30, 11, 13, 13, 11, 13, 13, 11, 13, 13, 14, 46, 14];
+    var W = [11, 11, 6, 13, 18, 11, 14, 30, 30];
+    for (var bi = 0; bi < nb; bi++) W.push(11, 13, 13);
+    W.push(14, 46, 14);
     ws.columns = W.map(function (w) { return { width: w }; });
     var thin = function (c) { return { style: 'thin', color: { argb: c } }; };
     var fill = function (c) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: c } }; };
@@ -326,32 +331,40 @@ async function exportXls() {
     line(5, 'Sumber: PJvsUM (pencocokan Penjualan Tempo ↔ Uang Masuk).   OD = hari sejak tgl faktur.  Merah = OD ≥ 1 bulan  |  Kuning = lewat jatuh tempo, OD < 1 bulan  |  Biru = titip (sudah dibayar sebagian)  |  Hijau = lunas.', false, 9, 'FF555555');
     ws.getRow(6).height = 6;
 
-    var H1 = ['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat', 'Pembayaran', '', '', '', '', '', '', '', '', 'Status', 'Keterangan', 'Kd Customer'];
-    var H2 = ['', '', '', '', '', '', '', '', '', 'Tgl Bayar 1', 'Nominal', 'Sisa', 'Tgl Bayar 2', 'Nominal', 'Sisa', 'Tgl Bayar 3', 'Nominal', 'Sisa', '', '', ''];
-    var r1 = ws.getRow(HR), r2 = ws.getRow(HR + 1); r1.height = 20; r2.height = 20;
-    for (var ci = 1; ci <= N; ci++) {
-      [r1, r2].forEach(function (rw, k) {
-        var c = rw.getCell(ci); c.value = (k ? H2 : H1)[ci - 1] || null;
+    var H1 = ['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat'];
+    var H2 = ['', '', '', '', '', '', '', '', ''];
+    var AL = ['center', 'center', 'center', 'left', 'center', 'center', 'right', 'left', 'left'];
+    var MONEY = [7];
+    for (var b2 = 0; b2 < nb; b2++) {
+      var c0 = PS + 3 * b2;
+      H1.push(b2 === 0 ? 'Pembayaran' : '', '', ''); H2.push('Tgl Bayar ' + (b2 + 1), 'Nominal', 'Sisa');
+      AL.push('center', 'right', 'right'); MONEY.push(c0 + 1, c0 + 2);
+    }
+    H1.push('Status', 'Keterangan', 'Kd Customer'); H2.push('', '', ''); AL.push('center', 'left', 'center');
+    for (var hr = 0; hr < HH; hr++) {
+      var rw = ws.getRow(HR + hr); rw.height = 20;
+      for (var ci = 1; ci <= N; ci++) {
+        var c = rw.getCell(ci); c.value = (hr ? H2 : H1)[ci - 1] || null;
         c.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; c.fill = fill('FF0D47A1');
         c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
         c.border = { top: thin('FF000000'), bottom: thin('FF000000'), left: thin('FF000000'), right: thin('FF000000') };
-      });
+      }
     }
-    ws.mergeCells(HR, 10, HR, 18);
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 19, 20, 21].forEach(function (c) { ws.mergeCells(HR, c, HR + 1, c); });
+    if (nb) {
+      ws.mergeCells(HR, PS, HR, ST - 1);
+      for (var mc = 1; mc <= N; mc++) if (mc < PS || mc >= ST) ws.mergeCells(HR, mc, HR + 1, mc);
+    }
 
-    var AL = ['center', 'center', 'center', 'left', 'center', 'center', 'right', 'left', 'left', 'center', 'right', 'right', 'center', 'right', 'right', 'center', 'right', 'right', 'center', 'left', 'center'];
     rows.forEach(function (r) {
-      var od = r.od;
-      var vals = [r.tgl, r.tempo, od, r.sales, r.no, r.kat, r.awal, r.cust, r.alamat,
-        r.p1 ? dmy(r.p1.tgl) : '', r.p1 ? r.p1.bayar : '', r.p1 ? r.p1.s : '', r.p2 ? dmy(r.p2.tgl) : '', r.p2 ? r.p2.bayar : '', r.p2 ? r.p2.s : '', r.p3 ? dmy(r.p3.tgl) : '', r.p3 ? r.p3.bayar : '', r.p3 ? r.p3.s : '',
-        r.st, r.ket + (r.np > 3 && r.detail ? ' → ' + r.detail : ''), r.kd];
+      var vals = [r.tgl, r.tempo, r.od, r.sales, r.no, r.kat, r.awal, r.cust, r.alamat];
+      [r.p1, r.p2, r.p3].slice(0, nb).forEach(function (q) { vals.push(q ? dmy(q.tgl) : '', q ? q.bayar : '', q ? q.s : ''); });
+      vals.push(r.st, r.ket + (r.np > 3 && r.detail ? ' → ' + r.detail : ''), r.kd);
       var row = ws.addRow(vals);
       for (var c = 1; c <= N; c++) {
         var cell = row.getCell(c);
         cell.font = { size: 10, bold: c === 7 }; cell.alignment = { horizontal: AL[c - 1], vertical: 'middle' };
         cell.border = { top: thin('FF999999'), bottom: thin('FF999999'), left: thin('FF999999'), right: thin('FF999999') };
-        if (c === 7 || c === 11 || c === 12 || c === 14 || c === 15 || c === 17 || c === 18) cell.numFmt = '#,##0';
+        if (MONEY.indexOf(c) >= 0) cell.numFmt = '#,##0';
       }
       row.getCell(7).fill = fill('FFFFF3E0');
       if (!r.lunas && r.lewat != null) {
@@ -360,11 +373,14 @@ async function exportXls() {
           var cl = row.getCell(c); cl.fill = fill(red ? 'FFFCA5A5' : 'FFFFF0A8'); cl.font = { size: 10, bold: true, color: { argb: red ? 'FF7F1D1D' : 'FF854D0E' } };
         });
       }
-      var sc = row.getCell(19);
+      var sc = row.getCell(ST);
       if (r.lunas) { sc.fill = fill('FFDCFCE7'); sc.font = { size: 10, bold: true, color: { argb: 'FF166534' } }; }
-      else if (r.st === 'TITIP') { sc.fill = fill('FFE0E7FF'); sc.font = { size: 10, bold: true, color: { argb: 'FF1E3A8A' } }; for (var k = 10; k <= 18; k++) row.getCell(k).fill = fill('FFE0E7FF'); }
+      else if (r.st === 'TITIP') { sc.fill = fill('FFE0E7FF'); sc.font = { size: 10, bold: true, color: { argb: 'FF1E3A8A' } }; for (var k = PS; k < ST; k++) row.getCell(k).fill = fill('FFE0E7FF'); }
     });
-    var tr = ws.addRow(['TOTAL (' + rows.length.toLocaleString('id-ID') + ' faktur)', '', '', '', '', '', totF, '', '', '', '', '', '', '', '', '', '', '', '', 'SISA PIUTANG: Rp ' + rp(tot), '']);
+    var tv = ['TOTAL (' + rows.length.toLocaleString('id-ID') + ' faktur)', '', '', '', '', '', totF];
+    while (tv.length < N) tv.push('');
+    tv[KT - 1] = 'SISA PIUTANG: Rp ' + rp(tot);
+    var tr = ws.addRow(tv);
     ws.mergeCells(tr.number, 1, tr.number, 6);
     for (var c2 = 1; c2 <= N; c2++) {
       var tc = tr.getCell(c2); tc.font = { bold: true, size: 10 }; tc.fill = fill('FFE3F2FD');
@@ -372,9 +388,9 @@ async function exportXls() {
       tc.alignment = { horizontal: c2 === 1 ? 'left' : 'right', vertical: 'middle' };
       if (c2 === 7) tc.numFmt = '#,##0';
     }
-    ws.views = [{ state: 'frozen', ySplit: HR + 1 }];
+    ws.views = [{ state: 'frozen', ySplit: HR + HH - 1 }];
     ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
-      printTitlesRow: HR + ':' + (HR + 1), margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.55, header: 0.25, footer: 0.25 } };
+      printTitlesRow: HR + ':' + (HR + HH - 1), margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.55, header: 0.25, footer: 0.25 } };
     ws.headerFooter.oddFooter = '&L&8' + judul + ' — dicetak ' + cetak + '&R&8Halaman &P dari &N';
 
     var buf = await wb.xlsx.writeBuffer();
