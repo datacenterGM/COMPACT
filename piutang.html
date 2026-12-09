@@ -208,7 +208,7 @@ function compute() {
     var run = awal, pb = grp.map(function (q, i) { run = Math.max(0, run - q.bayar); return { tgl: q.tgl, bayar: q.bayar, s: i === grp.length - 1 ? sisa : run }; });
     out.push({ fk: e.k, no: e.no, tgl: e.tgl, tempo: tglTempoOf(f), lewat: l, od: odFaktur(e.tk, e.tgl), b: bucket(l, odFaktur(e.tk, e.tgl)), awal: awal, paid: paid, sisa: sisa,
       cust: String(e.cust || '').trim(), kd: String(e.kd || '').trim(), alamat: e.alamat || '', sales: String(e.sales || '').trim(),
-      lunas: lunas, kat: kat, p1: pb[0] || null, p2: pb[1] || null, p3: pb[2] || null, np: pays.length, ket: e.ket || '', detail: e.detail || '', flag: e.flag, mk: monthKey(e.tgl) || '',
+      lunas: lunas, kat: kat, p1: pb[0] || null, p2: pb[1] || null, p3: pb[2] || null, np: pays.length, ket: (!lunas && !pays.length) ? 'DATA UANG MASUK TIDAK DITEMUKAN DI APLIKASI' : (e.ket || ''), detail: e.detail || '', flag: e.flag, mk: monthKey(e.tgl) || '',
       st: lunas ? 'LUNAS' : (paid > 0 ? 'TITIP' : 'BELUM BAYAR') });
   });
   S.recs = out;
