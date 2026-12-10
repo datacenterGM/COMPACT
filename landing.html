@@ -157,8 +157,9 @@ h1 {
 }
 @keyframes beam { 50% { left: calc(100% - 28px); } }
 .enter {
-  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 12px;
-  min-width: 142px; margin-top: 38px; padding: 14px 30px; overflow: hidden;
+  position: absolute; z-index: 6; left: 0; right: 0; bottom: 62px; margin: 0 auto; width: fit-content;
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+  min-width: 142px; padding: 14px 30px; overflow: hidden;
   border: 1px solid rgba(126,181,255,.58); border-radius: 999px;
   background: linear-gradient(120deg, rgba(32,82,190,.58), rgba(22,48,115,.42));
   box-shadow: 0 0 24px rgba(40,105,255,.2), inset 0 1px rgba(255,255,255,.15);
@@ -209,6 +210,7 @@ h1 {
   .system-line { font-size: .55rem; letter-spacing: .16em; margin-bottom: 23px; }
   h1 { font-size: clamp(2rem, 10vw, 2.6rem); letter-spacing: .19em; text-indent: .19em; }
   .subtitle { font-size: .58rem; letter-spacing: .25em; }
+  .enter { bottom: 54px; }
   .readout { bottom: 25px; gap: 13px; font-size: .48rem; }
   .frame { inset: 14px; }
   .grid-floor { height: 48vh; background-size: 42px 42px; }
@@ -237,9 +239,9 @@ h1 {
     <h1>COMPACT</h1>
     <p class="subtitle">Akses terbatas</p>
     <div class="divider" aria-hidden="true"></div>
-    <a class="enter" id="enter" href="index.html"><span>Masuk</span><span class="arrow" aria-hidden="true">›</span></a>
-    <p class="hint">Tekan Masuk untuk melanjutkan</p>
   </main>
+
+  <a class="enter" id="enter" href="index.html"><span>Masuk</span><span class="arrow" aria-hidden="true">›</span></a>
 
   <div class="readout" aria-hidden="true">
     <span><i></i>System online</span>
