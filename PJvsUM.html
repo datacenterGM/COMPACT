@@ -721,7 +721,7 @@ function tempoPay(e, um, m1, m2, byPay) {
   e.detail = pays.map(x => cekFmtIso(x.tgl) + ' Rp ' + R(x.bayar) + (x.src === 'Cash Dropping' ? ' (Dropping)' : '')).join(' + ');
   if (sel.length) {
     const last = sel[sel.length - 1];
-    e.um = { tgl: cekFmtIso(last.tgl), no: mvp ? mvp.mv : ((!p && mt) ? mt.u.fk0 : e.k), toko: (p && p.toko) || (mt && mt.u.toko) || '', alamat: (p && p.alamat) || (mt && mt.u.alamat) || '',
+    e.um = { tgl: cekFmtIso(last.tgl), no: mvp ? mvp.mv : ((!p && mt) ? mt.u.fk0 : e.k), toko: (p && p.toko) || (mt && mt.u.toko) || '', alamat: ((p && p.pays.slice().reverse().map(x => x.alamat).find(Boolean)) || (mt && mt.u.alamat) || ''),
       mny: sel.reduce((a, x) => a + x.mny, 0), rpa: sel.reduce((a, x) => a + x.rpa, 0), tot: sel.reduce((a, x) => a + x.bayar, 0) };
   }
   const ketU = p && p.ket ? String(p.ket) : (mt && mt.u.ket ? String(mt.u.ket) : ''), ketLunas = /LUNAS/i.test(ketU) && !/BELUM/i.test(ketU);   // keterangan di laporan UM
@@ -925,7 +925,7 @@ function render() {
       '<td class="c' + blank + '">' + tglC + '</td>' +
       '<td class="c' + (e.flag === 'nomor' ? ' nomor' : blank) + '">' + noC + '</td>' +
       '<td class="' + ((nb || ib.toko) ? 'cek' : (blank ? blank.trim() : '')) + '">' + (txt || tokoC) + '</td>' +
-      '<td class="' + (blank ? blank.trim() : '') + '">' + alC + '</td>' +
+      '<td class="' + (ib.alamat ? 'cek' : (blank ? blank.trim() : '')) + '">' + alC + '</td>' +
       '<td class="r' + blank + '">' + mC + '</td><td class="r' + blank + '">' + rC + '</td>' +
       '<td class="r b' + totCls + '">' + tC + '</td>';
     if (T) {
