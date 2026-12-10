@@ -285,19 +285,6 @@ html, body {
     font-size: 0.72rem;
     color: rgba(190, 210, 255, 0.45);
 }
-.progress {
-    position: fixed;
-    left: 0; bottom: 0;
-    height: 2px;
-    width: 100%;
-    z-index: 30;
-    background: linear-gradient(90deg, #2d5bff, #8fb4ff);
-    box-shadow: 0 0 12px rgba(80, 140, 255, 0.9);
-    transform-origin: left;
-    transform: scaleX(0);
-}
-.progress.run { animation: fill var(--wait, 2800ms) linear forwards; }
-@keyframes fill { to { transform: scaleX(1); } }
 
 /* ===== RESPONSIF ===== */
 @media (max-width: 768px) {
@@ -336,11 +323,10 @@ html, body {
         <p class="subtitle">Akses terbatas</p>
         <div class="divider"></div>
         <a class="enter" id="enter" href="index.html">Masuk</a>
-        <p class="hint">Ketuk di mana saja untuk masuk</p>
+        <p class="hint">Tekan Masuk untuk melanjutkan</p>
     </div>
 </section>
 
-<div class="progress" id="progress"></div>
 <div class="cursor-glow"></div>
 <div class="grain"></div>
 <div class="scanlines"></div>
@@ -361,35 +347,24 @@ html, body {
             `translate3d(${x * 14}px, ${y * 10}px, 0)`;
     });
 
-    /* ===== masuk ke aplikasi ===== */
-    const WAIT = 2800;                 // ms sebelum otomatis masuk
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let went = false, timer = null;
+    /* ===== masuk ke aplikasi: hanya lewat tombol "Masuk" (atau Enter) ===== */
+    let went = false;
 
     // teruskan #tab / ?query supaya link langsung tetap jalan
     const dest = 'index.html' + location.search + location.hash;
-    document.getElementById('enter').setAttribute('href', dest);
+    const btn = document.getElementById('enter');
+    btn.setAttribute('href', dest);
 
-    function go() {
+    function go(e) {
+        if (e) e.preventDefault();
         if (went) return;
         went = true;
-        clearTimeout(timer);
-        try { sessionStorage.setItem('landing_seen', '1'); } catch (e) {}
+        try { sessionStorage.setItem('landing_seen', '1'); } catch (err) {}
         location.replace(dest);
     }
 
-    document.addEventListener('click', go);
-    document.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); go(); } });
-
-    if (reduce) {
-        // gerak dikurangi: jangan otomatis pindah, tunggu pengguna
-        document.querySelector('.hint').textContent = 'Ketuk di mana saja untuk masuk';
-    } else {
-        const bar = document.getElementById('progress');
-        bar.style.setProperty('--wait', WAIT + 'ms');
-        bar.classList.add('run');
-        timer = setTimeout(go, WAIT);
-    }
+    btn.addEventListener('click', go);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(e); });
 </script>
 
 </body>
