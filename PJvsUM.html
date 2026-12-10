@@ -34,14 +34,15 @@
     font-size:.82rem; font-family:inherit; outline:none; }
   .bar select:focus, .bar input:focus { border-color:var(--pj); }
   .msel { position:relative; }
-  .msel-btn { padding:.3rem .5rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text); font-size:.82rem; font-family:inherit; cursor:pointer; min-width:8.5rem; text-align:left; }
+  .msel-btn { padding:.3rem .5rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text); font-size:.82rem; font-family:inherit; cursor:pointer; min-width:15rem; max-width:34rem; text-align:left; white-space:normal; line-height:1.25; }
   .msel-btn:focus, .msel.open .msel-btn { border-color:var(--pj); outline:none; }
   .msel-panel { position:absolute; top:calc(100% + 3px); left:0; z-index:60; min-width:12rem; max-height:320px; overflow:auto; background:var(--card); border:1px solid var(--border); border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.18); padding:.3rem; display:none; }
   .msel.open .msel-panel { display:block; }
   .msel-i { display:flex; align-items:center; gap:.5rem; padding:.3rem .5rem; border-radius:5px; cursor:pointer; font-size:.82rem; color:var(--text); white-space:nowrap; }
   .msel-i:hover { background:var(--input); }
   .msel-i.all { border-bottom:1px solid var(--border); border-radius:5px 5px 0 0; margin-bottom:.2rem; font-weight:600; }
-  .bar input[type="search"] { width:220px; }
+  .bar input[type="search"] { width:320px; max-width:100%; }
+  .bar .brk { flex-basis:100%; height:0; }
   .bar .lbl { color:var(--muted); font-size:.78rem; }
   .bar .sp { flex:1; }
   .btn { padding:.35rem .9rem; border:0; border-radius:6px; font-size:.82rem; font-weight:600; cursor:pointer; white-space:nowrap; }
@@ -184,6 +185,7 @@
     <option value="CICIL">Titip / 2× titip (Tempo)</option>
     <option value="DICEKOK">Sudah dicek &amp; lunas</option>
   </select>
+  <span class="brk"></span>
   <input type="search" id="fQ" placeholder="Cari customer / faktur / sales / toko UM...">
   <span class="sp"></span>
   <button type="button" class="btn btn-g" id="bReload" title="Baca ulang data PJ dan UM">↻ Muat ulang</button>
@@ -651,14 +653,12 @@ function monthName(k) { const a = String(k).split('-'); return BLN[+a[1] - 1] + 
 function monthOK(k) { return !monthSel.size || monthSel.has(k); }
 function monthLabelLong() { return [...monthSel].sort().map(monthName).join(', '); }
 function monthLabelShort() {
-  const a = [...monthSel].sort(), n = a.length;
-  if (!n) return 'Semua Bulan';
-  if (n === 1) return monthName(a[0]);
-  if (n <= 3) return a.map(k => BLN[+k.slice(5) - 1].slice(0, 3) + ' ' + k.slice(2, 4)).join(', ');
-  return n + ' bulan dipilih';
+  const a = [...monthSel].sort();
+  if (!a.length) return 'Semua Bulan';
+  return a.map(k => BLN[+k.slice(5) - 1].slice(0, 3) + ' ' + k.slice(0, 4)).join(', ');
 }
 function renderMonthUI() {
-  $('fMonthBtn').textContent = monthLabelShort() + ' ▾';
+  $('fMonthBtn').textContent = monthLabelShort() + ' ▾'; $('fMonthBtn').title = monthSel.size ? monthLabelLong() : 'Bulan — bisa centang lebih dari satu';
   $('fMonthPanel').innerHTML = '<label class="msel-i all"><input type="checkbox" data-k=""' + (monthSel.size ? '' : ' checked') + '> Semua Bulan</label>' +
     monthKeys.map(k => '<label class="msel-i"><input type="checkbox" data-k="' + k + '"' + (monthSel.has(k) ? ' checked' : '') + '> ' + monthName(k) + '</label>').join('');
 }
