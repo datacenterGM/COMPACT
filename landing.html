@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Penjualan &amp; Uang Masuk</title>
+<meta name="theme-color" content="#000000">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@300;400&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+    --mx: 50vw;
+    --my: 50vh;
+}
+
+html, body {
+    height: 100%;
+    font-family: 'Inter', sans-serif;
+    background-color: #000000;
+    overflow: hidden;
+    color: #fff;
+}
+
+/* ===== HERO ===== */
+.hero-section {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    width: 100%;
+    background-color: #000000;
+    overflow: hidden;
+    isolation: isolate;
+}
+
+/* --- Glow biru kiri (dengan drift pelan) --- */
+.hero-section::before {
+    content: '';
+    position: absolute;
+    top: -20%; left: -10%;
+    width: 60vw; height: 80vh;
+    background: #0022ff;
+    border-radius: 50%;
+    filter: blur(120px);
+    opacity: 0.55;
+    z-index: -2;
+    animation: drift 16s ease-in-out infinite alternate;
+}
+
+/* --- Glow biru kanan --- */
+.hero-section::after {
+    content: '';
+    position: absolute;
+    bottom: -10%; right: -5%;
+    width: 40vw; height: 60vh;
+    background: #0011bb;
+    border-radius: 50%;
+    filter: blur(100px);
+    opacity: 0.5;
+    z-index: -2;
+    animation: drift 20s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes drift {
+    from { transform: translate3d(0, 0, 0) scale(1); }
+    to   { transform: translate3d(60px, -50px, 0) scale(1.15); }
+}
+
+/* ===== GRID FLOOR ===== */
+.grid-floor {
+    position: absolute;
+    left: -50%; right: -50%;
+    bottom: -8%;
+    height: 62vh;
+    background-image:
+        linear-gradient(rgba(80, 140, 255, 0.35) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(80, 140, 255, 0.35) 1px, transparent 1px);
+    background-size: 60px 60px;
+    transform: perspective(360px) rotateX(66deg);
+    transform-origin: center bottom;
+    animation: gridScroll 5s linear infinite;
+    -webkit-mask-image: linear-gradient(to top, #000 10%, transparent 88%);
+    mask-image: linear-gradient(to top, #000 10%, transparent 88%);
+    pointer-events: none;
+    z-index: 0;
+}
+
+@keyframes gridScroll {
+    from { background-position: 0 0, 0 0; }
+    to   { background-position: 0 60px, 0 60px; }
+}
+
+/* Garis horizon */
+.horizon {
+    position: absolute;
+    left: 0; right: 0;
+    bottom: 46%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(90, 150, 255, 0.75), transparent);
+    box-shadow: 0 0 24px 3px rgba(60, 120, 255, 0.45);
+    opacity: 0.6;
+    z-index: 1;
+    pointer-events: none;
+}
+
+/* ===== KONTEN ===== */
+.content {
+    position: relative;
+    text-align: center;
+    z-index: 10;
+    padding: 0 20px;
+    transition: transform 0.25s ease-out;
+    will-change: transform;
+}
+
+/* Badge kaca */
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 18px;
+    margin-bottom: 32px;
+    border: 1px solid rgba(120, 170, 255, 0.25);
+    border-radius: 999px;
+    background: rgba(20, 40, 90, 0.25);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: #a9c4ff;
+}
+
+.dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #4d8bff;
+    box-shadow: 0 0 10px 2px rgba(77, 139, 255, 0.9);
+    animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    50% { opacity: 0.25; transform: scale(0.7); }
+}
+
+/* Judul */
+.content h1 {
+    font-size: 2.25rem;
+    font-weight: 400;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-bottom: 18px;
+    background: linear-gradient(
+        100deg,
+        #8fb4ff 0%, #ffffff 22%, #ffffff 42%,
+        #7ea8ff 50%, #ffffff 58%, #ffffff 78%, #8fb4ff 100%
+    );
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 26px rgba(60, 120, 255, 0.55));
+    animation: shine 7s linear infinite;
+}
+
+@keyframes shine {
+    to { background-position: -200% center; }
+}
+
+.subtitle {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: rgba(190, 210, 255, 0.5);
+}
+
+/* Garis scan */
+.divider {
+    width: 120px;
+    height: 1px;
+    margin: 34px auto 0;
+    background: linear-gradient(90deg, transparent, rgba(110, 160, 255, 0.9), transparent);
+    box-shadow: 0 0 14px rgba(80, 140, 255, 0.8);
+    animation: scan 3.5s ease-in-out infinite;
+}
+
+@keyframes scan {
+    0%, 100% { opacity: 0.3; transform: scaleX(0.7); }
+    50%      { opacity: 1;   transform: scaleX(1); }
+}
+
+/* ===== HUD CORNERS ===== */
+.frame {
+    position: absolute;
+    inset: 24px;
+    z-index: 15;
+    pointer-events: none;
+}
+
+.frame span {
+    position: absolute;
+    width: 26px; height: 26px;
+    border: 1px solid rgba(120, 170, 255, 0.3);
+}
+
+.frame span:nth-child(1) { top: 0; left: 0;  border-right: 0; border-bottom: 0; }
+.frame span:nth-child(2) { top: 0; right: 0; border-left: 0;  border-bottom: 0; }
+.frame span:nth-child(3) { bottom: 0; left: 0;  border-right: 0; border-top: 0; }
+.frame span:nth-child(4) { bottom: 0; right: 0; border-left: 0;  border-top: 0; }
+
+/* ===== OVERLAY ===== */
+.cursor-glow {
+    position: fixed;
+    inset: 0;
+    z-index: 8;
+    pointer-events: none;
+    background: radial-gradient(
+        520px circle at var(--mx) var(--my),
+        rgba(50, 110, 255, 0.16),
+        transparent 65%
+    );
+}
+
+.scanlines {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.035) 0 1px,
+        transparent 1px 3px
+    );
+    opacity: 0.6;
+}
+
+.grain {
+    position: fixed;
+    inset: -60%;
+    z-index: 19;
+    pointer-events: none;
+    opacity: 0.045;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation: grainShift 0.9s steps(3) infinite;
+}
+
+@keyframes grainShift {
+    0%   { transform: translate(0, 0); }
+    33%  { transform: translate(-4%, 3%); }
+    66%  { transform: translate(3%, -4%); }
+    100% { transform: translate(0, 0); }
+}
+
+
+/* ===== TOMBOL MASUK ===== */
+.enter {
+    display: inline-block;
+    margin-top: 38px;
+    padding: 12px 34px;
+    border: 1px solid rgba(120, 170, 255, 0.45);
+    border-radius: 999px;
+    background: rgba(30, 70, 200, 0.28);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    color: #e6eeff;
+    font: 500 0.95rem/1 'Inter', system-ui, sans-serif;
+    letter-spacing: 0.08em;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .2s, border-color .2s, box-shadow .2s;
+}
+.enter:hover, .enter:focus-visible {
+    background: rgba(40, 100, 255, 0.45);
+    border-color: rgba(160, 200, 255, 0.8);
+    box-shadow: 0 0 28px rgba(60, 120, 255, 0.55);
+    outline: none;
+}
+.hint {
+    margin-top: 14px;
+    font-size: 0.72rem;
+    color: rgba(190, 210, 255, 0.45);
+}
+.progress {
+    position: fixed;
+    left: 0; bottom: 0;
+    height: 2px;
+    width: 100%;
+    z-index: 30;
+    background: linear-gradient(90deg, #2d5bff, #8fb4ff);
+    box-shadow: 0 0 12px rgba(80, 140, 255, 0.9);
+    transform-origin: left;
+    transform: scaleX(0);
+}
+.progress.run { animation: fill var(--wait, 2800ms) linear forwards; }
+@keyframes fill { to { transform: scaleX(1); } }
+
+/* ===== RESPONSIF ===== */
+@media (max-width: 768px) {
+    .content h1 { font-size: 1.5rem; letter-spacing: 0.14em; }
+    .badge      { font-size: 0.6rem; padding: 7px 14px; margin-bottom: 24px; }
+    .subtitle   { font-size: 0.62rem; letter-spacing: 0.22em; }
+    .hero-section::before { width: 100vw; left: -30%; }
+    .hero-section::after  { width: 80vw;  right: -20%; }
+    .grid-floor { height: 50vh; background-size: 44px 44px; }
+    .frame      { inset: 16px; }
+}
+
+/* ===== AKSESIBILITAS ===== */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+    }
+}
+</style>
+</head>
+<body>
+
+<section class="hero-section">
+    <div class="grid-floor"></div>
+    <div class="horizon"></div>
+
+    <div class="frame" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+    </div>
+
+    <div class="content">
+        <div class="badge"><span class="dot"></span>Sistem aktif</div>
+        <h1>Penjualan &amp; Uang Masuk</h1>
+        <p class="subtitle">Cek faktur, uang masuk, dan piutang</p>
+        <div class="divider"></div>
+        <a class="enter" id="enter" href="index.html">Masuk ke aplikasi</a>
+        <p class="hint">Otomatis masuk sebentar lagi · ketuk atau tekan Enter untuk langsung masuk</p>
+    </div>
+</section>
+
+<div class="progress" id="progress"></div>
+<div class="cursor-glow"></div>
+<div class="grain"></div>
+<div class="scanlines"></div>
+
+<script>
+    const root    = document.documentElement;
+    const content = document.querySelector('.content');
+
+    window.addEventListener('pointermove', (e) => {
+        // Cahaya mengikuti kursor
+        root.style.setProperty('--mx', e.clientX + 'px');
+        root.style.setProperty('--my', e.clientY + 'px');
+
+        // Parallax halus pada konten
+        const x = (e.clientX / window.innerWidth  - 0.5);
+        const y = (e.clientY / window.innerHeight - 0.5);
+        content.style.transform =
+            `translate3d(${x * 14}px, ${y * 10}px, 0)`;
+    });
+
+    /* ===== masuk ke aplikasi ===== */
+    const WAIT = 2800;                 // ms sebelum otomatis masuk
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let went = false, timer = null;
+
+    // teruskan #tab / ?query supaya link langsung tetap jalan
+    const dest = 'index.html' + location.search + location.hash;
+    document.getElementById('enter').setAttribute('href', dest);
+
+    function go() {
+        if (went) return;
+        went = true;
+        clearTimeout(timer);
+        try { sessionStorage.setItem('landing_seen', '1'); } catch (e) {}
+        location.replace(dest);
+    }
+
+    document.addEventListener('click', go);
+    document.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); go(); } });
+
+    if (reduce) {
+        // gerak dikurangi: jangan otomatis pindah, tunggu pengguna
+        document.querySelector('.hint').textContent = 'Ketuk atau tekan Enter untuk masuk';
+    } else {
+        const bar = document.getElementById('progress');
+        bar.style.setProperty('--wait', WAIT + 'ms');
+        bar.classList.add('run');
+        timer = setTimeout(go, WAIT);
+    }
+</script>
+
+</body>
+</html>
