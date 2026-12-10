@@ -13,6 +13,7 @@ const DBS = [
   { k: 'uangmasuk', db: 'um-fixv1', st: 'um-data' },
   { k: 'cekmanual', db: 'cek-v1', st: 'cek-data' },
   { k: 'pjbatal', db: 'pjbatal-v1', st: 'pjbatal-data' },
+  { k: 'pjbayar', db: 'pjbayar-v1', st: 'pjbayar-data' },   /* ubahan jenis bayar faktur Cash/Tempo (tab PJ & PJvsUM) */
   { k: 'pjharga', db: 'pjharga-v1', st: 'pjharga-data' },   /* perubahan harga beli (tab Penjualan) */
   { k: 'ar', db: 'piutangHarianDB', st: 'slots', kp: 'slot' },   /* data AR dari AR.html (slot A & B) */
 ];
