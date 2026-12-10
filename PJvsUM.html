@@ -28,28 +28,29 @@
   html, body { height:100%; }
   body { font-family:'Segoe UI', system-ui, -apple-system, sans-serif; background:var(--bg); color:var(--text); display:flex; flex-direction:column; overflow:hidden; }
 
-  .bar { display:flex; flex-wrap:wrap; gap:.45rem; align-items:center; padding:.55rem .75rem; border-bottom:1px solid var(--border); background:var(--card); font-size:.82rem; }
+  .bar { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; padding:.4rem .75rem; border-bottom:1px solid var(--border); background:var(--card); font-size:.82rem; }
   .bar select, .bar input[type="date"], .bar input[type="search"] {
-    padding:.3rem .5rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text);
-    font-size:.82rem; font-family:inherit; outline:none; }
+    padding:.15rem .4rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text);
+    font-size:.78rem; font-family:inherit; outline:none; line-height:1.3; }
   .bar select:focus, .bar input:focus { border-color:var(--pj); }
-  .msel { position:relative; }
-  .msel-btn { padding:.3rem .5rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text); font-size:.82rem; font-family:inherit; cursor:pointer; min-width:15rem; max-width:34rem; text-align:left; white-space:normal; line-height:1.25; }
+  .msel { position:relative; flex:1 1 15rem; min-width:15rem; }
+  .msel-btn { display:block; width:100%; box-sizing:border-box; padding:.15rem .4rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text); font-size:.78rem; font-family:inherit; cursor:pointer; text-align:left; white-space:normal; line-height:1.25; }
   .msel-btn:focus, .msel.open .msel-btn { border-color:var(--pj); outline:none; }
   .msel-panel { position:absolute; top:calc(100% + 3px); left:0; z-index:60; min-width:12rem; max-height:320px; overflow:auto; background:var(--card); border:1px solid var(--border); border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.18); padding:.3rem; display:none; }
   .msel.open .msel-panel { display:block; }
   .msel-i { display:flex; align-items:center; gap:.5rem; padding:.3rem .5rem; border-radius:5px; cursor:pointer; font-size:.82rem; color:var(--text); white-space:nowrap; }
   .msel-i:hover { background:var(--input); }
   .msel-i.all { border-bottom:1px solid var(--border); border-radius:5px 5px 0 0; margin-bottom:.2rem; font-weight:600; }
+  .bar input[type="date"] { flex:0 0 9.5rem; width:9.5rem; box-sizing:border-box; }
   .bar input[type="search"] { width:320px; max-width:100%; }
   .bar .brk { flex-basis:100%; height:0; }
   .bar .lbl { color:var(--muted); font-size:.78rem; }
   .bar .sp { flex:1; }
-  .btn { padding:.35rem .9rem; border:0; border-radius:6px; font-size:.82rem; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .btn { padding:.2rem .8rem; border:0; border-radius:6px; font-size:.78rem; font-weight:600; cursor:pointer; white-space:nowrap; }
   .btn-x { background:#1b7a3d; color:#fff; } .btn-x:hover { background:#14612f; } .btn-x:disabled { opacity:.6; cursor:wait; }
   .btn-g { background:transparent; color:var(--text); border:1px solid var(--border); }
   .btn-g:hover { background:rgba(127,127,127,.15); }
-  .dx { border:1px solid var(--border); background:var(--input); color:#c62828; border-radius:6px; width:28px; height:28px; cursor:pointer; display:none; }
+  .dx { border:1px solid var(--border); background:var(--input); color:#c62828; border-radius:6px; width:24px; height:24px; cursor:pointer; display:none; }
 
   .info { padding:.45rem .75rem; font-size:.78rem; color:var(--muted); line-height:1.55; border-bottom:1px solid var(--border); background:var(--card); }
   .info b { color:var(--text); }
@@ -163,19 +164,11 @@
     <option value="CASH">Penjualan Cash</option>
     <option value="TEMPO">Penjualan Tempo</option>
   </select>
-  <select id="fBasis" title="Dasar bulan / tanggal: tanggal faktur atau tanggal uang masuk">
-    <option value="FAKTUR">Bulan = tanggal faktur</option>
-    <option value="BAYAR">Bulan = tanggal uang masuk</option>
-  </select>
   <select id="fProd" title="Produk">
     <option value="ALL">Semua Produk</option>
     <option value="MINYAK">Minyak Fitri</option>
     <option value="RUPA">Rupa-Rupa</option>
   </select>
-  <div class="msel" id="fMonthBox"><button type="button" class="msel-btn" id="fMonthBtn" title="Bulan — bisa centang lebih dari satu">Semua Bulan ▾</button><div class="msel-panel" id="fMonthPanel"></div></div>
-  <span class="lbl">Dari</span><input type="date" id="fFrom">
-  <span class="lbl">s/d</span><input type="date" id="fTo">
-  <button type="button" class="dx" id="fClr" title="Hapus filter tanggal">✕</button>
   <select id="fSales" title="Sales"><option value="">Semua Sales</option></select>
   <select id="fStat" title="Tampilkan">
     <option value="ALL">Semua Faktur</option>
@@ -185,6 +178,13 @@
     <option value="CICIL">Titip / 2× titip (Tempo)</option>
     <option value="DICEKOK">Sudah dicek &amp; lunas</option>
   </select>
+  <select id="fBasis" title="Dasar bulan / tanggal: tanggal faktur atau tanggal uang masuk">
+    <option value="FAKTUR">Bulan = tanggal faktur</option>
+    <option value="BAYAR">Bulan = tanggal uang masuk</option>
+  </select>
+  <div class="msel" id="fMonthBox"><button type="button" class="msel-btn" id="fMonthBtn" title="Bulan — bisa centang lebih dari satu">Semua Bulan ▾</button><div class="msel-panel" id="fMonthPanel"></div></div>
+  <input type="date" id="fFrom" title="Tanggal (tunggal)"><input type="hidden" id="fTo">
+  <button type="button" class="dx" id="fClr" title="Hapus filter tanggal">✕</button>
   <span class="brk"></span>
   <input type="search" id="fQ" placeholder="Cari customer / faktur / sales / toko UM...">
   <span class="sp"></span>
@@ -1210,14 +1210,12 @@ $('fMonthPanel').addEventListener('change', e => {
   populateSales(); refilter();
 });
 function onDate(ch) {
-  let f = $('fFrom').value, t = $('fTo').value;
-  if (f && t && f > t) { if (ch === 'from') { $('fTo').value = t = f; } else { $('fFrom').value = f = t; } }
+  let f = $('fFrom').value; $('fTo').value = f; let t = f;   // tanggal tunggal: dari = s/d
   $('fClr').style.display = (f || t) ? 'inline-block' : 'none';
   if (f || t) { monthSel.clear(); renderMonthUI(); }
   populateSales(); refilter();
 }
 $('fFrom').addEventListener('change', () => onDate('from'));
-$('fTo').addEventListener('change', () => onDate('to'));
 $('fClr').addEventListener('click', () => { $('fFrom').value = ''; $('fTo').value = ''; onDate(''); });
 let _qT;
 $('fQ').addEventListener('input', () => { clearTimeout(_qT); _qT = setTimeout(refilter, 250); });
