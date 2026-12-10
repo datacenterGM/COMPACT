@@ -42,6 +42,28 @@
     background:transparent; color:var(--text); cursor:pointer; font-size:.85rem;
   }
   .theme:hover { border-color:var(--accent); background:var(--card2); }
+  .menu-btn {
+    height:28px; min-width:34px; padding:0 9px; border-radius:5px; border:1px solid var(--border);
+    background:transparent; color:var(--text); cursor:pointer; font:700 0.8rem/1 'Segoe UI', system-ui, sans-serif; white-space:nowrap;
+  }
+  .menu-btn:hover { border-color:var(--accent); background:var(--card2); }
+  .menu-btn.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .menu {
+    position:fixed; z-index:50; min-width:270px; max-width:calc(100vw - 20px); padding:6px;
+    background:var(--card); border:1px solid var(--border); border-radius:8px; box-shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  .menu[hidden] { display:none; }
+  .menu-h { padding:4px 10px 6px; font-size:.68rem; letter-spacing:.06em; color:var(--muted); text-transform:uppercase; }
+  .mi {
+    display:block; width:100%; text-align:left; padding:8px 10px; border:0; border-radius:6px;
+    background:transparent; color:var(--text); cursor:pointer; font:inherit;
+  }
+  .mi b { display:block; font-size:.8rem; letter-spacing:.04em; }
+  .mi small { display:block; margin-top:2px; font-size:.72rem; font-weight:400; color:var(--muted); }
+  .mi:hover { background:var(--card2); }
+  .mi.active { background:var(--accent); color:#fff; }
+  .mi.active small { color:#e2e8f0; }
+  .mi.busy b::after { content:' …'; opacity:.7; }
   .stage { flex:1 1 auto; position:relative; min-height:0; }
   iframe {
     position:absolute; inset:0; width:100%; height:100%;
@@ -65,15 +87,19 @@
     <button class="tab" data-tab="pj">PJ</button>
     <button class="tab" data-tab="um">UM</button>
     <button class="tab" data-tab="titip">🤝 TITIP</button>
-    <button class="tab" data-tab="cek">CEK</button>
     <button class="tab" data-tab="pjum">PJvsUM</button>
     <button class="tab" data-tab="ar">AR</button>
     <button class="tab" data-tab="piutang">💳 PIUTANG</button>
-    <button class="tab" data-tab="cross">✅ CROSSCHECK</button>
-    <button class="tab" data-tab="rekon">REKON</button>
     <span class="spacer"></span>
+    <button class="menu-btn" id="menuBtn" title="Menu lainnya: CEK, CROSSCHECK, REKON" aria-haspopup="true" aria-expanded="false">⚙</button>
     <button class="theme" id="themeBtn" title="Mode gelap / terang">🌙</button>
   </nav>
+  <div class="menu" id="menu" role="menu" hidden>
+    <div class="menu-h">Menu lainnya</div>
+    <button class="mi" data-tab="cek" role="menuitem"><b>CEK</b><small>Pasangan faktur penjualan ↔ uang masuk</small></button>
+    <button class="mi" data-tab="cross" role="menuitem"><b>✅ CROSSCHECK</b><small>Cocokkan total Uang Masuk (UM) dengan PJvsUM</small></button>
+    <button class="mi" data-tab="rekon" role="menuitem"><b>REKON</b><small>Rekonsiliasi (memakai hasil CEK)</small></button>
+  </div>
   <div class="stage" id="stage"></div>
 
 <script>
@@ -84,6 +110,7 @@
   var stale  = {};          // key -> true bila data PJ/UM mungkin berubah sejak dimuat
   var current = null;
   var stage = document.getElementById('stage');
+  var menu = document.getElementById('menu'), menuBtn = document.getElementById('menuBtn');
 
   /* Rapikan tampilan halaman di dalam tab (tombol Dashboard diganti tab ini) */
   var EMBED_CSS =
@@ -121,7 +148,7 @@
   }
 
   function setBusy() {            // tampilkan "Memuat…" di tab yang masih memuat
-    document.querySelectorAll('.tab').forEach(function (b) {
+    document.querySelectorAll('[data-tab]').forEach(function (b) {
       var f = frames[b.dataset.tab];
       b.classList.toggle('busy', !!f && !f.__done);
     });
@@ -168,9 +195,12 @@
     if (key === 'pj' || key === 'um') { stale.cari = true; stale.cek = true; stale.pjum = true; stale.titip = true; stale.rekon = true; stale.piutang = true; stale.cross = true; }
 
     for (var k in frames) frames[k].classList.toggle('show', k === key);
-    document.querySelectorAll('.tab').forEach(function (b) {
+    document.querySelectorAll('[data-tab]').forEach(function (b) {
       b.classList.toggle('active', b.dataset.tab === key);
     });
+    var mi = menu.querySelector('[data-tab="' + key + '"]');      // tab yang ada di menu gerigi → tombol ⚙ ikut menyala + tampilkan nama tab
+    menuBtn.classList.toggle('active', !!mi);
+    menuBtn.textContent = mi ? '⚙ ' + mi.querySelector('b').textContent.replace('✅', '').trim() : '⚙';
     current = key;
     if (location.hash !== '#' + key) history.replaceState(null, '', '#' + key);
   }
@@ -178,6 +208,23 @@
   document.getElementById('tabbar').addEventListener('click', function (e) {
     var b = e.target.closest('.tab'); if (b) show(b.dataset.tab);
   });
+
+  /* ===== menu gerigi: tab yang jarang dipakai (CEK, CROSSCHECK, REKON) ===== */
+  function closeMenu() { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); }
+  function openMenu() {
+    var r = menuBtn.getBoundingClientRect();
+    menu.style.top = (r.bottom + 6) + 'px'; menu.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+    menu.hidden = false; menuBtn.setAttribute('aria-expanded', 'true');
+  }
+  menuBtn.addEventListener('click', function (e) { e.stopPropagation(); if (menu.hidden) openMenu(); else closeMenu(); });
+  menu.addEventListener('click', function (e) {
+    var b = e.target.closest('.mi'); if (!b) return;
+    closeMenu(); show(b.dataset.tab);
+  });
+  document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+  window.addEventListener('resize', closeMenu);
+  stage.addEventListener('mousedown', closeMenu);   // klik di dalam halaman (iframe) juga menutup menu
 
   /* ===== tema: ikut tombol di sini, dan ikut tombol di dalam tab ===== */
   var themeBtn = document.getElementById('themeBtn');
