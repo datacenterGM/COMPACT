@@ -114,7 +114,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   </label>
   <label class="f">SALES<select id="ptSales"><option value="">Semua Sales</option></select></label>
   <label class="f">K PRODUK<select id="ptKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA2">Rupa2</option><option value="CAMPUR">Campur</option></select></label>
-  <label class="f">STATUS<select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="LUNAS">Lunas</option></select></label>
+  <label class="f">STATUS<select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="BELUM+TITIP">Belum Bayar + Titip</option><option value="LUNAS">Lunas</option></select></label>
   <label class="f">UMUR<select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="2">OD ≥ 1 bulan (30+ hari)</option></select></label>
   <div class="f msw" id="ptMonW">BULAN FAKTUR<button type="button" class="msbtn" id="ptMonBtn">Semua Bulan</button><div class="mspanel" id="ptMon" hidden></div></div>
   <button class="btn" id="ptReset">✕ Reset</button>
@@ -281,7 +281,8 @@ function filtered() {
     if (sl && r.sales.toUpperCase() !== sl) return false;
     if (MON.length && MON.indexOf(r.mk) < 0) return false;
     if (kt && r.kat !== kt) return false;
-    if (st && r.st !== st) return false;
+    if (st === 'BELUM+TITIP') { if (r.lunas) return false; }   /* semua yang masih punya sisa tagihan: Belum Bayar (sisa = total faktur) + Titip (sisa = total − yang sudah dibayar) */
+    else if (st && r.st !== st) return false;
     if (ag === '0' && r.b !== 0) return false;
     if (ag === '1' && r.b === 0) return false;
     if (ag === '2' && r.b !== 2) return false;
@@ -307,7 +308,7 @@ function render() {
     '<span title="Jumlah seluruh nominal pembayaran pada faktur yang tampil (untuk dicocokkan dengan total di tab Uang Masuk)"><i class="dotc" style="background:#3b82f6"></i>Total nominal bayar: <b>Rp ' + rp(totP) + '</b></span>' +
     BK.map(function (n, i) { return '<span><i class="dotc" style="background:' + cols[i] + '"></i>' + n + ': <b>Rp ' + rp(T[i]) + '</b></span>'; }).join('') + '<span class="leg">per ' + ds + '</span>';
   var stv = $('ptSt').value;
-  $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'LUNAS': ' — LUNAS' }[stv] || '');
+  $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'BELUM+TITIP': ' — BELUM BAYAR + TITIP', 'LUNAS': ' — LUNAS' }[stv] || '');
   $('ptQx').style.display = $('ptQ').value ? 'block' : 'none';
   $('ptCnt').textContent = rows.length + ' faktur' + (hasL ? ' (termasuk lunas)' : '');
   if (!rows.length) { bar.innerHTML = '<div class="empty">' + (!S.snap.nSales ? 'Data penjualan belum ada. Buka tab <b>PJ</b> dan upload file Excel penjualan, lalu klik <b>⟳ Muat ulang data</b>.' : !S.snap.hasUM ? 'Data Uang Masuk belum terbaca. Buka tab <b>UM</b> dan upload Excel Uang Masuk, lalu klik <b>⟳ Muat ulang data</b>.' : 'Tidak ada piutang Tempo yang cocok.') + '</div>'; $('ptFoot').innerHTML = ''; return; }
