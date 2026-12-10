@@ -84,6 +84,25 @@
   iframe.show { display:block; }
 </style>
 <script>
+  /* Kembali ke landing page bila tidak ada aktivitas. Atur lamanya di sini (menit); isi 0 untuk mematikan. */
+  var IDLE_MENIT = 5;
+  (function () {
+    if (!IDLE_MENIT || window.top !== window) return;
+    var last = Date.now(), EV = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart'];
+    function ping() { last = Date.now(); }
+    function attach(doc) { try { EV.forEach(function (n) { doc.addEventListener(n, ping, { capture: true, passive: true }); }); } catch (e) {} }
+    window.__idleAttach = attach;           // dipanggil juga untuk tiap halaman di dalam tab
+    attach(document);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
+    function check() {
+      if (Date.now() - last < IDLE_MENIT * 60000) return;
+      try { sessionStorage.removeItem('landing_seen'); } catch (e) {}
+      location.replace('landing.html' + location.hash);   // hash dibawa supaya setelah Masuk kembali ke tab yang sama
+    }
+    setInterval(check, 15000);
+  })();
+</script>
+<script>
   (function () {
     try {
       var t = localStorage.getItem('um_theme') || localStorage.getItem('theme') || 'dark';
@@ -146,7 +165,7 @@
       var d = frame.contentDocument;
       if (!d || !d.head || d.__hooked) return;
       if (String(d.location.href) === 'about:blank') return;   // dokumen kosong sebelum halaman asli tiba
-      d.__hooked = true;
+      d.__hooked = true; if (window.__idleAttach) window.__idleAttach(d);
       var s = d.createElement('style'); s.textContent = EMBED_CSS; d.head.appendChild(s);
       d.addEventListener('click', function (e) {
         var a = e.target.closest && e.target.closest('a[href]');
