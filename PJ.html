@@ -385,6 +385,12 @@
     .bd-parsial { background:#e0e7ff; color:#3730a3; border:1px solid #a5b4fc; }
     .tab-n { display:inline-block; min-width:18px; padding:0 5px; margin-left:3px; border-radius:9px; background:#f59e0b; color:#fff; font-size:.68rem; font-weight:700; text-align:center; }
     .tab-n:empty { display:none; }
+    tr.bm-row { cursor:pointer; }
+    tr.bm-row:hover td { background:#eef2f7; }
+    :root[data-theme="dark"] tr.bm-row:hover td { background:#1c232d; }
+    .pm-btn.danger { background:#b91c1c; border-color:#b91c1c; color:#fff; }
+    .pm-btn.danger:hover:not(:disabled) { background:#991b1b; }
+    .bm-note { width:100%; min-height:64px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--card); color:var(--text); font:inherit; font-size:.86rem; resize:vertical; }
     #table-cek tbody tr.ck-row { cursor:pointer; }
     #table-cek tbody tr.ck-row:hover td { background:#eef2f7; }
     :root[data-theme="dark"] #table-cek tbody tr.ck-row:hover td { background:#1c232d; }
@@ -746,6 +752,15 @@
       <div class="pm-hd"><div><div class="pm-t" id="pmTitle"></div><div class="pm-s" id="pmSub"></div></div><button type="button" class="pm-x" id="pmX" title="Tutup">✕</button></div>
       <div class="pm-body" id="pmBody"></div>
       <div class="pm-ft" id="pmFt"></div>
+    </div>
+  </div>
+
+  <!-- Modal: batalkan faktur (manual) -->
+  <div class="pm-ov" id="batalModal">
+    <div class="pm-box" role="dialog" aria-modal="true" aria-labelledby="bmTitle">
+      <div class="pm-hd"><div><div class="pm-t" id="bmTitle"></div><div class="pm-s" id="bmSub"></div></div><button type="button" class="pm-x" id="bmX" title="Tutup">✕</button></div>
+      <div class="pm-body" id="bmBody"></div>
+      <div class="pm-ft" id="bmFt"></div>
     </div>
   </div>
 
@@ -1555,7 +1570,7 @@
         const show = !fk || st.firstIdx.get(fk) === start + i;
         const totalFaktur = fk ? (invTotals.get(fk) || 0) : (Number(r.Total) || 0);
         const rcls = batalMap[fk] ? 'row-batal' : (r._pair ? 'row-pair' : '');
-        html += '<tr' + (rcls ? ' class="' + rcls + '"' : '') + '>';
+        html += '<tr class="' + (rcls ? rcls + ' ' : '') + (fk ? 'bm-row' : '') + '"' + (fk ? ' data-bfk="' + pe(fk) + '" title="Klik untuk detail / batalkan faktur"' : '') + '>';
         html += '<td class="center">' + (show ? (r.Tanggal || '') : '') + '</td>';
         html += '<td class="center">' + (show ? (mixMap[fk] ? '<a class="mix-link" data-mixfk="' + pe(fk) + '" title="Faktur campur Fitri + Rupa-Rupa — klik untuk lihat data lengkap">' + (r['No. Faktur'] || '') + '<span class="bd bd-mix">⚠ CAMPUR</span></a>' : (r['No. Faktur'] || '')) : '') + '</td>';
         html += '<td class="col-produk">' + (r.Produk || '') + '</td>'; 
@@ -1740,7 +1755,8 @@
         list.push({
           kind: 'NOL', orphan: true, fk: k, Tanggal: f.Tanggal || '', 'No. Faktur': f['No. Faktur'] || s['No. Faktur'] || k,
           Customer: f.Customer || s.Customer || '', Sales: f.Sales || s.Sales || '', Pembayaran: f.Pembayaran || s.Pembayaran || '',
-          detail: (now !== null ? 'Faktur di data sekarang bernilai Rp ' + formatNum(now) + ' (bukan nol lagi), pembatalan tetap berlaku. ' : 'Faktur tidak ada di file yang di-upload saat ini. ') + (s.detail || ''),
+          manual: !!ent.manual,
+          detail: (ent.manual ? 'Dibatalkan manual' + (ent.note ? ': ' + ent.note + '. ' : '. ') : (now !== null ? 'Faktur di data sekarang bernilai Rp ' + formatNum(now) + ' (bukan nol lagi), pembatalan tetap berlaku. ' : 'Faktur tidak ada di file yang di-upload saat ini. ')) + (s.detail || ''),
           total: now !== null ? now : (s.total || 0), nilai: s.nilai || 0, n: lines ? lines.length : 0
         });
       });
@@ -1788,7 +1804,7 @@
       let h = '<table><thead><tr><th></th><th>Jenis</th><th>Status</th><th>Tanggal</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th>Pembayaran</th><th>Rincian item</th><th>Nilai batal</th><th>Total faktur</th></tr></thead><tbody>';
       for (const r of rows.slice(start, start + ROWS_PER_PAGE)) {
         const cancelled = !!batalMap[r.fk];
-        const jenis = r.orphan ? '<span class="bd bd-batal">DIBATALKAN (ARSIP)</span>' : r.kind === 'NOL' ? '<span class="bd bd-nol">FAKTUR NOL</span>' : '<span class="bd bd-parsial">BATAL SEBAGIAN</span>';
+        const jenis = r.orphan ? '<span class="bd bd-batal">' + (r.manual ? 'DIBATALKAN MANUAL' : 'DIBATALKAN (ARSIP)') + '</span>' : r.kind === 'NOL' ? '<span class="bd bd-nol">FAKTUR NOL</span>' : '<span class="bd bd-parsial">BATAL SEBAGIAN</span>';
         const stat = r.kind === 'PARSIAL' ? 'Item dicoret otomatis' : (cancelled ? '<span class="bd bd-batal">SUDAH DIBATALKAN</span>' : 'Belum dibatalkan');
         const chk = r.kind === 'NOL' ? '<input type="checkbox" data-fk="' + r.fk.replace(/"/g, '&quot;') + '"' + (batalSel.has(r.fk) ? ' checked' : '') + '>' : '';
         h += '<tr' + (cancelled ? ' class="row-batal"' : '') + '><td class="center">' + chk + '</td><td>' + jenis + '</td><td>' + stat + '</td>' +
@@ -2597,6 +2613,78 @@
       if (document.getElementById('mixDetail').classList.contains('open')) mixCloseD(); else mixCloseA();
     });
     /* ===================== /FAKTUR CAMPUR ===================== */
+
+    /* ===================== BATALKAN FAKTUR MANUAL (klik baris faktur) ===================== */
+    /* Memakai daftar batal yang sama dengan Pelacak Batal (IDB 'pjbatal-v1'): faktur batal dicoret, tidak masuk KPI/total/margin, dan
+       dibaca juga oleh PJvsUM & Crosscheck. Alasan wajib diisi. Bisa dikembalikan kapan saja (di modal ini atau di tab Pelacak Batal). */
+    let _bmFk = null, _bmBusy = false;
+    function bmClose() { document.getElementById('batalModal').classList.remove('open'); _bmFk = null; }
+    function bmOpen(fk) {
+      const rows = allData.filter(r => fkey(r) === fk); if (!rows.length) return;
+      _bmFk = fk;
+      const f = rows[0], ent = batalMap[fk], R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
+      const total = rows.reduce((a, r) => a + (Number(r.Total) || 0), 0);
+      document.getElementById('bmTitle').textContent = ent ? 'Faktur ini sudah dibatalkan' : 'Batalkan faktur ini?';
+      document.getElementById('bmSub').textContent = (f['No. Faktur'] || fk) + ' · ' + (f.Tanggal || '');
+      let b = '<div class="pm-grid">' +
+        '<div class="k">Customer</div><div>' + pe(f.Customer || '') + '</div>' +
+        '<div class="k">Sales</div><div>' + pe(f.Sales || '') + '</div>' +
+        '<div class="k">Pembayaran</div><div>' + pe(f.Pembayaran || '') + '</div>' +
+        '<div class="k">Total faktur</div><div><b>' + R(total) + '</b></div></div>';
+      b += '<div style="overflow:auto;margin-bottom:10px"><table class="pm-items"><thead><tr><th>Produk</th><th class="r">Jumlah</th><th class="r">Harga Jual</th><th class="r">Total</th></tr></thead><tbody>' +
+        rows.map(r => '<tr><td>' + pe(r.Produk) + '</td><td class="r">' + formatNum(r.Jumlah) + ' ' + pe(r.Satuan || '') + '</td><td class="r">' + formatNum(r['Harga Jual']) + '</td><td class="r">' + formatNum(r.Total) + '</td></tr>').join('') +
+        '</tbody></table></div>';
+      if (ent) {
+        b += '<div class="pm-note">✖ Dibatalkan pada <b>' + pe(new Date(ent.at || Date.now()).toLocaleString('id-ID')) + '</b>' + (ent.manual ? ' (manual)' : '') + '.' +
+          (ent.note ? '<br>Alasan: <i>' + pe(ent.note) + '</i>' : '') +
+          '<br>Faktur dicoret dan tidak dihitung di mana pun. Klik "Kembalikan" bila pembatalan keliru.</div>';
+      } else {
+        b += '<div class="pm-note">Setelah dibatalkan, faktur ini <b>dicoret</b> dan <b>tidak ikut dihitung</b> (total penjualan, margin, PJvsUM, Crosscheck). Bisa dikembalikan lagi. Pembatalan tersimpan terpisah dari file Excel, jadi tetap berlaku walau file di-upload ulang.</div>' +
+          '<label for="bmNote" style="display:block;font-size:.78rem;color:var(--muted);margin-bottom:3px">Alasan pembatalan (wajib) — mis. "Dicek nota asli: transaksi batal, barang tidak jadi dikirim"</label>' +
+          '<textarea class="bm-note" id="bmNote"></textarea>';
+      }
+      document.getElementById('bmBody').innerHTML = b;
+      document.getElementById('bmFt').innerHTML = '<button type="button" class="pm-btn" id="bmCancel">Tutup</button>' +
+        (ent ? '<button type="button" class="pm-btn titip" id="bmUndo">↺ Kembalikan faktur</button>' : '<button type="button" class="pm-btn danger" id="bmDo">✖ Transaksi Batal</button>');
+      document.getElementById('bmCancel').onclick = bmClose;
+      const d = document.getElementById('bmDo'), u = document.getElementById('bmUndo');
+      if (d) d.onclick = () => bmApply(true);
+      if (u) u.onclick = () => bmApply(false);
+      document.getElementById('batalModal').classList.add('open');
+      setTimeout(() => { const n = document.getElementById('bmNote'); if (n) n.focus(); }, 50);
+    }
+    async function bmApply(on) {
+      const fk = _bmFk; if (!fk || _bmBusy) return;
+      const rows = allData.filter(r => fkey(r) === fk); if (!rows.length) return;
+      let note = '';
+      if (on) {
+        note = (document.getElementById('bmNote').value || '').trim();
+        if (!note) { pbToast('Isi alasan pembatalan terlebih dahulu'); document.getElementById('bmNote').focus(); return; }
+      }
+      _bmBusy = true; document.querySelectorAll('#bmFt .pm-btn').forEach(x => x.disabled = true);
+      if (on) {
+        const f = rows[0], total = rows.reduce((a, r) => a + (Number(r.Total) || 0), 0);
+        const detail = rows.map(r => r.Produk + ' ×' + formatNum(Math.abs(r.Jumlah)) + ' (' + formatNum(Math.abs(r.Total)) + ')').join('; ');
+        batalMap[fk] = { at: Date.now(), manual: true, note, snap: { Tanggal: f.Tanggal, 'No. Faktur': f['No. Faktur'], Customer: f.Customer, Sales: f.Sales, Pembayaran: f.Pembayaran, detail, nilai: Math.abs(total), total } };
+      } else delete batalMap[fk];
+      let saved = true;
+      try { await saveBatal(); } catch (e) { console.error(e); saved = false; }
+      _bmBusy = false;
+      analyzeInvoices(); updateBatalBadge();
+      for (const key of Object.keys(tabState)) tabState[key].dirty = true;
+      bmClose(); renderTab(currentTab);
+      pbToast(!saved ? 'Berubah di layar, tapi gagal disimpan permanen' : on ? '✖ Faktur ' + fk + ' dibatalkan' : '↺ Faktur ' + fk + ' dikembalikan');
+    }
+    document.addEventListener('click', e => {
+      if (e.target.closest('[data-mixfk], a, input, button')) return;
+      const tr = e.target.closest('tr[data-bfk]'); if (!tr) return;
+      if (String(window.getSelection && window.getSelection()).length) return;   // sedang blok teks → jangan buka modal
+      bmOpen(tr.dataset.bfk);
+    });
+    document.getElementById('bmX').addEventListener('click', bmClose);
+    document.getElementById('batalModal').addEventListener('click', e => { if (e.target.id === 'batalModal') bmClose(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('batalModal').classList.contains('open')) bmClose(); });
+    /* ===================== /BATALKAN FAKTUR MANUAL ===================== */
 
     loadBatal().then(loadHarga).then(loadBayar).then(loadPJ).then(cekLoadUM).then(cekBadgeSoon);
   </script>
