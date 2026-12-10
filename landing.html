@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Penjualan &amp; Uang Masuk</title>
+<title>COMPACT</title>
 <meta name="theme-color" content="#000000">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@300;400&display=swap');
@@ -332,11 +332,11 @@ html, body {
 
     <div class="content">
         <div class="badge"><span class="dot"></span>Sistem aktif</div>
-        <h1>Penjualan &amp; Uang Masuk</h1>
-        <p class="subtitle">Cek faktur, uang masuk, dan piutang</p>
+        <h1>COMPACT</h1>
+        <p class="subtitle">Akses terbatas</p>
         <div class="divider"></div>
-        <a class="enter" id="enter" href="index.html">Masuk ke aplikasi</a>
-        <p class="hint">Otomatis masuk sebentar lagi · ketuk atau tekan Enter untuk langsung masuk</p>
+        <a class="enter" id="enter" href="index.html">Masuk</a>
+        <p class="hint">Ketuk di mana saja untuk masuk</p>
     </div>
 </section>
 
@@ -383,7 +383,7 @@ html, body {
 
     if (reduce) {
         // gerak dikurangi: jangan otomatis pindah, tunggu pengguna
-        document.querySelector('.hint').textContent = 'Ketuk atau tekan Enter untuk masuk';
+        document.querySelector('.hint').textContent = 'Ketuk di mana saja untuk masuk';
     } else {
         const bar = document.getElementById('progress');
         bar.style.setProperty('--wait', WAIT + 'ms');
