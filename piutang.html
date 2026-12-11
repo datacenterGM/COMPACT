@@ -10,7 +10,7 @@
 :root[data-theme="dark"]{--pj:#1f4e8c;--um:#1e6b34;--bg:#0d1117;--card:#161b22;--line:#30363d;--text:#e6edf3;--mute:#8b949e;--head:#21262d;--blue:#1b3a5e;--hover:#1c2330;--pri:#2f6feb;--in:#0d1117;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);height:100vh;padding:10px 12px;display:flex;flex-direction:column;overflow:hidden}
-.top,.err,.bar,.info,.foot{flex-shrink:0}
+.top,.err,.bar,.foot{flex-shrink:0}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
 .top h1{font-size:.86rem;margin-right:auto}
 .top .st{font-size:.7rem;color:var(--mute)}
@@ -33,10 +33,6 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--
 #ptQx{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--mute);font-size:.95rem;cursor:pointer;padding:2px 5px;display:none}
 .btn{height:26px;padding:0 12px;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--mute);font:inherit;font-size:.78rem;font-weight:600;cursor:pointer;white-space:nowrap}
 .btn:hover{background:var(--hover);color:var(--text)}
-.info{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:7px 2px;padding-top:6px;border-top:1px solid var(--line);font-size:.74rem;color:var(--mute)}
-.info b{font-weight:600;color:var(--text)}
-.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#22c55e}
-.leg{margin-left:auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .hd{display:none}
 .hd h3{display:flex;align-items:center;gap:8px;margin:0;font-size:.76rem;font-weight:700;margin-right:auto}
@@ -98,7 +94,6 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 .foot:empty{display:none}
 .foot .fs{margin-left:auto;color:#b91c1c}
 :root[data-theme="dark"] .foot .fs{color:#f87171}
-.dotc{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 .err{padding:12px 16px;margin-bottom:8px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;border-radius:8px;font-size:.85rem;display:none}
 
 /* ===== Dashboard AR modern (visual only; perhitungan tetap dari PJvsUM) ===== */
@@ -119,7 +114,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 .qbtn:hover,.qbtn.active{border-color:var(--pri);background:var(--blue);color:var(--pri)}
 .qbtn.qgreen{--pri:#16834a}.qbtn.qamber{--pri:#b7791f}.qbtn.qred{--pri:#c53030}
 @media(max-width:1000px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:768px){body{height:auto;min-height:100vh;overflow:auto;display:block}.card{display:block}.scroll{height:65vh;min-height:260px}.leg{margin-left:0}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:768px){body{height:auto;min-height:100vh;overflow:auto;display:block}.card{display:block}.scroll{height:65vh;min-height:260px}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -155,7 +150,6 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   <button class="btn" id="ptReset">✕ Reset</button>
   <button class="btn" id="ptXls">⬇ Excel</button>
 </div>
-<div class="info" id="ptSum"></div>
 <section class="card">
   <div class="hd"><h3><i></i><span id="ptTitle">PIUTANG TEMPO PER FAKTUR</span></h3><span class="cnt" id="ptCnt"></span></div>
   <div class="scroll" id="ptBody"><div class="empty">Memuat data…</div></div>
@@ -379,11 +373,7 @@ function render() {
   var rows = S.view = filtered(), T = [0, 0, 0], tot = 0, totF = 0, totP = 0, bar = $('ptBody'), keep = bar.scrollTop;
   rows.forEach(function (r) { T[r.b] += r.sisa; tot += r.sisa; totF += r.awal; totP += r.paid; });
   renderDashboard(rows, { total: tot, buckets: T, paid: totP });
-  var d = new Date(), ds = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
-  var cols = ['#22c55e', '#f59e0b', '#ef4444'], hasL = rows.some(function (r) { return r.lunas; });
-  $('ptSum').innerHTML = '<span><i class="dot"></i>Total piutang: <b>Rp ' + rp(tot) + '</b> · ' + rows.length + ' faktur' + (hasL ? ' (termasuk yang lunas)' : '') + '</span>' +
-    '<span title="Jumlah seluruh nominal pembayaran pada faktur yang tampil (untuk dicocokkan dengan total di tab Uang Masuk)"><i class="dotc" style="background:#3b82f6"></i>Total nominal bayar: <b>Rp ' + rp(totP) + '</b></span>' +
-    BK.map(function (n, i) { return '<span><i class="dotc" style="background:' + cols[i] + '"></i>' + n + ': <b>Rp ' + rp(T[i]) + '</b></span>'; }).join('') + '<span class="leg">per ' + ds + '</span>';
+  var hasL = rows.some(function (r) { return r.lunas; });
   var stv = $('ptSt').value;
   $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'BELUM+TITIP': ' — BELUM BAYAR + TITIP', 'LUNAS': ' — LUNAS' }[stv] || '');
   $('ptQx').style.display = $('ptQ').value ? 'block' : 'none';
