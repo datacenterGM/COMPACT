@@ -2493,12 +2493,16 @@ function toggleMenu(e) {
         for (const r of getFlatTxns(k)) {
           const id = titipTokoKey(r);
           if (!id) continue;
-          const isTitip = getKetFlags(r).titip;
-          const paid = titipPaid(r);
+          const kf = getKetFlags(r);
+          const isTitip = kf.titip;
+          let paid = titipPaid(r), implied = false;
+          // Pelunasan yang dicatat di bagian lain (mis. sub tab Piutang) kadang hanya bertuliskan LUNAS
+          // dengan kolom Minyak/Rupa-rupa kosong. Baris seperti itu tetap dibaca sebagai pembayaran sebesar tagihannya.
+          if (!isTitip && paid <= 0 && kf.lunas && (Number(r.tagihan) || 0) > 0) { paid = Number(r.tagihan); implied = true; }
           if (!isTitip && paid <= 0) continue;          // tidak relevan untuk TITIP
           let g = groups.get(id);
           if (!g) { g = { ts: [], pays: [] }; groups.set(id, g); }
-          const ent = { r, k, label, dk: titipDateKeyOf(k, r.tgl), paid, tk: id,
+          const ent = { r, k, label, dk: titipDateKeyOf(k, r.tgl), paid, implied, tk: id,
             fk: titipNorm(r.faktur), ak: titipNorm(r.alamat), ss: titipSalesSet(r.sales), ps: titipProdSet(r), used: 0 };
           (isTitip ? g.ts : g.pays).push(ent);
           if (!isTitip && ent.fk) { let l = byFk.get(ent.fk); if (!l) byFk.set(ent.fk, l = []); l.push(ent); }
@@ -2531,36 +2535,66 @@ function toggleMenu(e) {
           c0.t = t0;
         }
         claim.sort((a, b) => byDk(a.t, b.t));
-        for (const cl of claim) {
-          const t = cl.t;
-          const total = Number(t.r.tagihan) || 0;
-          const ownPaid = t.paid;
-          let remaining = Math.max(0, total - ownPaid);
-          let susulan = 0;
-          const susByMonth = {};
-          const susDetail = [];
-          if (remaining > 0 && g.pays.length) {
-            // kandidat: toko sama (grup) + alamat cocok + tanggal setelah TITIP + masih ada sisa nominal
-            // Faktur persis sama = bukti terkuat (15 digit), jadi tetap dipakai walau alamat/nama toko tertulis beda.
-            const cand = new Set(g.pays.filter(p => titipAddrCompat(t.ak, p.ak) || (t.fk && p.fk === t.fk)));
-            if (t.fk) (byFk.get(t.fk) || []).forEach(p => cand.add(p));
-            const later = [...cand].filter(p => p.dk > t.dk && p.used < p.paid);
-            // skor: sales cocok (+4), produk cocok (+4), faktur sama (+2) / mirip (+1); beda eksplisit (-2).
-            // Urutan: skor tertinggi dulu, lalu tanggal terawal (stabil).
-            const scored = later.map(p => {
-              const sm = titipSalesMatch(t.ss, p.ss), pm = titipProdMatch(t.ps, p.ps), fm = titipFakturMatch(t.fk, p.fk);
-              const am = titipAddrCompat(t.ak, p.ak), tm = p.tk === t.tk;
-              const sc = (fm === 'sama' ? 10 : fm === 'mirip' ? 1 : 0) + (am ? 3 : -3) + (tm ? 0 : -1)
-                       + (sm === true ? 4 : sm === false ? -2 : 0) + (pm === true ? 4 : pm === false ? -2 : 0);
-              return { p, sm, pm, fm, am, tm, sc };
-            });
-            scored.sort((x, y) => y.sc - x.sc || byDk(x.p, y.p));
-            for (const { p: pay, sm, pm, fm, am, tm } of scored) {
-              if (remaining <= 0) break;
-              const take = Math.min(remaining, pay.paid - pay.used);
-              if (take > 0) { pay.used += take; susulan += take; remaining -= take; susByMonth[pay.k] = (susByMonth[pay.k] || 0) + take; susDetail.push({ k: pay.k, label: pay.label, tgl: pay.r.tgl, faktur: pay.r.faktur, ket: pay.r.ket, sales: pay.r.sales, alamat: pay.r.alamat, toko: pay.r.toko, payTotal: pay.paid, take, fm, sm, pm, am, tm, same: fm === 'sama' }); }
-            }
+        const sts = claim.map(cl => {
+          const total = Number(cl.t.r.tagihan) || 0;
+          return { cl, t: cl.t, total, ownPaid: cl.t.paid, remaining: Math.max(0, total - cl.t.paid), susulan: 0, susByMonth: {}, susDetail: [], cand: [] };
+        });
+        // kandidat: toko sama (grup) + alamat cocok + tanggal setelah TITIP.
+        // Faktur persis sama = bukti terkuat (15 digit), jadi tetap dipakai walau alamat/nama toko tertulis beda.
+        for (const st of sts) {
+          if (st.remaining <= 0 || !g.pays.length) continue;
+          const t = st.t;
+          const cand = new Set(g.pays.filter(p => titipAddrCompat(t.ak, p.ak) || (t.fk && p.fk === t.fk)));
+          if (t.fk) (byFk.get(t.fk) || []).forEach(p => cand.add(p));
+          st.cand = [...cand].filter(p => p.dk > t.dk);
+        }
+        // skor: sales cocok (+4), produk cocok (+4), faktur sama (+10) / mirip (+1); beda eksplisit (-2).
+        const scoreOf = (t, p) => {
+          const sm = titipSalesMatch(t.ss, p.ss), pm = titipProdMatch(t.ps, p.ps), fm = titipFakturMatch(t.fk, p.fk);
+          const am = titipAddrCompat(t.ak, p.ak), tm = p.tk === t.tk;
+          const sc = (fm === 'sama' ? 10 : fm === 'mirip' ? 1 : 0) + (am ? 3 : -3) + (tm ? 0 : -1)
+                   + (sm === true ? 4 : sm === false ? -2 : 0) + (pm === true ? 4 : pm === false ? -2 : 0);
+          return { sm, pm, fm, am, tm, sc };
+        };
+        const avail = p => p.paid - p.used;
+        // amb = pembayaran ini juga bisa jadi milik titip lain yang masih punya sisa (perlu dicek manual)
+        const give = (st, pay, sc, phase) => {
+          const take = Math.min(st.remaining, avail(pay));
+          if (take <= 0) return;
+          const amb = phase === 'skor' && sts.some(o => o !== st && o.remaining > 0 && o.cand.includes(pay));
+          pay.used += take; st.susulan += take; st.remaining -= take;
+          st.susByMonth[pay.k] = (st.susByMonth[pay.k] || 0) + take;
+          st.susDetail.push({ k: pay.k, label: pay.label, tgl: pay.r.tgl, faktur: pay.r.faktur, ket: pay.r.ket, sales: pay.r.sales, alamat: pay.r.alamat, toko: pay.r.toko,
+            payTotal: pay.paid, take, fm: sc.fm, sm: sc.sm, pm: sc.pm, am: sc.am, tm: sc.tm, same: sc.fm === 'sama', ph: phase, amb, imp: !!pay.implied });
+        };
+        // Tahap 1: faktur persis sama (bukti terkuat)
+        for (const st of sts) {
+          if (st.remaining <= 0) continue;
+          st.cand.map(p => ({ p, sc: scoreOf(st.t, p) })).filter(x => x.sc.fm === 'sama' && avail(x.p) > 0)
+            .sort((x, y) => byDk(x.p, y.p)).forEach(x => { if (st.remaining > 0) give(st, x.p, x.sc, 'faktur'); });
+        }
+        // Tahap 2: nominal pas. Pembayaran yang nilainya persis sama dengan sisa sebuah titip dipasangkan ke titip itu,
+        // di semua titip toko ini sekaligus (bukan titip terawal dulu), supaya tidak tertukar.
+        const pairs = [];
+        for (const st of sts) {
+          if (st.remaining <= 0) continue;
+          for (const p of st.cand) {
+            const sc = scoreOf(st.t, p);
+            if ((sc.am || sc.fm === 'sama') && avail(p) > 0 && avail(p) === st.remaining) pairs.push({ st, p, sc });
           }
+        }
+        pairs.sort((x, y) => y.sc.sc - x.sc.sc || byDk(x.st.t, y.st.t) || byDk(x.p, y.p));
+        for (const { st, p, sc } of pairs) { if (st.remaining > 0 && avail(p) === st.remaining) give(st, p, sc, 'nominal'); }
+        // Tahap 3: sisanya berdasarkan skor (sales + produk + faktur), lalu nominal terdekat, lalu tanggal terawal
+        for (const st of sts) {
+          if (st.remaining <= 0) continue;
+          const scored = st.cand.filter(p => avail(p) > 0).map(p => ({ p, sc: scoreOf(st.t, p) }));
+          scored.sort((x, y) => y.sc.sc - x.sc.sc
+            || Math.abs(avail(x.p) - st.remaining) - Math.abs(avail(y.p) - st.remaining) || byDk(x.p, y.p));
+          for (const { p, sc } of scored) { if (st.remaining <= 0) break; give(st, p, sc, 'skor'); }
+        }
+        for (const st of sts) {
+          const t = st.t, total = st.total, ownPaid = st.ownPaid, remaining = st.remaining, susulan = st.susulan, susByMonth = st.susByMonth, susDetail = st.susDetail, cl = st.cl;
           const paidTotal = Math.min(total, ownPaid + susulan);
           const prevRows = cl.prev.map(p => ({ k: p.k, label: p.label, tgl: p.r.tgl, faktur: p.r.faktur, tagihan: Number(p.r.tagihan) || 0, own: p.paid }));
           const _row = ({ ...t.r, _monthKey: t.k, _monthLabel: t.label, _dk: t.dk,
@@ -2862,7 +2896,10 @@ function toggleMenu(e) {
       const tg = (ok, yes, no) => ok === true ? `<span class="cd-tag cd-same">${yes}</span>` : (ok === false ? `<span class="cd-tag cd-other">${no}</span>` : '');
       const tag3 = d => (d.tm === false ? '<span class="cd-tag cd-other">nama toko beda</span>' : '') + tg(d.am, 'alamat sama', 'alamat beda')
         + tg(d.sm, 'sales sama', 'sales beda') + tg(d.pm, 'produk sama', 'produk beda')
-        + (d.fm === 'sama' ? '<span class="cd-tag cd-same">faktur sama</span>' : d.fm === 'mirip' ? '<span class="cd-tag cd-same">faktur mirip</span>' : '<span class="cd-tag cd-other">faktur lain</span>');
+        + (d.fm === 'sama' ? '<span class="cd-tag cd-same">faktur sama</span>' : d.fm === 'mirip' ? '<span class="cd-tag cd-same">faktur mirip</span>' : '<span class="cd-tag cd-other">faktur lain</span>')
+        + (d.ph === 'nominal' ? '<span class="cd-tag cd-same">nominal pas</span>' : '')
+        + (d.imp ? '<span class="cd-tag cd-other" title="Kolom Minyak/Rupa-rupa kosong; dibaca dari keterangan LUNAS sebesar tagihan">dibaca dari ket LUNAS</span>' : '')
+        + (d.amb ? '<span class="cd-tag cd-other" title="Pembayaran ini juga bisa milik titip lain toko yang sama; nominalnya tidak pas">⚠ mungkin milik titip lain</span>' : '');
       const payRows = scanned.map(k => {
         const list = byM[k] || [];
         const body = list.length
@@ -2933,7 +2970,7 @@ function toggleMenu(e) {
             <tbody>${payRows}</tbody>
           </table>
         </div>
-        <p class="cd-foot">Pembayaran dicocokkan dari <b>nama toko + alamat</b> (utama), lalu diurutkan berdasarkan <b>sales</b> (alias dalam kurung dianggap sama, mis. PAK ITO(RAJU) = RAJU) dan <b>produk</b> (Minyak / Rupa-rupa), dengan no faktur sebagai penguat. Bila no faktur <b>persis sama</b>, pembayaran tetap dihitung walau alamat atau nama toko tertulis beda. Tanda <b>beda</b> berarti pembayaran ini hanya cocok dari toko, jadi sebaiknya dicek ke bukti bayarnya.</p>
+        <p class="cd-foot">Urutan pemasangan: <b>faktur persis sama</b>, lalu <b>nominal pas</b> dengan sisa titip, baru sisanya berdasarkan skor. Pembayaran yang hanya bertuliskan LUNAS (kolom Minyak/Rupa-rupa kosong), misalnya di sub tab Piutang, dibaca sebesar tagihannya. Pembayaran dicocokkan dari <b>nama toko + alamat</b> (utama), lalu diurutkan berdasarkan <b>sales</b> (alias dalam kurung dianggap sama, mis. PAK ITO(RAJU) = RAJU) dan <b>produk</b> (Minyak / Rupa-rupa), dengan no faktur sebagai penguat. Bila no faktur <b>persis sama</b>, pembayaran tetap dihitung walau alamat atau nama toko tertulis beda. Tanda <b>beda</b> berarti pembayaran ini hanya cocok dari toko, jadi sebaiknya dicek ke bukti bayarnya.</p>
 
         <h4>Aksi</h4>
         ${r._manual ? `
