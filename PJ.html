@@ -2235,25 +2235,25 @@
         const row = { fk: e.k, tk: e.tk, tgl: e.Tanggal, cust: e.Customer, sales: e.Sales, pj: e.tot, dr: u ? u.bayar : null, pjCash: true, ket: '', umKet: u ? u.ket : '' };
         if (u) {
           if (mt.sc.amtEq) {
-            if (mt.sc.numExact) { row.st = 'OK'; row.ket = 'Masuk Cash Dropping ' + cekFmtIso(u.tgl) + '.' + nmNote(e, u); }
+            if (mt.sc.numExact) { row.st = 'OK'; row.ket = 'PJ Cash — sudah masuk di UM Cash Dropping ' + cekFmtIso(u.tgl) + '.' + nmNote(e, u); }
             else {
               row.st = 'NOMOR'; row.umFk = u.fk0;
-              row.ket = 'Dicocokkan lewat nama toko, nominal & tanggal. Nomor faktur di UM tertulis ' + u.fk0 + ' (seharusnya ' + e.k + ') — sebaiknya diperbaiki di UM.' + nmNote(e, u);
+              row.ket = 'PJ Cash — cocok dengan UM Cash Dropping lewat nama toko, nominal & tanggal, tapi nomor faktur di UM tertulis ' + u.fk0 + ' (seharusnya ' + e.k + ') — sebaiknya diperbaiki di UM.' + nmNote(e, u);
             }
           } else {
-            row.st = 'BEDA'; row.ket = 'Nilai di Cash Dropping (' + cekFmtIso(u.tgl) + ') berbeda dari total faktur.' + (mt.sc.numExact ? '' : ' Nomor di UM: ' + u.fk0 + '.') + nmNote(e, u);
+            row.st = 'BEDA'; row.ket = 'PJ Cash — nilai di UM Cash Dropping (' + cekFmtIso(u.tgl) + ') berbeda dari total faktur.' + (mt.sc.numExact ? '' : ' Nomor di UM: ' + u.fk0 + '.') + nmNote(e, u);
             const tt = titipMap[e.k];
             if (tt && Math.abs(tt.tot - e.tot) < 1 && Math.abs(tt.dr - u.bayar) < 1) {      // konfirmasi hanya berlaku jika angkanya belum berubah
               row.st = 'TITIP'; row.sisa = e.tot - u.bayar;
-              row.ket = 'Titip dikonfirmasi: dibayar Rp ' + R(u.bayar) + ' dari Rp ' + R(e.tot) + ', sisa Rp ' + R(row.sisa) + ' belum dibayar';
+              row.ket = 'PJ Cash — titip dikonfirmasi: dibayar Rp ' + R(u.bayar) + ' dari Rp ' + R(e.tot) + ', sisa Rp ' + R(row.sisa) + ' belum dibayar';
             } else if (tt) row.ket += ' (data berubah sejak dikonfirmasi Titip — cek lagi)';
           }
         } else if (um.piut.has(e.k)) {
-          row.st = 'PIUTANG'; row.ket = 'Tercatat di Piutang Tempo UM, bukan di Cash Dropping';
+          row.st = 'PIUTANG'; row.ket = 'PJ Cash — tapi tercatat di UM Piutang Tempo, bukan di Cash Dropping';
         } else if (e.tk > um.last) {
-          row.st = 'BELUM_LAPORAN'; row.ket = 'Laporan UM terakhir ' + cekFmtIso(um.last) + ' — belum ada setoran / belum diinput';
+          row.st = 'BELUM_LAPORAN'; row.ket = 'PJ Cash — belum ada di UM: laporan UM terakhir ' + cekFmtIso(um.last) + ', belum ada setoran / belum diinput';
         } else {
-          row.st = 'BELUM'; row.ket = 'Tidak ditemukan di Cash Dropping UM (dicari lewat nama toko, alamat, sales, produk & nominal) padahal laporan tanggal ini sudah ada';
+          row.st = 'BELUM'; row.ket = 'PJ Cash — tidak ditemukan di UM Cash Dropping (dicari lewat nama toko, alamat, sales, produk & nominal) padahal laporan UM tanggal ini sudah ada';
         }
         rows.push(row);
       });
@@ -2264,11 +2264,11 @@
         if (p) {
           if (!inScope(p.tk, p.Sales, true) || !hit(p.k, p.Customer, p.Sales)) return;
           rows.push({ fk: p.k, tk: p.tk, tgl: p.Tanggal, cust: p.Customer, sales: p.Sales, pj: p.tot, dr: u.bayar, pjCash: false, st: 'DROP_TEMPO', umKet: u.ket,
-            ket: 'Masuk Cash Dropping ' + cekFmtIso(u.tgl) + (u.fk0 !== p.k ? ' (nomor di UM tertulis ' + u.fk0 + ')' : '') + ', tapi di PJ berlabel ' + (p.pay || 'bukan Cash') + ' → klik baris untuk mengubah jadi Cash' });
+            ket: 'PJ berlabel ' + (p.pay || 'bukan Cash') + ', tapi uang masuk di UM Cash Dropping ' + cekFmtIso(u.tgl) + (u.fk0 !== p.k ? ' (nomor di UM tertulis ' + u.fk0 + ')' : '') + ' → klik baris untuk mengubah jadi Cash' });
         } else {
           if (!inScope(u.tgl, u.sales, false) || !hit(u.fk0, u.toko, u.sales)) return;
           rows.push({ fk: u.fk0 + '~' + u.id, fkTxt: u.fk0, tk: u.tgl, tgl: cekFmtIso(u.tgl), cust: u.toko, sales: u.sales, pj: null, dr: u.bayar, pjCash: false, st: 'DROP_NOPJ',
-            ket: 'Ada di Cash Dropping ' + cekFmtIso(u.tgl) + ', tidak ada faktur Cash yang cocok di data penjualan PJ (atau fakturnya dibatalkan / bernilai nol)' });
+            ket: 'Tidak ada faktur yang cocok di PJ (mungkin dibatalkan / bernilai nol), tapi ada di UM Cash Dropping ' + cekFmtIso(u.tgl) });
         }
       });
       rows.sort((a, b) => (a.tk > b.tk ? 1 : a.tk < b.tk ? -1 : 0) || (a.fk > b.fk ? 1 : -1));
@@ -2335,7 +2335,7 @@
       let h = '<table><thead><tr><th>Status</th><th>Tanggal</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th>Total PJ</th><th>Cash Dropping UM</th><th>Selisih (PJ − UM)</th><th>Keterangan</th></tr></thead><tbody>';
       for (const r of list.slice(start, start + ROWS_PER_PAGE)) {
         const lb = CEK_LABEL[r.st] || ['', r.st];
-        const sel = (r.pjCash ? (r.pj || 0) : 0) - (r.dr || 0);
+        const sel = ((r.pjCash || r.st === 'DROP_TEMPO') ? (r.pj || 0) : 0) - (r.dr || 0);   /* DROP_TEMPO: faktur PJ-nya ada, jadi selisih = PJ − UM */
         const selTxt = r.st === 'TITIP' ? '<span class="ck-mut" title="Sisa titip">' + formatNum(Math.abs(sel)) + '</span>' : r.st === 'OK' ? '' : (Math.abs(sel) < 1 ? '' : '<span class="' + (sel < 0 ? 'ck-neg' : 'ck-pos') + '">' + (sel < 0 ? '-' : '') + formatNum(Math.abs(sel)) + '</span>');
         h += '<tr class="ck-row" data-fk="' + pe(r.fk) + '" title="Klik untuk detail & ubah pembayaran"><td><span class="bd ' + lb[0] + '" style="margin-left:0">' + lb[1] + '</span></td>' +
           '<td class="center">' + pe(r.tgl || '') + '</td><td class="center">' + pe(r.fkTxt || r.fk) + '</td>' +
