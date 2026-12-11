@@ -795,15 +795,26 @@ function buildFakturRows(pay, rows, byPay) {
     if (isTmp) { tempoPay(e, um, m1, m2, byPay); return; }
     const mt = (m1 && m1.get(e.k)) || (m2 && m2.get(e.k));
     if (mt) {
-      const u = mt.u;
+      let u = mt.u, amtEq = mt.sc.amtEq, viaPiut2 = false;
+      /* Titip di Dropping + pelunasan di Piutang untuk faktur yang sama: gabungkan, jangan hanya lihat baris Dropping */
+      const pp2 = um.piut.get(e.k);
+      if (!amtEq && pp2 && pp2.bayar > 0 && cekSimN(cekNorm(e.cust), cekCore(e.cust), cekNorm(pp2.toko), cekCore(pp2.toko)) > 0) {
+        const gab = u.bayar + pp2.bayar;
+        if (Math.abs(gab - e.tot) < 1 || gab < e.tot) {
+          u = Object.assign({}, u, { bayar: gab, mny: u.mny + pp2.mny, rpa: u.rpa + pp2.rpa, ket: pp2.ket || u.ket });
+          amtEq = Math.abs(gab - e.tot) < 1; viaPiut2 = true;
+        }
+      }
       e.um = { tgl: cekFmtIso(u.tgl), no: u.fk0, toko: u.toko, alamat: u.alamat || '', sales: u.sales || '', mny: u.mny, rpa: u.rpa, tot: u.bayar };
-      e.flag = !mt.sc.amtEq ? 'beda' : (!mt.sc.numExact ? 'nomor' : 'ok');
-      e.inPer = inPeriodIso(String(u.tgl || ''));
+      e.flag = !amtEq ? 'beda' : (!mt.sc.numExact ? 'nomor' : 'ok');
+      if (viaPiut2) e.viaPiut = true;
+      e.inPer = inPeriodIso(String(u.tgl || '')) || (viaPiut2 && inPeriodIso(String(pp2.tgl || '')));
       if (e.flag === 'ok' || e.flag === 'nomor') {
         e.idn = cekIdent(e, [{ toko: u.toko, alamat: u.alamat, sales: u.sales }]);
         if (e.idn.any) { e.flagBase = e.flag; e.flag = 'ident'; }
       }
       cashStatusKet(e, u);
+      if (viaPiut2) e.ket += ' — titip (Dropping) + pelunasan lewat Piutang UM';
     } else {
       /* Faktur Cash yang uang masuknya dicatat di bagian PIUTANG UM (dibayar belakangan, bukan setoran Cash Dropping):
          cocokkan lewat nomor faktur yang persis sama + nama toko mirip. Tanpa kecocokan nama tetap dianggap belum ada. */
