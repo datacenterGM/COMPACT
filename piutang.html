@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#0d47a1">
 <title>Piutang (AR)</title>
 <style>
-:root{--bg:#eef2f7;--card:#fff;--line:#d9e0ea;--text:#1f2937;--mute:#6b7280;--head:#e3e9f1;--blue:#dbe7ff;--hover:#f3f7fd;--pri:#2563eb;--in:#fff}
-:root[data-theme="dark"]{--bg:#0d1117;--card:#161b22;--line:#30363d;--text:#e6edf3;--mute:#8b949e;--head:#21262d;--blue:#1b3a5e;--hover:#1c2330;--pri:#2f6feb;--in:#0d1117;color-scheme:dark}
+:root{--pj:#0d47a1;--um:#1b5e20;--bg:#eef2f7;--card:#fff;--line:#d9e0ea;--text:#1f2937;--mute:#6b7280;--head:#e3e9f1;--blue:#dbe7ff;--hover:#f3f7fd;--pri:#2563eb;--in:#fff}
+:root[data-theme="dark"]{--pj:#1f4e8c;--um:#1e6b34;--bg:#0d1117;--card:#161b22;--line:#30363d;--text:#e6edf3;--mute:#8b949e;--head:#21262d;--blue:#1b3a5e;--hover:#1c2330;--pri:#2f6feb;--in:#0d1117;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:10px 12px}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap}
@@ -45,6 +45,8 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--
 table{border-collapse:collapse;font-size:.8rem;width:max-content;min-width:100%}
 thead{position:sticky;top:0;z-index:3}
 th{background:var(--head);color:var(--text);font-weight:600;padding:8px 10px;white-space:nowrap;text-align:center;border:1px solid var(--line)}
+th.pj,th.um{color:#fff;border-color:rgba(255,255,255,.22)}
+th.pj{background:var(--pj)}th.um{background:var(--um)}
 td{padding:7px 10px;white-space:nowrap;border-bottom:1px solid var(--line);border-right:1px solid var(--line);background:var(--card);color:var(--text)}
 td:last-child{border-right:0}
 tr:hover td{background:var(--hover)}
@@ -312,9 +314,9 @@ function render() {
   $('ptQx').style.display = $('ptQ').value ? 'block' : 'none';
   $('ptCnt').textContent = rows.length + ' faktur' + (hasL ? ' (termasuk lunas)' : '');
   if (!rows.length) { bar.innerHTML = '<div class="empty">' + (!S.snap.nSales ? 'Data penjualan belum ada. Buka tab <b>PJ</b> dan upload file Excel penjualan, lalu klik <b>⟳ Muat ulang data</b>.' : !S.snap.hasUM ? 'Data Uang Masuk belum terbaca. Buka tab <b>UM</b> dan upload Excel Uang Masuk, lalu klik <b>⟳ Muat ulang data</b>.' : 'Tidak ada piutang Tempo yang cocok.') + '</div>'; $('ptFoot').innerHTML = ''; return; }
-  var h = '<table><thead><tr><th rowspan="2">Tgl Faktur</th><th rowspan="2">Tgl JT</th><th rowspan="2" title="Hari sejak tanggal faktur (sama dengan PJvsUM)">OD</th><th rowspan="2">Sales</th><th rowspan="2">No. Faktur</th><th rowspan="2">K Produk</th><th rowspan="2">Total Faktur</th><th rowspan="2">Customer</th><th rowspan="2">Alamat</th>' +
-    '<th colspan="9">Pembayaran</th><th rowspan="2">Status</th><th rowspan="2">Ket</th><th rowspan="2">Kd Customer</th></tr>' +
-    '<tr><th>Tgl Bayar 1</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 2</th><th>Nominal</th><th>Sisa</th><th>Tgl Bayar 3</th><th>Nominal</th><th>Sisa</th></tr></thead><tbody>';
+  var h = '<table><thead><tr><th class="pj" rowspan="2">Tgl Faktur</th><th class="pj" rowspan="2">Tgl JT</th><th class="pj" rowspan="2" title="Hari sejak tanggal faktur (sama dengan PJvsUM)">OD</th><th class="pj" rowspan="2">Sales</th><th class="pj" rowspan="2">No. Faktur</th><th class="pj" rowspan="2">K Produk</th><th class="pj" rowspan="2">Total Faktur</th><th class="pj" rowspan="2">Customer</th><th class="pj" rowspan="2">Alamat</th>' +
+    '<th class="um" colspan="9">Pembayaran</th><th class="um" rowspan="2">Status</th><th class="um" rowspan="2">Ket</th><th class="pj" rowspan="2">Kd Customer</th></tr>' +
+    '<tr><th class="um">Tgl Bayar 1</th><th class="um">Nominal</th><th class="um">Sisa</th><th class="um">Tgl Bayar 2</th><th class="um">Nominal</th><th class="um">Sisa</th><th class="um">Tgl Bayar 3</th><th class="um">Nominal</th><th class="um">Sisa</th></tr></thead><tbody>';
   rows.slice(0, lim).forEach(function (r, ri) {
     var j = jtCls(r), od = r.od;
     var t3 = r.np > 3 ? ' title="' + r.np + ' kali bayar; bayar ke-3 dst dijumlah, tanggal = pembayaran terakhir, Sisa = sisa sekarang"' : '';
