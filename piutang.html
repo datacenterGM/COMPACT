@@ -107,13 +107,13 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 .dash-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .dash-head strong{font-size:.82rem}.dash-head small{font-size:.68rem;color:var(--mute)}
 #btnDashToggle.active{background:var(--blue);color:var(--pri);border-color:var(--pri)}
-.kpi-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
 .kpi{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:11px 12px;min-width:0;box-shadow:0 2px 8px rgba(15,23,42,.035)}
 .kpi:before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent,#2563eb)}
 .kpi .kl{font-size:.64rem;color:var(--mute);font-weight:700;letter-spacing:.035em;text-transform:uppercase}
 .kpi .kv{font-size:clamp(.95rem,1.4vw,1.28rem);font-weight:800;letter-spacing:-.025em;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .kpi .ks{font-size:.66rem;color:var(--mute);margin-top:3px}
-.kpi.blue{--accent:#3b82f6}.kpi.green{--accent:#16a34a}.kpi.amber{--accent:#e59a17}.kpi.red{--accent:#dc4444}.kpi.violet{--accent:#8b5cf6}
+.kpi.blue{--accent:#3b82f6}.kpi.green{--accent:#16a34a}.kpi.amber{--accent:#e59a17}.kpi.red{--accent:#dc4444}
 .quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .qbtn{border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--text);padding:5px 10px;font:inherit;font-size:.67rem;font-weight:700;cursor:pointer}
 .qbtn:hover,.qbtn.active{border-color:var(--pri);background:var(--blue);color:var(--pri)}
@@ -138,7 +138,6 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
     <div class="kpi green"><div class="kl">Belum Jatuh Tempo</div><div class="kv">—</div><div class="ks">Masih dalam batas waktu</div></div>
     <div class="kpi amber"><div class="kl">Terlambat · OD &lt; 30 hari</div><div class="kv">—</div><div class="ks">Perlu ditindaklanjuti</div></div>
     <div class="kpi red"><div class="kl">Piutang Kritis · OD ≥ 30 hari</div><div class="kv">—</div><div class="ks">Prioritas penagihan</div></div>
-    <div class="kpi violet"><div class="kl">Total Nominal Pembayaran</div><div class="kv">—</div><div class="ks">Akumulasi pembayaran</div></div>
   </div>
   <div class="quick" aria-label="Filter cepat"><span style="font-size:.66rem;color:var(--mute);font-weight:700;margin-right:2px">LIHAT:</span>
     <button type="button" class="qbtn" data-age="">Semua Umur</button><button type="button" class="qbtn qgreen" data-age="0">Belum Jatuh Tempo</button><button type="button" class="qbtn qamber" data-age="1">Sudah Jatuh Tempo</button><button type="button" class="qbtn qred" data-age="2">OD ≥ 30 Hari</button>
@@ -367,10 +366,10 @@ function moneyShort(n) {
   return 'Rp ' + rp(n);
 }
 function renderDashboard(rows, totals) {
-  var names = ['Total Sisa Piutang','Belum Jatuh Tempo','Terlambat · OD < 30 hari','Piutang Kritis · OD ≥ 30 hari','Total Nominal Pembayaran'];
-  var vals = [totals.total, totals.buckets[0], totals.buckets[1], totals.buckets[2], totals.paid];
-  var subs = [rows.length.toLocaleString('id-ID') + ' faktur pada hasil filter','Masih dalam batas waktu','Sudah melewati jatuh tempo','Prioritas penagihan','Akumulasi pembayaran faktur'];
-  var cls = ['blue','green','amber','red','violet'];
+  var names = ['Total Sisa Piutang','Belum Jatuh Tempo','Terlambat · OD < 30 hari','Piutang Kritis · OD ≥ 30 hari'];
+  var vals = [totals.total, totals.buckets[0], totals.buckets[1], totals.buckets[2]];
+  var subs = [rows.length.toLocaleString('id-ID') + ' faktur pada hasil filter','Masih dalam batas waktu','Sudah melewati jatuh tempo','Prioritas penagihan'];
+  var cls = ['blue','green','amber','red'];
   $('ptKpis').innerHTML = vals.map(function(v,i){return '<div class="kpi '+cls[i]+'"><div class="kl">'+names[i]+'</div><div class="kv" title="Rp '+rp(v)+'">'+moneyShort(v)+'</div><div class="ks">'+subs[i]+'</div></div>';}).join('');
   $('dashScope').textContent = (rows.length === S.recs.length ? 'Seluruh data' : 'Mengikuti filter · '+rows.length.toLocaleString('id-ID')+' faktur');
   Array.prototype.forEach.call(document.querySelectorAll('.qbtn[data-age]'),function(b){b.classList.toggle('active',$('ptAge').value===b.getAttribute('data-age'));});
