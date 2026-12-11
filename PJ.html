@@ -576,10 +576,6 @@
     .btn-tipis.on { background:#fbcfe8; border-color:#db2777; }
     :root[data-theme="dark"] .btn-tipis { background:#1f2937; border-color:#4b5563; color:#f9a8d4; }
     :root[data-theme="dark"] .btn-tipis.on { background:#831843; border-color:#db2777; color:#fff; }
-    .btn-xlsx { margin-left:auto; padding:.35rem .9rem; border:0; border-radius:6px; background:#1b7a3d; color:#fff; font-size:.8rem; font-weight:600; cursor:pointer; white-space:nowrap; }
-    .btn-xlsx:hover { background:#14612f; }
-    .btn-xlsx:disabled { opacity:.6; cursor:wait; }
-    :root[data-theme="dark"] .btn-xlsx { background:#238636; }
   </style>
 </head>
 <body>
@@ -693,38 +689,31 @@
           </select>
           <button type="button" id="btnTipis" class="btn-tipis" title="Tampilkan hanya produk Fitri dengan margin di bawah 2%">Fitri Margin Tipis</button>
           <button type="button" id="btnMix" class="btn-mix" style="display:none" title="Faktur yang berisi produk Fitri dan Rupa-Rupa sekaligus (anomali)">⚠ Faktur Campur (<span id="mixCnt">0</span>)</button>
-          <button type="button" id="btnXlsxLengkap" class="btn-xlsx" title="Simpan tabel yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print">📥 Simpan Excel</button>
         </div>
         <div class="table-wrapper"><div id="table-lengkap"></div></div>
         <div class="pagination" id="page-lengkap"></div>
       </div>
       <div class="tab-content" id="tab-cash_all">
-        <div class="lengkap-bar"><button type="button" class="btn-xlsx" data-xl="cash_all" title="Simpan tabel yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print">📥 Simpan Excel</button></div>
         <div class="table-wrapper"><div id="table-cash_all"></div></div>
         <div class="pagination" id="page-cash_all"></div>
       </div>
       <div class="tab-content" id="tab-tempo_all">
-        <div class="lengkap-bar"><button type="button" class="btn-xlsx" data-xl="tempo_all" title="Simpan tabel yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print">📥 Simpan Excel</button></div>
         <div class="table-wrapper"><div id="table-tempo_all"></div></div>
         <div class="pagination" id="page-tempo_all"></div>
       </div>
       <div class="tab-content" id="tab-cash_fitri">
-        <div class="lengkap-bar"><button type="button" class="btn-xlsx" data-xl="cash_fitri" title="Simpan tabel yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print">📥 Simpan Excel</button></div>
         <div class="table-wrapper"><div id="table-cash_fitri"></div></div>
         <div class="pagination" id="page-cash_fitri"></div>
       </div>
       <div class="tab-content" id="tab-cash_rupa">
-        <div class="lengkap-bar"><button type="button" class="btn-xlsx" data-xl="cash_rupa" title="Simpan tabel yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print">📥 Simpan Excel</button></div>
         <div class="table-wrapper"><div id="table-cash_rupa"></div></div>
         <div class="pagination" id="page-cash_rupa"></div>
       </div>
       <div class="tab-content" id="tab-tempo_fitri">
-        <div class="lengkap-bar"><button type="button" class="btn-xlsx" data-xl="tempo_fitri" title="Simpan tabel yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print">📥 Simpan Excel</button></div>
         <div class="table-wrapper"><div id="table-tempo_fitri"></div></div>
         <div class="pagination" id="page-tempo_fitri"></div>
       </div>
       <div class="tab-content" id="tab-tempo_rupa">
-        <div class="lengkap-bar"><button type="button" class="btn-xlsx" data-xl="tempo_rupa" title="Simpan tabel yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print">📥 Simpan Excel</button></div>
         <div class="table-wrapper"><div id="table-tempo_rupa"></div></div>
         <div class="pagination" id="page-tempo_rupa"></div>
       </div>
@@ -2913,306 +2902,6 @@
 
     loadBatal().then(loadHarga).then(loadBayar).then(loadEdit).then(loadPJ).then(cekLoadUM).then(cekBadgeSoon);
   </script>
-<script>
-/* ===== Simpan Excel (siap print) untuk tab Data Lengkap ===== */
-const XL_COLS = [
-  ['Tanggal', 10, 'c'], ['No. Faktur', 17, 'c'], ['Produk', 30, 'l'], ['Jumlah', 8, 'c'], ['Satuan', 8, 'c'],
-  ['Harga Beli', 12, 'r'], ['Discount', 9, 'c'], ['Harga Jual', 12, 'r'], ['Harga Jual Setelah Disc', 14, 'r'], ['Total', 13, 'r'], ['TOTAL FAKTUR', 14, 'r'],
-  ['Sales', 9, 'c'], ['Customer', 26, 'l'], ['Kd Customer', 14, 'c'], ['Alamat', 20, 'l'], ['Pembayaran', 11, 'c'], ['Ket.', 11, 'c'], ['Margin', 13, 'r'], ['% Margin', 10, 'r']
-];
-function buildLengkapWorkbook(ExcelJS, c) {
-  const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Data Lengkap');
-  const N = XL_COLS.length, HR = 5, AL = { c: 'center', l: 'left', r: 'right' };
-  ws.columns = XL_COLS.map(x => ({ width: x[1] }));
-  const line = (rn, txt, bold, size) => {
-    ws.mergeCells(rn, 1, rn, N);
-    const cell = ws.getCell(rn, 1); cell.value = txt;
-    cell.font = { bold: !!bold, size: size || 10 }; cell.alignment = { horizontal: 'left', vertical: 'middle' };
-  };
-  line(1, 'LAPORAN PENJUALAN (DATA LENGKAP)', true, 14);
-  line(2, 'Periode: ' + c.periode);
-  line(3, 'Filter: ' + c.filter);
-  line(4, 'Faktur: ' + c.nFaktur + '  |  Baris item: ' + c.rows.length + '  |  Dicetak: ' + c.printed);
-  ws.getRow(1).height = 22;
-  const thin = (argb) => ({ style: 'thin', color: { argb } });
-  const hr = ws.getRow(HR); hr.height = 20;
-  XL_COLS.forEach((x, i) => {
-    const cell = hr.getCell(i + 1); cell.value = x[0];
-    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0D47A1' } };
-    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    cell.border = { top: thin('FF000000'), bottom: thin('FF000000'), left: thin('FF000000'), right: thin('FF000000') };
-  });
-  let sumTotal = 0, sumFaktur = 0, sumMargin = 0; const sumU = new Map();
-  c.rows.forEach((r, i) => {
-    const fk = String(r['No. Faktur'] || '').trim().toUpperCase();
-    const show = !fk || c.firstIdx.get(fk) === i;
-    const batal = !!c.batalMap[fk], pair = !!r._pair;
-    const tf = fk ? (c.invTotals.get(fk) || 0) : (Number(r.Total) || 0);
-    let ket = '';
-    if (show) {
-      if (batal) ket = 'BATAL'; else if (c.invKind[fk] === 'NOL') ket = 'NOL'; else if (c.invKind[fk] === 'PARSIAL') ket = 'ITEM BATAL';
-      if (r._payOrig !== undefined) ket += (ket ? ', ' : '') + 'DIUBAH';
-    }
-    const mgn = (Number(r.Total) || 0) - (Number(r['Harga Beli']) || 0) * (Number(r.Jumlah) || 0);
-    if (!batal && !pair) { sumTotal += Number(r.Total) || 0; sumMargin += mgn; { const u = String(r.Satuan || '').trim(); sumU.set(u, (sumU.get(u) || 0) + (Number(r.Jumlah) || 0)); } if (show) sumFaktur += tf; }
-    const row = ws.addRow([
-      show ? (r.Tanggal || '') : '', show ? (r['No. Faktur'] || '') : '', r.Produk || '',
-      Number(r.Jumlah) || 0, r.Satuan || '', Number(r['Harga Beli']) || 0, (Number(r.Discount) || 0) || '',
-      Number(r['Harga Jual']) || 0, (Number(r.Discount) || 0) ? (Number(r['Harga Jual']) || 0) - (Number(r.Discount) || 0) : '', Number(r.Total) || 0, show ? tf : '',
-      show ? (r.Sales || '') : '', show ? (r.Customer || '') : '', show ? (r['Kd Customer'] || '') : '',
-      show ? (r.Alamat || '') : '', show ? (r.Pembayaran || '') : '', ket, (batal || pair) ? '' : mgn, (batal || pair || !(Number(r.Total) || 0)) ? '' : mgn / Number(r.Total)
-    ]);
-    row.eachCell({ includeEmpty: true }, (cell, ci) => {
-      const x = XL_COLS[ci - 1];
-      cell.font = { size: 10, bold: ci === 11 && show, strike: batal, color: { argb: batal ? 'FF888888' : 'FF000000' } };
-      cell.alignment = { horizontal: AL[x[2]], vertical: 'middle' };
-      cell.border = { top: show ? thin('FF555555') : thin('FFDDDDDD'), bottom: thin('FFDDDDDD'), left: thin('FFDDDDDD'), right: thin('FFDDDDDD') };
-      if ([6, 7, 8, 9, 10, 11, 18].includes(ci)) cell.numFmt = '#,##0';
-      if (ci === 19) cell.numFmt = '0.0%';
-      if (ci === 11 && show) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: batal ? 'FFEEEEEE' : 'FFFFF3E0' } };
-      if (batal && ci !== 11) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
-      if ((ci === 18 || ci === 19) && !batal && !pair && Number(r.Total) && (mgn / Number(r.Total)) * 100 < 2) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFBCFE8' } };
-    });
-  });
-  const uK = [...sumU.keys()], uV = [...sumU.values()];
-  const noJml = !tipisOn;   // total Jumlah/Satuan hanya untuk tampilan Fitri Margin Tipis
-  const tr = ws.addRow(['TOTAL', '', '', noJml ? '' : (uV.length === 1 ? uV[0] : uV.map(v => v.toLocaleString('id-ID')).join('\n')), noJml ? '' : uK.join('\n'), '', '', '', '', sumTotal, sumFaktur, '', '', '', '', '', '', sumMargin, sumTotal ? sumMargin / sumTotal : '']);
-  ws.mergeCells(tr.number, 1, tr.number, 3); ws.mergeCells(tr.number, 6, tr.number, 9);
-  if (!noJml && uK.length > 1) tr.height = 14 * uK.length;
-  tr.eachCell({ includeEmpty: true }, (cell, ci) => {
-    cell.font = { bold: true, size: 10 };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE3F2FD' } };
-    cell.border = { top: thin('FF000000'), bottom: { style: 'double', color: { argb: 'FF000000' } } };
-    cell.alignment = { horizontal: ci === 1 ? 'left' : (ci === 4 || ci === 5) ? 'center' : 'right', vertical: 'middle', wrapText: ci === 4 || ci === 5 };
-    if (ci === 4 || ci === 10 || ci === 11 || ci === 18) cell.numFmt = '#,##0';
-    if (ci === 19) cell.numFmt = '0.0%';
-  });
-  ws.views = [{ state: 'frozen', ySplit: HR }];
-  ws.pageSetup = {
-    paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
-    horizontalCentered: true, printTitlesRow: HR + ':' + HR,
-    margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.55, header: 0.25, footer: 0.25 }
-  };
-  ws.headerFooter.oddFooter = '&L&8Data Lengkap&R&8Halaman &P dari &N';
-  return wb;
-}
-(function () {
-  const btn = document.getElementById('btnXlsxLengkap');
-  if (!btn) return;
-  let loading = null;
-  const loadExcelJS = () => window.ExcelJS ? Promise.resolve() : (loading = loading || new Promise((ok, no) => {
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
-    s.onload = ok; s.onerror = () => { loading = null; no(new Error('Library Excel gagal dimuat. Cek koneksi internet.')); };
-    document.head.appendChild(s);
-  }));
-  const selText = s => (s && s.value && s.selectedOptions[0]) ? s.selectedOptions[0].text : '';
-  const ymd = v => v ? v.split('-').reverse().join('/') : '';
-  btn.addEventListener('click', async () => {
-    const st = tabState.lengkap;
-    if (st.dirty) applyFilter('lengkap');
-    const rows = st.filtered || [];
-    if (!rows.length) { alert('Tidak ada data untuk disimpan.'); return; }
-    const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
-    try {
-      await loadExcelJS();
-      const bulan = selText(monthSel), pay = selText(document.getElementById('payFilter')), prod = selText(document.getElementById('prodFilter'));
-      const sales = selText(salesSel), q = (st.search || '').trim();
-      const periode = (dateFrom || dateTo) ? (ymd(dateFrom) || '...') + ' s/d ' + (ymd(dateTo) || '...') : (bulan || 'Semua Bulan');
-      const fl = [];
-      if (document.getElementById('payFilter').value) fl.push(pay);
-      if (document.getElementById('prodFilter').value) fl.push(prod);
-      if (tipisOn) fl.push('Fitri Margin Tipis (<2%)');
-      if (sales) fl.push('Sales ' + sales);
-      if (q) fl.push('Cari "' + q + '"');
-      const fset = new Set(); rows.forEach(r => { const k = fkey(r); if (k && !batalMap[k]) fset.add(k); });
-      const wb = buildLengkapWorkbook(window.ExcelJS, {
-        rows, firstIdx: st.firstIdx, invTotals, batalMap, invKind, periode,
-        filter: fl.length ? fl.join(', ') : 'Semua data', nFaktur: fset.size.toLocaleString('id-ID'),
-        printed: new Date().toLocaleString('id-ID')
-      });
-      const buf = await wb.xlsx.writeBuffer();
-      const name = ['PJ', (dateFrom || dateTo) ? (dateFrom + '_' + dateTo) : (bulan || 'Semua'), ...fl].join('_').replace(/[^\w\-.]+/g, '-').replace(/-+/g, '-') + '.xlsx';
-      const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-      const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-    } catch (e) { console.error(e); alert('Gagal membuat Excel: ' + (e.message || e)); }
-    finally { btn.disabled = false; btn.textContent = old; }
-  });
-})();
-</script>
-<script>
-/* ===== Simpan Excel (siap print) untuk 6 sub tab: Penjualan Cash/Tempo, Cash/Tempo • Minyak Fitri/Rupa-Rupa =====
-   Satu baris per FAKTUR. Kiri: DATA PENJUALAN. Kanan: DATA UANG MASUK yang diisi otomatis memakai mesin pencocokan
-   tab "Cek Cash Dropping" (nama toko → alamat → sales → produk → nominal → tanggal; nomor faktur paling lemah
-   karena sering salah ketik di UM). Produk Fitri = uang masuk Minyak, selain Fitri = Rupa-Rupa. */
-const XL_SUB_NAMES = {
-  cash_all: 'Penjualan Cash', tempo_all: 'Penjualan Tempo',
-  cash_fitri: 'Cash - Minyak Fitri', cash_rupa: 'Cash - Rupa-Rupa',
-  tempo_fitri: 'Tempo - Minyak Fitri', tempo_rupa: 'Tempo - Rupa-Rupa'
-};
-const XL_PJ_COLS = [['Tanggal', 10, 'c'], ['No. Faktur', 17, 'c'], ['Produk', 16, 'l'], ['TOTAL FAKTUR', 14, 'r'], ['Sales', 9, 'c'], ['Customer', 26, 'l'], ['Alamat', 20, 'l'], ['Kd Customer', 14, 'c']];
-const XL_UM_COLS = [['Tanggal', 10, 'c'], ['No. Faktur UM', 17, 'c'], ['Toko (UM)', 24, 'l'], ['Minyak', 12, 'r'], ['Rupa-Rupa', 12, 'r'], ['Total', 13, 'r']];
-
-/* Rangkum item-baris tab menjadi satu baris per faktur, lalu pasangkan dengan Uang Masuk */
-function xlFakturRows(key, rows, um, m1, m2) {
-  const seen = new Map(), list = [], isTmp = key.indexOf('tempo') === 0;
-  for (const r of rows) {
-    const k = fkey(r);
-    if ((k && batalMap[k]) || r._pair) continue;
-    let e = k ? seen.get(k) : null;
-    if (!e) {
-      e = { k, Tanggal: r.Tanggal || '', tk: dateKey(r.Tanggal), no: r['No. Faktur'] || '', cust: r.Customer || '', sales: r.Sales || '',
-        alamat: r.Alamat || '', kd: r['Kd Customer'] || '', mny: false, oth: false, tot: k ? (invTotals.get(k) || 0) : 0, um: null, flag: '' };
-      if (k) seen.set(k, e);
-      list.push(e);
-    }
-    if (!k) e.tot += Number(r.Total) || 0;
-    if (MINYAK_RE.test(String(r.Produk || ''))) e.mny = true; else e.oth = true;
-  }
-  const out = list.filter(e => Math.abs(e.tot) >= 1);
-  out.forEach(e => {
-    e.produk = (e.mny && e.oth) ? 'FITRI + RUPA RUPA' : e.mny ? 'FITRI' : 'RUPA RUPA';
-    if (!um) return;
-    const mt = (m1 && m1.get(e.k)) || (m2 && m2.get(e.k));
-    if (mt) {
-      const u = mt.u;
-      e.um = { tgl: cekFmtIso(u.tgl), no: u.fk0, toko: u.toko, mny: u.mny, rpa: u.rpa, tot: u.bayar };
-      e.flag = !mt.sc.amtEq ? 'beda' : (!mt.sc.numExact ? 'nomor' : 'ok');
-    } else if (isTmp) {
-      const p = um.piut.get(e.k);
-      if (p) { e.um = { tgl: cekFmtIso(p.tgl), no: e.k, toko: p.toko, mny: p.mny || 0, rpa: p.rpa || 0, tot: p.bayar }; e.flag = Math.abs(p.bayar - e.tot) >= 1 ? 'beda' : 'ok'; }
-    } else e.flag = e.tk > um.last ? 'laporan' : 'belum';
-  });
-  return out;
-}
-
-function buildSubWorkbook(ExcelJS, c) {
-  const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(c.name.replace(/[\\\/?*\[\]:]/g, '-').slice(0, 31));
-  const NP = XL_PJ_COLS.length, SP = NP + 1, U0 = NP + 2, N = NP + 1 + XL_UM_COLS.length;   // 8 kolom PJ, 1 spasi, 6 kolom UM
-  const HR = 7, AL = { c: 'center', l: 'left', r: 'right' };
-  ws.columns = [...XL_PJ_COLS.map(x => ({ width: x[1] })), { width: 2.5 }, ...XL_UM_COLS.map(x => ({ width: x[1] }))];
-  const line = (rn, txt, bold, size, color) => {
-    ws.mergeCells(rn, 1, rn, N);
-    const cell = ws.getCell(rn, 1); cell.value = txt;
-    cell.font = { bold: !!bold, size: size || 10, color: { argb: color || 'FF000000' } }; cell.alignment = { horizontal: 'left', vertical: 'middle' };
-  };
-  const thin = (argb) => ({ style: 'thin', color: { argb } });
-  const fill = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
-  const nBelum = c.list.filter(e => e.flag === 'belum' || e.flag === 'laporan').length, nCocok = c.list.filter(e => e.um).length;
-  line(1, 'LAPORAN PENJUALAN (' + c.name.toUpperCase() + ')', true, 14);
-  line(2, 'Periode: ' + c.periode);
-  line(3, 'Filter: ' + c.filter + '  |  Faktur: ' + c.list.length.toLocaleString('id-ID') + (c.um ? '  |  Ada di Uang Masuk: ' + nCocok.toLocaleString('id-ID') : '') + '  |  Dicetak: ' + c.printed);
-  line(4, c.um
-    ? (c.isTmp ? 'Uang Masuk = Piutang Tempo (dicocokkan lewat nomor faktur) atau Cash Dropping bila dibayar tunai.  Oranye = nominal UM beda dari total faktur.'
-               : 'Uang Masuk = Cash Dropping (dicocokkan lewat toko, alamat, sales, produk, nominal, tanggal).  Kuning = nomor faktur di UM beda ketik  |  Oranye = nominal UM beda  |  Merah muda = belum ada di UM.')
-    : 'Data Uang Masuk belum terbaca. Buka halaman UM (di browser yang sama) lalu simpan Excel lagi untuk mengisi blok Uang Masuk.',
-    false, 9, 'FF555555');
-  ws.getRow(1).height = 22;
-  // label blok
-  ws.mergeCells(5, 1, 5, NP); ws.mergeCells(5, U0, 5, N);
-  [[1, 'DATA PENJUALAN'], [U0, 'DATA UANG MASUK']].forEach(([ci, t]) => { const cell = ws.getCell(5, ci); cell.value = t; cell.font = { bold: true, size: 11 }; cell.alignment = { horizontal: 'center', vertical: 'middle' }; });
-  ws.getRow(5).height = 18; ws.getRow(6).height = 6;
-  const hr = ws.getRow(HR); hr.height = 20;
-  const hdr = (ci, label, argb) => {
-    const cell = hr.getCell(ci); cell.value = label;
-    cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; cell.fill = fill(argb);
-    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-    cell.border = { top: thin('FF000000'), bottom: thin('FF000000'), left: thin('FF000000'), right: thin('FF000000') };
-  };
-  XL_PJ_COLS.forEach((x, i) => hdr(i + 1, x[0], 'FF0D47A1'));
-  XL_UM_COLS.forEach((x, i) => hdr(U0 + i, x[0], 'FF1B5E20'));
-
-  let sumTot = 0, sMny = 0, sRpa = 0, sUM = 0;
-  c.list.forEach(e => {
-    sumTot += e.tot;
-    const u = e.um; if (u) { sMny += u.mny || 0; sRpa += u.rpa || 0; sUM += u.tot || 0; }
-    const vals = [e.Tanggal, e.no, e.produk, e.tot, e.sales, e.cust, e.alamat, e.kd, ''];
-    if (u) vals.push(u.tgl, u.no, u.toko, u.mny || '', u.rpa || '', u.tot);
-    else vals.push('', '', e.flag === 'belum' ? 'BELUM ADA' : e.flag === 'laporan' ? 'BELUM ADA LAPORAN UM' : '', '', '', '');
-    const row = ws.addRow(vals);
-    for (let ci = 1; ci <= N; ci++) {
-      if (ci === SP) continue;
-      const cell = row.getCell(ci), isUM = ci >= U0, x = isUM ? XL_UM_COLS[ci - U0] : XL_PJ_COLS[ci - 1];
-      cell.font = { size: 10, bold: ci === 4 || ci === N };
-      cell.alignment = { horizontal: AL[x[2]], vertical: 'middle' };
-      cell.border = { top: thin('FF999999'), bottom: thin('FF999999'), left: thin('FF999999'), right: thin('FF999999') };
-      if (ci === 4 || ci === 13 || ci === 14 || ci === 15) cell.numFmt = '#,##0';
-      if (ci === 4) cell.fill = fill('FFFFF3E0');
-    }
-    if (!u && e.flag === 'belum') for (let ci = U0; ci <= N; ci++) row.getCell(ci).fill = fill('FFFFCDD2');
-    if (!u && e.flag === 'laporan') for (let ci = U0; ci <= N; ci++) row.getCell(ci).fill = fill('FFEEEEEE');
-    if (e.flag === 'nomor') row.getCell(U0 + 1).fill = fill('FFFFF59D');
-    if (e.flag === 'beda') row.getCell(N).fill = fill('FFFFCC80');
-  });
-  const tr = ws.addRow(['TOTAL (' + c.list.length.toLocaleString('id-ID') + ' faktur)', '', '', sumTot, '', '', '', '', '', '', '', '', c.um ? sMny : '', c.um ? sRpa : '', c.um ? sUM : '']);
-  ws.mergeCells(tr.number, 1, tr.number, 3);
-  for (let ci = 1; ci <= N; ci++) {
-    if (ci === SP) continue;
-    const cell = tr.getCell(ci);
-    cell.font = { bold: true, size: 10 }; cell.fill = fill('FFE3F2FD');
-    cell.border = { top: thin('FF000000'), bottom: { style: 'double', color: { argb: 'FF000000' } } };
-    cell.alignment = { horizontal: ci === 1 ? 'left' : 'right', vertical: 'middle' };
-    if (ci === 4 || ci >= 13) cell.numFmt = '#,##0';
-  }
-  ws.views = [{ state: 'frozen', ySplit: HR }];
-  ws.pageSetup = {
-    paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
-    horizontalCentered: true, printTitlesRow: HR + ':' + HR,
-    margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.55, header: 0.25, footer: 0.25 }
-  };
-  ws.headerFooter.oddFooter = '&L&8' + c.name + '&R&8Halaman &P dari &N';
-  return wb;
-}
-(function () {
-  const btns = document.querySelectorAll('button[data-xl]');
-  if (!btns.length) return;
-  let loading = null;
-  const loadExcelJS = () => window.ExcelJS ? Promise.resolve() : (loading = loading || new Promise((ok, no) => {
-    const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
-    s.onload = ok; s.onerror = () => { loading = null; no(new Error('Library Excel gagal dimuat. Cek koneksi internet.')); };
-    document.head.appendChild(s);
-  }));
-  const selText = s => (s && s.value && s.selectedOptions[0]) ? s.selectedOptions[0].text : '';
-  const ymd = v => v ? v.split('-').reverse().join('/') : '';
-  const tick = () => new Promise(r => setTimeout(r, 30));
-  btns.forEach(btn => btn.addEventListener('click', async () => {
-    const key = btn.dataset.xl, st = tabState[key], name = XL_SUB_NAMES[key];
-    if (!st || !name) return;
-    if (st.dirty) applyFilter(key);
-    const rows = st.filtered || [];
-    if (!rows.length) { alert('Tidak ada data untuk disimpan.'); return; }
-    const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
-    try {
-      await loadExcelJS();
-      if (!cekUM) { try { await cekLoadUM(); } catch (e) {} }
-      await tick();
-      let m1 = null, m2 = null;
-      if (cekUM) { try { cekCompute(); if (cekCache) { m1 = cekCache.m1; m2 = cekCache.m2; } } catch (e) { console.warn('Pencocokan UM gagal:', e); } }
-      const um = (m1 || m2) ? cekUM : null;
-      const list = xlFakturRows(key, rows, um, m1, m2);
-      if (!list.length) { alert('Tidak ada faktur untuk disimpan.'); return; }
-      const bulan = selText(monthSel), sales = selText(salesSel), q = (st.search || '').trim();
-      const periode = (dateFrom || dateTo) ? (ymd(dateFrom) || '...') + ' s/d ' + (ymd(dateTo) || '...') : (bulan || 'Semua Bulan');
-      const fl = [];
-      if (sales) fl.push('Sales ' + sales);
-      if (q) fl.push('Cari "' + q + '"');
-      const wb = buildSubWorkbook(window.ExcelJS, {
-        name, list, um, isTmp: key.indexOf('tempo') === 0, periode,
-        filter: fl.length ? fl.join(', ') : 'Semua data', printed: new Date().toLocaleString('id-ID')
-      });
-      const buf = await wb.xlsx.writeBuffer();
-      const fname = ['PJ', name, (dateFrom || dateTo) ? (dateFrom + '_' + dateTo) : (bulan || 'Semua'), ...fl].join('_').replace(/[^\w\-.]+/g, '-').replace(/-+/g, '-') + '.xlsx';
-      const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-      const a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-    } catch (e) { console.error(e); alert('Gagal membuat Excel: ' + (e.message || e)); }
-    finally { btn.disabled = false; btn.textContent = old; }
-  }));
-})();
-</script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
 <script src="backup.js"></script>
 <script>
