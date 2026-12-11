@@ -42,12 +42,12 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--
 .hd h3 i{display:inline-block;width:3px;height:13px;border-radius:2px;background:#16a34a}
 .cnt{font-size:.72rem;color:var(--mute)}
 .scroll{overflow:auto;height:calc(100vh - 175px);min-height:260px;border-top:1px solid var(--line)}
-table{border-collapse:collapse;font-size:.8rem;width:max-content;min-width:100%}
+table{border-collapse:collapse;font-size:.72rem;width:max-content;min-width:100%}
 thead{position:sticky;top:0;z-index:3}
-th{background:var(--head);color:var(--text);font-weight:600;padding:8px 10px;white-space:nowrap;text-align:center;border:1px solid var(--line)}
+th{background:var(--head);color:var(--text);font-weight:600;padding:5px 4px;white-space:nowrap;text-align:center;border:1px solid var(--line);font-size:.7rem}
 th.pj,th.um{color:#fff;border-color:rgba(255,255,255,.22)}
 th.pj{background:var(--pj)}th.um{background:var(--um)}
-td{padding:7px 10px;white-space:nowrap;border-bottom:1px solid var(--line);border-right:1px solid var(--line);background:var(--card);color:var(--text)}
+td{padding:4px 5px;white-space:nowrap;border-bottom:1px solid var(--line);border-right:1px solid var(--line);background:var(--card);color:var(--text)}
 td:last-child{border-right:0}
 tr:hover td{background:var(--hover)}
 tr.rw{cursor:pointer}
@@ -76,13 +76,13 @@ tr.rw{cursor:pointer}
 #dtAct button{height:36px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:.86rem;font-weight:600;cursor:pointer}
 #dtAct button.pri{background:var(--pri);border-color:var(--pri);color:#fff}
 td.c{text-align:center}td.r{text-align:right;font-variant-numeric:tabular-nums}
-td.cu,td.al,td.kt{overflow:hidden;text-overflow:ellipsis}
-td.cu{max-width:240px}td.al{max-width:230px}td.kt{max-width:220px}
-td.kp{padding:7px 4px;width:1%}
-.kat{display:inline-block;padding:2px 6px;border-radius:6px;border:1px solid;font-size:.66rem;font-weight:700}
+td.cu,td.al,td.kt{white-space:normal;line-height:1.2;word-break:break-word}
+td.cu{max-width:125px}td.al{max-width:105px}td.kt{max-width:120px}
+td.kp{padding:4px 3px;width:1%}
+.kat{display:inline-block;padding:1px 5px;border-radius:5px;border:1px solid;font-size:.62rem;font-weight:700}
 .kat.rupa{background:#dbeafe;border-color:#93c5fd;color:#1e40af}
 .kat.fitri{background:#fef3c7;border-color:#fcd34d;color:#92400e}
-.ket{display:inline-block;padding:2px 10px;border-radius:6px;border:1px solid;font-size:.72rem;font-weight:700}
+.ket{display:inline-block;padding:1px 6px;border-radius:5px;border:1px solid;font-size:.62rem;font-weight:700}
 .ket.l{background:#dcfce7;border-color:#86efac;color:#166534}
 .ket.t{background:#fef3c7;border-color:#fcd34d;color:#92400e}
 .ket.x{background:var(--head);border-color:var(--line);color:var(--mute)}
@@ -325,11 +325,11 @@ function render() {
       '<td class="c kp"><span class="kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + r.kat + '</span></td>' +
       '<td class="r">' + rp(r.awal) + '</td><td class="cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>' +
       [r.p1, r.p2, r.p3].map(function (q, i) { var t = i === 2 ? t3 : '';
-        return '<td class="c"' + t + '>' + (q ? pe(dmy(q.tgl)) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.bayar) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.s) : '') + '</td>'; }).join('') +
+        return '<td class="c"' + t + '>' + (q ? pe(dmy(q.tgl).replace(/\/\d{2}(\d{2})$/, '/$1')) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.bayar) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.s) : '') + '</td>'; }).join('') +
       '<td class="c"><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + r.st + '</span></td>' +
       '<td class="kt" title="' + pe(r.ket + (r.detail ? ' | Pembayaran: ' + r.detail : '')) + '">' + pe(r.ket) + '</td><td class="c">' + pe(r.kd) + '</td></tr>';
   });
-  if (rows.length > lim) h += '<tr><td colspan="18" class="c"><button type="button" class="more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button></td></tr>';
+  if (rows.length > lim) h += '<tr><td colspan="21" class="c"><button type="button" class="more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button></td></tr>';
   h += '</tbody></table>';
   $('ptFoot').innerHTML = '<span>TOTAL <b>' + rows.length + '</b> FAKTUR</span><span>Total Faktur: <b>' + rp(totF) + '</b></span><span title="Jumlah seluruh nominal pembayaran (untuk cross-check dengan tab Uang Masuk)">TOTAL NOMINAL BAYAR: <b>' + rp(totP) + '</b></span><span class="fs">SISA PIUTANG: <b>' + rp(tot) + '</b></span>';
   bar.innerHTML = h; bar.scrollTop = keep;
