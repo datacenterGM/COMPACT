@@ -114,6 +114,11 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 .kpi[data-age]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .kpi.active{background:var(--blue);border-color:var(--accent);box-shadow:none}
 .kpi span{display:block}
+/* kartu ringkas: judul + jumlah faktur di kiri, nilai di kanan */
+.kpi[data-age]{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-content:center;align-items:center;padding:8px 16px 8px 12px}
+.kpi[data-age] .kl,.kpi[data-age] .ks{grid-column:1}
+.kpi[data-age] .kv{grid-column:2;grid-row:1/span 2;margin:0;text-align:right}
+@media(max-width:768px){.kpi[data-age]{display:block}.kpi[data-age] .kv{text-align:left;margin-top:3px}}
 @media(max-width:1000px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:768px){body{height:auto;min-height:100vh;overflow:auto;display:block}.card{display:block}.scroll{height:65vh;min-height:260px}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
