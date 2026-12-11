@@ -100,6 +100,38 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 :root[data-theme="dark"] .foot .fs{color:#f87171}
 .dotc{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
 .err{padding:12px 16px;margin-bottom:8px;border:1px solid #fca5a5;background:#fef2f2;color:#991b1b;border-radius:8px;font-size:.85rem;display:none}
+
+/* ===== Dashboard AR modern (visual only; perhitungan tetap dari PJvsUM) ===== */
+.dash{display:flex;flex-direction:column;gap:10px;flex-shrink:0;margin:2px 0 10px}
+.dash[hidden],.dash.is-hidden{display:none!important}
+.dash-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dash-head strong{font-size:.82rem}.dash-head small{font-size:.68rem;color:var(--mute)}
+#btnDashToggle.active{background:var(--blue);color:var(--pri);border-color:var(--pri)}
+.kpi-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}
+.kpi{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:11px 12px;min-width:0;box-shadow:0 2px 8px rgba(15,23,42,.035)}
+.kpi:before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent,#2563eb)}
+.kpi .kl{font-size:.64rem;color:var(--mute);font-weight:700;letter-spacing:.035em;text-transform:uppercase}
+.kpi .kv{font-size:clamp(.95rem,1.4vw,1.28rem);font-weight:800;letter-spacing:-.025em;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.kpi .ks{font-size:.66rem;color:var(--mute);margin-top:3px}
+.kpi.blue{--accent:#3b82f6}.kpi.green{--accent:#16a34a}.kpi.amber{--accent:#e59a17}.kpi.red{--accent:#dc4444}.kpi.violet{--accent:#8b5cf6}
+.dash-lower{display:grid;grid-template-columns:minmax(260px,1.05fr) minmax(300px,1.35fr);gap:9px}
+.dash-panel{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:11px 13px;min-width:0}
+.dp-title{font-size:.73rem;font-weight:800;margin-bottom:9px;display:flex;align-items:center;justify-content:space-between}
+.dp-title small{font-size:.63rem;color:var(--mute);font-weight:500}
+.age-row{display:grid;grid-template-columns:135px 1fr auto;gap:8px;align-items:center;margin:9px 0;font-size:.68rem}
+.age-track{height:9px;background:var(--head);border-radius:20px;overflow:hidden}.age-fill{height:100%;border-radius:20px;min-width:0}
+.age-val{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.priority-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.priority-list{display:flex;flex-direction:column;gap:7px}
+.priority-item{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.68rem;min-width:0}
+.priority-item .pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.priority-item .pv{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.qbtn{border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--text);padding:5px 10px;font:inherit;font-size:.67rem;font-weight:700;cursor:pointer}
+.qbtn:hover,.qbtn.active{border-color:var(--pri);background:var(--blue);color:var(--pri)}
+.qbtn.qgreen{--pri:#16834a}.qbtn.qamber{--pri:#b7791f}.qbtn.qred{--pri:#c53030}
+@media(max-width:1000px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.dash-lower{grid-template-columns:1fr}}
+@media(max-width:768px){body{height:auto;min-height:100vh;overflow:auto;display:block}.card{display:block}.scroll{height:65vh;min-height:260px}.leg{margin-left:0}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-lower{grid-template-columns:1fr}.age-row{grid-template-columns:115px 1fr auto}.priority-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:768px){body{height:auto;min-height:100vh;overflow:auto;display:block}.card{display:block}.scroll{height:65vh;min-height:260px}.leg{margin-left:0}}
 </style>
 </head>
@@ -108,9 +140,27 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   <h1>💳 Piutang (AR) — Tempo per Faktur</h1>
   <span class="st" id="stat">Memuat data…</span>
   <button class="btn" id="btnRefresh" title="Ambil ulang data dari PJvsUM">⟳ Muat ulang data</button>
+  <button class="btn active" id="btnDashToggle" title="Tampilkan / sembunyikan ringkasan">📊 Ringkasan</button>
   <button class="btn" id="btnTheme" title="Terang / gelap">🌓</button>
 </div>
 <div class="err" id="err"></div>
+<section class="dash" aria-label="Ringkasan piutang">
+  <div class="dash-head"><strong>📊 Ringkasan Piutang</strong><small id="dashScope">Mengikuti filter yang aktif</small></div>
+  <div class="kpi-grid" id="ptKpis">
+    <div class="kpi blue"><div class="kl">Total Sisa Piutang</div><div class="kv">Memuat…</div><div class="ks">Sisa tagihan</div></div>
+    <div class="kpi green"><div class="kl">Belum Jatuh Tempo</div><div class="kv">—</div><div class="ks">Masih dalam batas waktu</div></div>
+    <div class="kpi amber"><div class="kl">Terlambat · OD &lt; 30 hari</div><div class="kv">—</div><div class="ks">Perlu ditindaklanjuti</div></div>
+    <div class="kpi red"><div class="kl">Piutang Kritis · OD ≥ 30 hari</div><div class="kv">—</div><div class="ks">Prioritas penagihan</div></div>
+    <div class="kpi violet"><div class="kl">Total Nominal Pembayaran</div><div class="kv">—</div><div class="ks">Akumulasi pembayaran</div></div>
+  </div>
+  <div class="dash-lower">
+    <div class="dash-panel"><div class="dp-title">Umur Piutang <small id="ageTotal">—</small></div><div id="ptAgeChart"></div></div>
+    <div class="dash-panel"><div class="dp-title">Prioritas Penagihan <small>Top 5 berdasarkan sisa piutang</small></div><div class="priority-grid"><div><div class="dp-title" style="margin-bottom:7px;color:var(--mute)">🏪 Customer</div><div class="priority-list" id="ptTopCust"></div></div><div><div class="dp-title" style="margin-bottom:7px;color:var(--mute)">👤 Sales</div><div class="priority-list" id="ptTopSales"></div></div></div></div>
+  </div>
+  <div class="quick" aria-label="Filter cepat"><span style="font-size:.66rem;color:var(--mute);font-weight:700;margin-right:2px">LIHAT:</span>
+    <button type="button" class="qbtn" data-age="">Semua Umur</button><button type="button" class="qbtn qgreen" data-age="0">Belum Jatuh Tempo</button><button type="button" class="qbtn qamber" data-age="1">Sudah Jatuh Tempo</button><button type="button" class="qbtn qred" data-age="2">OD ≥ 30 Hari</button>
+  </div>
+</section>
 <div class="bar">
   <label class="f grow">CARI CUSTOMER / KODE / SALES / FAKTUR
     <span class="inwrap"><input type="text" id="ptQ" autocomplete="off" placeholder="Ketik untuk menyaring daftar piutang"><button type="button" id="ptQx" title="Hapus kata kunci">✕</button></span>
@@ -143,6 +193,31 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   document.getElementById('btnTheme').onclick = function () {
     var n = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     document.documentElement.dataset.theme = n; try { localStorage.setItem('pt-theme', n); localStorage.setItem('um_theme', n); localStorage.setItem('theme', n); } catch (e) {}
+  };
+})();
+
+/* ===== Toggle Ringkasan Piutang (tampil / sembunyi) ===== */
+(function () {
+  var dash = document.querySelector('.dash');
+  var btn = document.getElementById('btnDashToggle');
+  if (!dash || !btn) return;
+  var show = true;
+  try {
+    var saved = localStorage.getItem('pt-dash');
+    if (saved === '0' || saved === 'hide') show = false;
+  } catch (e) {}
+  function apply() {
+    dash.classList.toggle('is-hidden', !show);
+    dash.hidden = !show;
+    btn.classList.toggle('active', show);
+    btn.title = show ? 'Sembunyikan ringkasan' : 'Tampilkan ringkasan';
+    btn.textContent = show ? '📊 Ringkasan' : '📊 Ringkasan (off)';
+  }
+  apply();
+  btn.onclick = function () {
+    show = !show;
+    try { localStorage.setItem('pt-dash', show ? '1' : '0'); } catch (e) {}
+    apply();
   };
 })();
 
@@ -302,9 +377,36 @@ function jtCls(r) {
   return { jt: m ? ' j' + m : '', od: m ? ' o' + m : '', t: k.tip ? ' title="' + k.tip + '"' : '' };
 }
 
+function moneyShort(n) {
+  n = Number(n) || 0;
+  if (Math.abs(n) >= 1000000000) return 'Rp ' + (n / 1000000000).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' M';
+  if (Math.abs(n) >= 1000000) return 'Rp ' + (n / 1000000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' Jt';
+  return 'Rp ' + rp(n);
+}
+function renderDashboard(rows, totals) {
+  var names = ['Total Sisa Piutang','Belum Jatuh Tempo','Terlambat · OD < 30 hari','Piutang Kritis · OD ≥ 30 hari','Total Nominal Pembayaran'];
+  var vals = [totals.total, totals.buckets[0], totals.buckets[1], totals.buckets[2], totals.paid];
+  var subs = [rows.length.toLocaleString('id-ID') + ' faktur pada hasil filter','Masih dalam batas waktu','Sudah melewati jatuh tempo','Prioritas penagihan','Akumulasi pembayaran faktur'];
+  var cls = ['blue','green','amber','red','violet'];
+  $('ptKpis').innerHTML = vals.map(function(v,i){return '<div class="kpi '+cls[i]+'"><div class="kl">'+names[i]+'</div><div class="kv" title="Rp '+rp(v)+'">'+moneyShort(v)+'</div><div class="ks">'+subs[i]+'</div></div>';}).join('');
+  var total = totals.total || 0, colors = ['#16a34a','#e59a17','#dc4444'];
+  var labels = ['Belum jatuh tempo','Terlambat · OD < 30 hari','OD ≥ 30 hari'];
+  $('ageTotal').textContent = 'Total Rp ' + rp(total);
+  $('ptAgeChart').innerHTML = labels.map(function(label,i){var pct=total?totals.buckets[i]/total*100:0;return '<div class="age-row"><span>'+label+'</span><div class="age-track"><div class="age-fill" style="width:'+pct.toFixed(2)+'%;background:'+colors[i]+'"></div></div><span class="age-val">'+pct.toLocaleString('id-ID',{maximumFractionDigits:1})+'%</span></div>';}).join('') || '<div class="empty">Belum ada data</div>';
+  function topList(key, target) {
+    var m = new Map(); rows.forEach(function(r){var name=String(r[key]||'').trim() || '(Tidak diketahui)'; if(r.sisa>0)m.set(name,(m.get(name)||0)+r.sisa);});
+    var a=Array.from(m.entries()).sort(function(x,y){return y[1]-x[1];}).slice(0,5);
+    $(target).innerHTML=a.length?a.map(function(x){return '<div class="priority-item" title="'+pe(x[0])+' — Rp '+rp(x[1])+'"><span class="pn">'+pe(x[0])+'</span><span class="pv">'+moneyShort(x[1])+'</span></div>';}).join(''):'<span style="font-size:.68rem;color:var(--mute)">Tidak ada sisa piutang</span>';
+  }
+  topList('cust','ptTopCust'); topList('sales','ptTopSales');
+  $('dashScope').textContent = (rows.length === S.recs.length ? 'Seluruh data' : 'Mengikuti filter · '+rows.length.toLocaleString('id-ID')+' faktur');
+  Array.prototype.forEach.call(document.querySelectorAll('.qbtn[data-age]'),function(b){b.classList.toggle('active',$('ptAge').value===b.getAttribute('data-age'));});
+}
+
 function render() {
   var rows = S.view = filtered(), T = [0, 0, 0], tot = 0, totF = 0, totP = 0, bar = $('ptBody'), keep = bar.scrollTop;
   rows.forEach(function (r) { T[r.b] += r.sisa; tot += r.sisa; totF += r.awal; totP += r.paid; });
+  renderDashboard(rows, { total: tot, buckets: T, paid: totP });
   var d = new Date(), ds = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
   var cols = ['#22c55e', '#f59e0b', '#ef4444'], hasL = rows.some(function (r) { return r.lunas; });
   $('ptSum').innerHTML = '<span><i class="dot"></i>Total piutang: <b>Rp ' + rp(tot) + '</b> · ' + rows.length + ' faktur' + (hasL ? ' (termasuk yang lunas)' : '') + '</span>' +
@@ -498,6 +600,7 @@ $('ptMon').addEventListener('change', function (e) {
 document.addEventListener('click', function () { $('ptMon').hidden = true; });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('ptMon').hidden = true; });
 $('ptXls').addEventListener('click', exportXls);
+document.querySelectorAll('.qbtn[data-age]').forEach(function(b){b.addEventListener('click',function(){ $('ptAge').value=b.getAttribute('data-age'); lim=LIM; render(); });});
 $('btnRefresh').addEventListener('click', refresh);
 $('ptBody').addEventListener('click', function (e) {
   if (e.target.closest('.more')) { lim += LIM; render(); return; }
