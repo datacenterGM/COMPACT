@@ -208,6 +208,7 @@
       var w = f.contentWindow, d = f.contentDocument;
       if (key === 'cek') { d.getElementById('bReload').click(); return; }
       if (key === 'pjum') { w.reloadAll(); return; }
+      if (key === 'piutang' && typeof w.refresh === 'function') { w.refresh(); return; }   // perbarui data saja, tanpa muat ulang halaman
       if (key === 'cari') {
         Promise.all([w.loadPenjualan(), w.loadUangMasuk()]).then(function () { w.doSearch(); });
         return;
@@ -300,6 +301,16 @@
   });
   var start = location.hash.slice(1).toLowerCase();
   show(PAGES[start] ? start : 'titip', location.search);
+
+  /* Muat tab PIUTANG diam-diam di latar belakang (setelah tab pertama selesai), supaya saat diklik sudah siap */
+  var preTry = 0;
+  function preload() {
+    if (frames.piutang) return;
+    var f0 = frames[current];
+    if (f0 && !f0.__done && ++preTry < 60) { setTimeout(preload, 500); return; }
+    make('piutang');
+  }
+  setTimeout(preload, 2000);
 })();
 </script>
 </body>
