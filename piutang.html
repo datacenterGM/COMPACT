@@ -109,10 +109,11 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 .kpi .kv{font-size:clamp(.8rem,1.1vw,1.05rem);font-weight:400;letter-spacing:0;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .kpi .ks{font-size:.66rem;color:var(--mute);margin-top:3px}
 .kpi.blue{--accent:#3b82f6}.kpi.green{--accent:#16a34a}.kpi.amber{--accent:#e59a17}.kpi.red{--accent:#dc4444}
-.quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.qbtn{border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--text);padding:5px 10px;font:inherit;font-size:.67rem;font-weight:700;cursor:pointer}
-.qbtn:hover,.qbtn.active{border-color:var(--pri);background:var(--blue);color:var(--pri)}
-.qbtn.qgreen{--pri:#16834a}.qbtn.qamber{--pri:#b7791f}.qbtn.qred{--pri:#c53030}
+.kpi[data-age]{font:inherit;color:var(--text);text-align:left;cursor:pointer;display:block;width:100%}
+.kpi[data-age]:hover{border-color:var(--accent)}
+.kpi[data-age]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.kpi.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.kpi span{display:block}
 @media(max-width:1000px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:768px){body{height:auto;min-height:100vh;overflow:auto;display:block}.card{display:block}.scroll{height:65vh;min-height:260px}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
@@ -134,9 +135,6 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
     <div class="kpi amber"><div class="kl">Terlambat · OD &lt; 30 hari</div><div class="kv">—</div><div class="ks">Perlu ditindaklanjuti</div></div>
     <div class="kpi red"><div class="kl">Piutang Kritis · OD ≥ 30 hari</div><div class="kv">—</div><div class="ks">Prioritas penagihan</div></div>
   </div>
-  <div class="quick" aria-label="Filter cepat"><span style="font-size:.66rem;color:var(--mute);font-weight:700;margin-right:2px">LIHAT:</span>
-    <button type="button" class="qbtn" data-age="">Semua Umur</button><button type="button" class="qbtn qgreen" data-age="0">Belum Jatuh Tempo</button><button type="button" class="qbtn qamber" data-age="1">Sudah Jatuh Tempo</button><button type="button" class="qbtn qred" data-age="2">OD ≥ 30 Hari</button>
-  </div>
 </section>
 <div class="bar">
   <label class="f grow">CARI CUSTOMER / KODE / SALES / FAKTUR
@@ -145,7 +143,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   <label class="f">SALES<select id="ptSales"><option value="">Semua Sales</option></select></label>
   <label class="f">K PRODUK<select id="ptKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA2">Rupa2</option><option value="CAMPUR">Campur</option></select></label>
   <label class="f">STATUS<select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="BELUM+TITIP">Belum Bayar + Titip</option><option value="LUNAS">Lunas</option></select></label>
-  <label class="f">UMUR<select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="2">OD ≥ 1 bulan (30+ hari)</option></select></label>
+  <label class="f">UMUR<select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="3">Lewat JT, OD &lt; 30 hari</option><option value="2">OD ≥ 1 bulan (30+ hari)</option></select></label>
   <div class="f msw" id="ptMonW">BULAN FAKTUR<button type="button" class="msbtn" id="ptMonBtn">Semua Bulan</button><div class="mspanel" id="ptMon" hidden></div></div>
   <button class="btn" id="ptReset">✕ Reset</button>
   <button class="btn" id="ptXls">⬇ Excel</button>
@@ -329,8 +327,8 @@ function syncMon() {
   $('ptMonBtn').title = MON.length ? MON.slice().sort().reverse().map(monLabel).join(', ') : '';
 }
 
-function filtered() {
-  var q = $('ptQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ptSales').value, ag = $('ptAge').value, kt = $('ptKat').value, st = $('ptSt').value;
+function filtered(tanpaUmur) {
+  var q = $('ptQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ptSales').value, ag = tanpaUmur ? '' : $('ptAge').value, kt = $('ptKat').value, st = $('ptSt').value;
   var rows = S.recs.filter(function (r) {
     if (sl && r.sales.toUpperCase() !== sl) return false;
     if (MON.length && MON.indexOf(r.mk) < 0) return false;
@@ -340,6 +338,7 @@ function filtered() {
     if (ag === '0' && r.b !== 0) return false;
     if (ag === '1' && r.b === 0) return false;
     if (ag === '2' && r.b !== 2) return false;
+    if (ag === '3' && r.b !== 1) return false;
     if (q.length) { var h = (r.cust + ' ' + r.kd + ' ' + r.sales + ' ' + r.no + ' ' + r.alamat).toLowerCase(); for (var i = 0; i < q.length; i++) if (h.indexOf(q[i]) < 0) return false; }
     return true;
   });
@@ -359,20 +358,24 @@ function moneyShort(n) {
   if (Math.abs(n) >= 1000000) return 'Rp ' + (n / 1000000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' Jt';
   return 'Rp ' + rp(n);
 }
-function renderDashboard(rows, totals) {
+function renderDashboard() {
+  var rows = filtered(true), sum = [0, 0, 0, 0], n = [0, 0, 0, 0];
+  rows.forEach(function (r) { if (r.lunas) return; sum[0] += r.sisa; n[0]++; sum[r.b + 1] += r.sisa; n[r.b + 1]++; });
   var names = ['Total Sisa Piutang','Belum Jatuh Tempo','Terlambat · OD < 30 hari','Piutang Kritis · OD ≥ 30 hari'];
-  var vals = [totals.total, totals.buckets[0], totals.buckets[1], totals.buckets[2]];
-  var subs = [rows.length.toLocaleString('id-ID') + ' faktur pada hasil filter','Masih dalam batas waktu','Sudah melewati jatuh tempo','Prioritas penagihan'];
-  var cls = ['blue','green','amber','red'];
-  $('ptKpis').innerHTML = vals.map(function(v,i){return '<div class="kpi '+cls[i]+'"><div class="kl">'+names[i]+'</div><div class="kv" title="Rp '+rp(v)+'">'+moneyShort(v)+'</div><div class="ks">'+subs[i]+'</div></div>';}).join('');
-  $('dashScope').textContent = (rows.length === S.recs.length ? 'Seluruh data' : 'Mengikuti filter · '+rows.length.toLocaleString('id-ID')+' faktur');
-  Array.prototype.forEach.call(document.querySelectorAll('.qbtn[data-age]'),function(b){b.classList.toggle('active',$('ptAge').value===b.getAttribute('data-age'));});
+  var ages = ['', '0', '3', '2'], cls = ['blue','green','amber','red'], ag = $('ptAge').value;
+  var f = document.activeElement, fokus = f && f.classList.contains('kpi') ? f.getAttribute('data-age') : null;
+  $('ptKpis').innerHTML = sum.map(function (v, i) {
+    var on = ag === ages[i];
+    return '<button type="button" class="kpi ' + cls[i] + (on ? ' active' : '') + '" data-age="' + ages[i] + '" aria-pressed="' + on + '" title="Klik untuk menampilkan datanya (Rp ' + rp(v) + ')"><span class="kl">' + names[i] + '</span><span class="kv">' + moneyShort(v) + '</span><span class="ks">' + n[i].toLocaleString('id-ID') + ' faktur belum lunas</span></button>';
+  }).join('');
+  if (fokus !== null) $('ptKpis').querySelector('[data-age="' + fokus + '"]').focus();
+  $('dashScope').textContent = (rows.length === S.recs.length ? 'Seluruh data' : 'Mengikuti filter') + ' · klik kartu untuk melihat datanya';
 }
 
 function render() {
   var rows = S.view = filtered(), T = [0, 0, 0], tot = 0, totF = 0, totP = 0, bar = $('ptBody'), keep = bar.scrollTop;
   rows.forEach(function (r) { T[r.b] += r.sisa; tot += r.sisa; totF += r.awal; totP += r.paid; });
-  renderDashboard(rows, { total: tot, buckets: T, paid: totP });
+  renderDashboard();
   var hasL = rows.some(function (r) { return r.lunas; });
   var stv = $('ptSt').value;
   $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'BELUM+TITIP': ' — BELUM BAYAR + TITIP', 'LUNAS': ' — LUNAS' }[stv] || '');
@@ -562,7 +565,13 @@ $('ptMon').addEventListener('change', function (e) {
 document.addEventListener('click', function () { $('ptMon').hidden = true; });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('ptMon').hidden = true; });
 $('ptXls').addEventListener('click', exportXls);
-document.querySelectorAll('.qbtn[data-age]').forEach(function(b){b.addEventListener('click',function(){ $('ptAge').value=b.getAttribute('data-age'); lim=LIM; render(); });});
+/* Klik kartu = tampilkan faktur yang masih punya sisa pada kelompok umur tersebut */
+$('ptKpis').addEventListener('click', function (e) {
+  var k = e.target.closest('.kpi[data-age]'); if (!k) return;
+  $('ptAge').value = k.getAttribute('data-age');
+  if ($('ptSt').value === '' || $('ptSt').value === 'LUNAS') $('ptSt').value = 'BELUM+TITIP';
+  lim = LIM; render(); $('ptBody').scrollTop = 0;
+});
 $('btnRefresh').addEventListener('click', refresh);
 $('ptBody').addEventListener('click', function (e) {
   if (e.target.closest('.more')) { lim += LIM; render(); return; }
