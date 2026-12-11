@@ -103,17 +103,16 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 .dash-head strong{font-size:.82rem}.dash-head small{font-size:.68rem;color:var(--mute)}
 #btnDashToggle.active{background:var(--blue);color:var(--pri);border-color:var(--pri)}
 .kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
-.kpi{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:11px 12px;min-width:0;box-shadow:0 2px 8px rgba(15,23,42,.035);transition:transform 0.25s cubic-bezier(0.4,0,0.2,1),box-shadow 0.25s cubic-bezier(0.4,0,0.2,1),border-color 0.25s ease}
+.kpi{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:11px 12px;min-width:0;box-shadow:0 2px 8px rgba(15,23,42,.035)}
 .kpi:before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--accent,#2563eb)}
 .kpi .kl{font-size:.64rem;color:var(--mute);font-weight:700;letter-spacing:.035em;text-transform:uppercase}
 .kpi .kv{font-size:clamp(.8rem,1.1vw,1.05rem);font-weight:400;letter-spacing:0;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .kpi .ks{font-size:.66rem;color:var(--mute);margin-top:3px}
 .kpi.blue{--accent:#3b82f6}.kpi.green{--accent:#16a34a}.kpi.amber{--accent:#e59a17}.kpi.red{--accent:#dc4444}
 .kpi[data-age]{font:inherit;color:var(--text);text-align:left;cursor:pointer;display:block;width:100%}
-.kpi:hover{border-color:var(--accent);transform:translateY(-5px) scale(1.02);box-shadow:0 12px 24px rgba(15,23,42,.15);z-index:2}
-.kpi:active{transform:translateY(-1px) scale(0.98);box-shadow:0 4px 8px rgba(15,23,42,.1)}
+.kpi[data-age]:hover{border-color:var(--accent)}
 .kpi[data-age]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.kpi.active{background:var(--blue);border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.kpi.active{background:var(--blue);border-color:var(--accent);box-shadow:none}
 .kpi span{display:block}
 @media(max-width:1000px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:768px){body{height:auto;min-height:100vh;overflow:auto;display:block}.card{display:block}.scroll{height:65vh;min-height:260px}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
