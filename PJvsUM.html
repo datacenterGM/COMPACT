@@ -288,7 +288,7 @@ function markPairs() {
     });
     const used = new Set();
     lines.forEach((n, ni) => {
-      if (!(n.Jumlah < 0) || used.has(ni)) return;
+      if (!(n.Jumlah < 0) || used.has(ni) || n._noPair) return;
       const cand = pos.get(normProd(n.Produk) + '|' + Math.round(-n.Jumlah * 1e6));
       if (!cand) return;
       for (const pi of cand) {
@@ -598,16 +598,42 @@ function computeMatches() {
   cekCache = { m1, m2, units: units0, m1ids, m2ids };
 }
 
+/* Perubahan item faktur dari PJ (batal per produk / kurangi jumlah, IDB 'pjedit-v1'): dibuat jadi baris koreksi negatif.
+   Logika SAMA dengan applyLineEdits() di PJ.html. */
+let editMap = {};
+function lineBase(r) { return normProd(r.Produk) + '|' + Number(r.Jumlah) + '|' + Math.round(Number(r.Total) || 0); }
+function applyLineEdits() {
+  const fks = Object.keys(editMap); if (!fks.length) return;
+  const byFk = new Map();
+  allData.forEach(r => { const k = fkey(r); if (k && editMap[k]) { if (!byFk.has(k)) byFk.set(k, []); byFk.get(k).push(r); } });
+  const extra = [];
+  fks.forEach(fk => {
+    const ent = editMap[fk], pool = new Map(), occ = {};
+    (byFk.get(fk) || []).forEach(r => {
+      if (r._edit || !(Number(r.Jumlah) > 0)) return;
+      const b = lineBase(r); occ[b] = (occ[b] || 0) + 1; pool.set(b + '|' + occ[b], r);
+    });
+    (ent.lines || []).forEach(l => {
+      const r = pool.get(l.k), q0 = r ? Number(r.Jumlah) : 0, d = q0 - Number(l.q1);
+      if (!r || !(d > 1e-9) || !(Number(l.q1) >= 0)) return;
+      extra.push(Object.assign({}, r, { Jumlah: -d, Total: -(Number(r.Total) || 0) * d / q0, _edit: true, _noPair: Number(l.q1) > 1e-9 }));
+    });
+  });
+  if (extra.length) allData = allData.concat(extra);
+}
+
 /* ===================== MUAT SEMUA DATA ===================== */
 async function reloadAll() {
   $('info').textContent = 'Memuat data…';
-  const [pc, bt, py, um] = await Promise.all([
+  const [pc, bt, py, um, ed] = await Promise.all([
     idbRead('pj-parse-v1', 'c', 'parsed'),
     idbRead('pjbatal-v1', 'pjbatal-data', 'latest'),
     idbRead('pjbayar-v1', 'pjbayar-data', 'latest'),
-    idbRead('um-fixv1', 'um-data', 'latest')
+    idbRead('um-fixv1', 'um-data', 'latest'),
+    idbRead('pjedit-v1', 'pjedit-data', 'latest')
   ]);
   batalMap = (bt && bt.items) || {};
+  editMap = (ed && ed.items) || {};
   payMap = (py && py.items) || {};
   const rows = [];
   if (pc && pc.files) {
@@ -623,6 +649,7 @@ async function reloadAll() {
     if (String(r.Pembayaran || '').trim().toLowerCase() === String(o.to).toLowerCase()) return r;
     return Object.assign({}, r, { Pembayaran: o.to, _payOrig: r.Pembayaran });
   });
+  applyLineEdits();
   allData.sort((a, b) => {
     const x = sortKey(a.Tanggal), y = sortKey(b.Tanggal);
     if (x !== y) return x < y ? 1 : -1;

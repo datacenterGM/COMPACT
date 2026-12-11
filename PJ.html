@@ -420,6 +420,28 @@
     .pm-btn.cash:hover:not(:disabled) { background:#2e7d32; }
     .pm-btn.tempo { background:#b45309; border-color:#b45309; color:#fff; }
     .pm-btn.tempo:hover:not(:disabled) { background:#92400e; }
+
+    /* === Ubah faktur: batal per produk / kurangi jumlah / Cash-Tempo === */
+    tr.row-edit td { background:#fffbeb; font-style:italic; }
+    :root[data-theme="dark"] tr.row-edit td { background:#2a2210; }
+    .bd-edit { background:#fef3c7; color:#92400e; border:1px solid #fcd34d; }
+    .pm-box.bm-wide { max-width:780px; }
+    .bm-seg { display:inline-flex; border:1px solid var(--border); border-radius:8px; overflow:hidden; vertical-align:middle; }
+    .bm-seg button { padding:4px 16px; border:0; background:transparent; color:var(--text); font:inherit; font-weight:700; cursor:pointer; }
+    .bm-seg button + button { border-left:1px solid var(--border); }
+    .bm-seg button.on.cash { background:#1b5e20; color:#fff; }
+    .bm-seg button.on.tempo { background:#b45309; color:#fff; }
+    .bm-seg button:disabled { cursor:default; }
+    .bm-qty { width:74px; padding:4px 6px; text-align:right; border:1px solid var(--border); border-radius:6px; background:var(--card); color:var(--text); font:inherit; }
+    .bm-qty.chg { border-color:#d97706; background:#fffbeb; color:#111; }
+    .bm-qty.bad { border-color:#dc2626; background:#fef2f2; color:#111; }
+    .bm-x { padding:3px 9px; border:1px solid var(--border); border-radius:6px; background:transparent; color:#b91c1c; cursor:pointer; font:inherit; font-size:.76rem; font-weight:600; white-space:nowrap; }
+    .bm-x:hover { background:rgba(185,28,28,.1); }
+    .bm-x.undo { color:#1d4ed8; }
+    tr.bm-zero td.bm-nm, tr.bm-lock td { text-decoration:line-through; color:#9ca3af; }
+    .bm-sum { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 10px; margin:2px 0 10px; border-radius:8px; background:rgba(127,127,127,.1); font-weight:600; }
+    .bm-sum .arr { color:#b45309; }
+    .bm-sec { margin:12px 0 4px; font-size:.74rem; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
     .pm-btn.rec { box-shadow:0 0 0 3px rgba(34,197,94,.35); }
     .ck-mut { color:var(--muted); }
     .pm-btn.titip { background:#4338ca; border-color:#4338ca; color:#fff; }
@@ -757,7 +779,7 @@
 
   <!-- Modal: batalkan faktur (manual) -->
   <div class="pm-ov" id="batalModal">
-    <div class="pm-box" role="dialog" aria-modal="true" aria-labelledby="bmTitle">
+    <div class="pm-box bm-wide" role="dialog" aria-modal="true" aria-labelledby="bmTitle">
       <div class="pm-hd"><div><div class="pm-t" id="bmTitle"></div><div class="pm-s" id="bmSub"></div></div><button type="button" class="pm-x" id="bmX" title="Tutup">✕</button></div>
       <div class="pm-body" id="bmBody"></div>
       <div class="pm-ft" id="bmFt"></div>
@@ -1281,6 +1303,7 @@
       try { renderFileListMenu(); renderMonthMenu(); } catch (e) {}
       applyHargaOverrides();
       applyPayOverrides();
+      applyLineEdits();
       allData.sort((a, b) => {
         const da = sortKey(a.Tanggal);
         const db = sortKey(b.Tanggal);
@@ -1569,11 +1592,11 @@
         const fk = fkey(r);
         const show = !fk || st.firstIdx.get(fk) === start + i;
         const totalFaktur = fk ? (invTotals.get(fk) || 0) : (Number(r.Total) || 0);
-        const rcls = batalMap[fk] ? 'row-batal' : (r._pair ? 'row-pair' : '');
+        const rcls = batalMap[fk] ? 'row-batal' : (r._pair ? 'row-pair' : (r._edit ? 'row-edit' : ''));
         html += '<tr class="' + (rcls ? rcls + ' ' : '') + (fk ? 'bm-row' : '') + '"' + (fk ? ' data-bfk="' + pe(fk) + '" title="Klik untuk detail / batalkan faktur"' : '') + '>';
         html += '<td class="center">' + (show ? (r.Tanggal || '') : '') + '</td>';
         html += '<td class="center">' + (show ? (mixMap[fk] ? '<a class="mix-link" data-mixfk="' + pe(fk) + '" title="Faktur campur Fitri + Rupa-Rupa — klik untuk lihat data lengkap">' + (r['No. Faktur'] || '') + '<span class="bd bd-mix">⚠ CAMPUR</span></a>' : (r['No. Faktur'] || '')) : '') + '</td>';
-        html += '<td class="col-produk">' + (r.Produk || '') + '</td>'; 
+        html += '<td class="col-produk">' + (r.Produk || '') + (r._edit ? '<span class="bd bd-edit" title="Pengurangan manual: ' + pe(r._editNote || '') + '">KURANG</span>' : '') + '</td>'; 
         html += '<td class="center">' + formatNum(r.Jumlah) + '</td>';
         html += '<td class="center">' + (r.Satuan || '') + '</td>';
         html += (r._hbOrig !== undefined ? '<td class="num hb-mod" title="Harga beli diubah (asal: ' + formatNum(r._hbOrig) + ')">' : '<td class="num">') + formatNum(r['Harga Beli']) + '</td>';
@@ -1587,6 +1610,7 @@
           if (batalMap[fk]) totTxt += '<span class="bd bd-batal">BATAL</span>';
           else if (invKind[fk] === 'NOL') totTxt += '<span class="bd bd-nol" title="Total faktur nol — lihat tab Pelacak Batal">NOL</span>';
           else if (invKind[fk] === 'PARSIAL') totTxt += '<span class="bd bd-parsial" title="Ada item yang dibatalkan (dicoret). Total sudah bersih.">ITEM BATAL</span>';
+          if (!batalMap[fk] && editMap[fk]) totTxt += '<span class="bd bd-edit" title="Faktur diedit manual (jumlah/item dikurangi). Klik baris untuk melihat / mengembalikan.">DIEDIT</span>';
         }
         html += '<td class="num' + (show ? ' total-faktur-cell' : '') + '">' + totTxt + '</td>';
         html += '<td class="center">' + (show ? (r.Sales || '') : '') + '</td>';
@@ -1719,7 +1743,7 @@
         });
         const used = new Set();
         lines.forEach((n, ni) => {
-          if (!(n.Jumlah < 0) || used.has(ni)) return;
+          if (!(n.Jumlah < 0) || used.has(ni) || n._noPair) return;
           const cand = pos.get(normProd(n.Produk) + '|' + Math.round(-n.Jumlah * 1e6));
           if (!cand) return;
           for (const pi of cand) {
@@ -2617,58 +2641,259 @@
     /* ===================== BATALKAN FAKTUR MANUAL (klik baris faktur) ===================== */
     /* Memakai daftar batal yang sama dengan Pelacak Batal (IDB 'pjbatal-v1'): faktur batal dicoret, tidak masuk KPI/total/margin, dan
        dibaca juga oleh PJvsUM & Crosscheck. Alasan wajib diisi. Bisa dikembalikan kapan saja (di modal ini atau di tab Pelacak Batal). */
-    let _bmFk = null, _bmBusy = false;
+    let _bmFk = null, _bmBusy = false, _bmLines = [], _bmTotalNow = 0;
+
+    /* ---- Ubah item faktur (batal per produk / kurangi jumlah) ----
+       Disimpan TERPISAH dari Excel di IDB 'pjedit-v1' → tetap berlaku walau Excel di-upload ulang.
+       Cara kerja: tiap pengurangan dibuat sebagai baris koreksi negatif (seperti baris batal sebagian dari Excel),
+       jadi total faktur, margin, PJvsUM, dll. otomatis ikut. Bentuk data:
+       editMap[no faktur] = { at, note, lines:[{ k:'produk|jumlah|total|urutan', p:'nama produk', q0:jumlah asli, q1:jumlah baru }] } */
+    const PE_DB = 'pjedit-v1', PE_ST = 'pjedit-data';
+    let editMap = {};
+    function peOpen() {
+      return new Promise((ok, no) => {
+        const q = indexedDB.open(PE_DB, 1);
+        q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains(PE_ST)) q.result.createObjectStore(PE_ST); };
+        q.onsuccess = () => { const db = q.result; db.onversionchange = () => db.close(); ok(db); };
+        q.onerror = () => no(q.error);
+      });
+    }
+    async function loadEdit() {
+      try {
+        const db = await peOpen();
+        const v = await new Promise((ok, no) => {
+          const r = db.transaction(PE_ST, 'readonly').objectStore(PE_ST).get('latest');
+          r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+        });
+        db.close();
+        editMap = (v && v.items) || {};
+      } catch (e) { console.error('Gagal memuat perubahan item faktur:', e); editMap = {}; }
+    }
+    async function saveEdit() {
+      cekCache = null;
+      const clean = JSON.parse(JSON.stringify(editMap, (k, v) => k === '_stale' ? undefined : v));
+      const db = await peOpen();
+      try {
+        await new Promise((ok, no) => {
+          const tx = db.transaction(PE_ST, 'readwrite');
+          tx.objectStore(PE_ST).put({ items: clean }, 'latest');
+          tx.oncomplete = ok; tx.onerror = tx.onabort = () => no(tx.error);
+        });
+      } finally { db.close(); }
+      try { const bc = new BroadcastChannel('laporan-data'); bc.postMessage('penjualan'); bc.close(); } catch (e) {}
+    }
+    function lineBase(r) { return normProd(r.Produk) + '|' + Number(r.Jumlah) + '|' + Math.round(Number(r.Total) || 0); }
+    /* Dipanggil di processAllFiles: tambahkan baris koreksi negatif untuk tiap pengurangan */
+    function applyLineEdits() {
+      const fks = Object.keys(editMap); if (!fks.length) return;
+      const byFk = new Map();
+      allData.forEach(r => { const k = fkey(r); if (k && editMap[k]) { if (!byFk.has(k)) byFk.set(k, []); byFk.get(k).push(r); } });
+      const extra = [];
+      fks.forEach(fk => {
+        const ent = editMap[fk]; ent._stale = false;
+        const pool = new Map(), occ = {};
+        (byFk.get(fk) || []).forEach(r => {
+          if (r._edit || !(Number(r.Jumlah) > 0)) return;
+          const b = lineBase(r); occ[b] = (occ[b] || 0) + 1; pool.set(b + '|' + occ[b], r);
+        });
+        (ent.lines || []).forEach(l => {
+          const r = pool.get(l.k), q0 = r ? Number(r.Jumlah) : 0, d = q0 - Number(l.q1);
+          if (!r || !(d > 1e-9) || !(Number(l.q1) >= 0)) { ent._stale = true; return; }
+          extra.push(Object.assign({}, r, { Jumlah: -d, Total: -(Number(r.Total) || 0) * d / q0, _edit: true, _noPair: Number(l.q1) > 1e-9, _editNote: ent.note || '' }));
+        });
+      });
+      if (extra.length) allData = allData.concat(extra);
+    }
+
     function bmClose() { document.getElementById('batalModal').classList.remove('open'); _bmFk = null; }
+    /* Baris asli faktur yang bisa diubah (jumlah > 0, bukan baris koreksi buatan) */
+    function bmCollect(fk) {
+      const occ = {}, out = [], em = {};
+      ((editMap[fk] && editMap[fk].lines) || []).forEach(l => { em[l.k] = l; });
+      allData.forEach(r => {
+        if (fkey(r) !== fk || r._edit || !(Number(r.Jumlah) > 0)) return;
+        const b = lineBase(r); occ[b] = (occ[b] || 0) + 1;
+        const k = b + '|' + occ[b], l = em[k], q0 = Number(r.Jumlah);
+        out.push({ r, k, q0, cur: l ? Number(l.q1) : q0, locked: !!r._pair && !l, unit: (Number(r.Total) || 0) / q0 });
+      });
+      return out;
+    }
+    const bmEl = id => document.getElementById(id);
+    const bmR = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
+    function bmQtyOf(i) {
+      const el = document.querySelector('.bm-qty[data-i="' + i + '"]'); if (!el) return NaN;
+      return parseFloat(String(el.value).replace(',', '.'));
+    }
+    /* hitung ulang total per baris + ringkasan + status tombol Simpan */
+    function bmUpdate() {
+      let delta = 0, dirty = false, bad = false;
+      _bmLines.forEach((x, i) => {
+        if (x.locked) return;
+        const el = document.querySelector('.bm-qty[data-i="' + i + '"]'); if (!el) return;
+        let q = bmQtyOf(i);
+        const ok = !isNaN(q) && q >= 0 && q <= x.q0 + 1e-9;
+        if (!ok) { bad = true; q = x.cur; }
+        delta += x.unit * (q - x.cur);
+        if (Math.abs(q - x.cur) > 1e-9) dirty = true;
+        el.classList.toggle('bad', !ok);
+        el.classList.toggle('chg', ok && Math.abs(q - x.q0) > 1e-9);
+        const tr = el.closest('tr');
+        tr.classList.toggle('bm-zero', ok && q <= 1e-9);
+        tr.querySelector('.bm-lt').textContent = formatNum(x.unit * q);
+        const bt = tr.querySelector('.bm-x');
+        if (bt) { const z = ok && q <= 1e-9; bt.textContent = z ? '↺ Kembalikan' : '✖ Batal'; bt.classList.toggle('undo', z); }
+      });
+      const sum = bmEl('bmSum');
+      if (sum) sum.innerHTML = '<span>Total faktur</span><span>' + (Math.abs(delta) > 0.5 ? bmR(_bmTotalNow) + ' <span class="arr">→</span> ' + bmR(_bmTotalNow + delta) : bmR(_bmTotalNow)) + '</span>';
+      const sv = bmEl('bmSave'); if (sv) sv.disabled = !dirty || bad || _bmBusy;
+      return { dirty, bad };
+    }
     function bmOpen(fk) {
       const rows = allData.filter(r => fkey(r) === fk); if (!rows.length) return;
       _bmFk = fk;
-      const f = rows[0], ent = batalMap[fk], R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
-      const total = rows.reduce((a, r) => a + (Number(r.Total) || 0), 0);
-      document.getElementById('bmTitle').textContent = ent ? 'Faktur ini sudah dibatalkan' : 'Batalkan faktur ini?';
-      document.getElementById('bmSub').textContent = (f['No. Faktur'] || fk) + ' · ' + (f.Tanggal || '');
+      const f = rows[0], ent = batalMap[fk], ed = editMap[fk];
+      _bmTotalNow = rows.reduce((a, r) => a + (Number(r.Total) || 0), 0);
+      _bmLines = bmCollect(fk);
+      const pi = payInfo(fk);
+      const cur = pi ? String(pi.cur) : String(f.Pembayaran || '');
+      bmEl('bmTitle').textContent = ent ? 'Faktur ini sudah dibatalkan' : 'Detail & ubah faktur';
+      bmEl('bmSub').textContent = (f['No. Faktur'] || fk) + ' · ' + (f.Tanggal || '');
       let b = '<div class="pm-grid">' +
         '<div class="k">Customer</div><div>' + pe(f.Customer || '') + '</div>' +
         '<div class="k">Sales</div><div>' + pe(f.Sales || '') + '</div>' +
-        '<div class="k">Pembayaran</div><div>' + pe(f.Pembayaran || '') + '</div>' +
-        '<div class="k">Total faktur</div><div><b>' + R(total) + '</b></div></div>';
-      b += '<div style="overflow:auto;margin-bottom:10px"><table class="pm-items"><thead><tr><th>Produk</th><th class="r">Jumlah</th><th class="r">Harga Jual</th><th class="r">Total</th></tr></thead><tbody>' +
-        rows.map(r => '<tr><td>' + pe(r.Produk) + '</td><td class="r">' + formatNum(r.Jumlah) + ' ' + pe(r.Satuan || '') + '</td><td class="r">' + formatNum(r['Harga Jual']) + '</td><td class="r">' + formatNum(r.Total) + '</td></tr>').join('') +
-        '</tbody></table></div>';
+        '<div class="k">Pembayaran</div><div>';
+      if (ent || !pi) b += pe(cur);
+      else {
+        b += '<span class="bm-seg" id="bmPay"><button type="button" class="cash' + (/^cash$/i.test(cur) ? ' on' : '') + '" data-to="Cash">Cash</button>' +
+          '<button type="button" class="tempo' + (/^tempo$/i.test(cur) ? ' on' : '') + '" data-to="Tempo">Tempo</button></span>';
+        if (!/^(cash|tempo)$/i.test(cur)) b += ' <span style="color:var(--muted)">(' + pe(cur) + ')</span>';
+        if (pi.changed) b += ' <span class="bd bd-ubah">DIUBAH MANUAL</span> <span style="color:var(--muted)">(di Excel: ' + pe(pi.orig) + ')</span>';
+      }
+      b += '</div></div>';
+
       if (ent) {
+        b += '<div class="bm-sum"><span>Total faktur</span><span>' + bmR(_bmTotalNow) + '</span></div>';
+        b += '<div style="overflow:auto;margin-bottom:10px"><table class="pm-items"><thead><tr><th>Produk</th><th class="r">Jumlah</th><th class="r">Harga Jual</th><th class="r">Total</th></tr></thead><tbody>' +
+          rows.filter(r => !r._edit).map(r => '<tr><td>' + pe(r.Produk) + '</td><td class="r">' + formatNum(r.Jumlah) + ' ' + pe(r.Satuan || '') + '</td><td class="r">' + formatNum(r['Harga Jual']) + '</td><td class="r">' + formatNum(r.Total) + '</td></tr>').join('') +
+          '</tbody></table></div>';
         b += '<div class="pm-note">✖ Dibatalkan pada <b>' + pe(new Date(ent.at || Date.now()).toLocaleString('id-ID')) + '</b>' + (ent.manual ? ' (manual)' : '') + '.' +
           (ent.note ? '<br>Alasan: <i>' + pe(ent.note) + '</i>' : '') +
           '<br>Faktur dicoret dan tidak dihitung di mana pun. Klik "Kembalikan" bila pembatalan keliru.</div>';
       } else {
-        b += '<div class="pm-note">Setelah dibatalkan, faktur ini <b>dicoret</b> dan <b>tidak ikut dihitung</b> (total penjualan, margin, PJvsUM, Crosscheck). Bisa dikembalikan lagi. Pembatalan tersimpan terpisah dari file Excel, jadi tetap berlaku walau file di-upload ulang.</div>' +
-          '<label for="bmNote" style="display:block;font-size:.78rem;color:var(--muted);margin-bottom:3px">Alasan pembatalan (wajib) — mis. "Dicek nota asli: transaksi batal, barang tidak jadi dikirim"</label>' +
-          '<textarea class="bm-note" id="bmNote"></textarea>';
+        b += '<div id="bmSum" class="bm-sum"></div>';
+        b += '<div style="overflow:auto;margin-bottom:6px"><table class="pm-items"><thead><tr><th>Produk</th><th class="r">Jumlah asli</th><th class="r">Jumlah sekarang</th><th class="r">Harga Jual</th><th class="r">Total</th><th></th></tr></thead><tbody>';
+        _bmLines.forEach((x, i) => {
+          const r = x.r, un = pe(r.Satuan || '');
+          if (x.locked) b += '<tr class="bm-lock"><td>' + pe(r.Produk) + '</td><td class="r">' + formatNum(x.q0) + ' ' + un + '</td><td class="r" colspan="2" style="text-align:center;text-decoration:none;color:var(--muted)">sudah batal (dari Excel)</td><td class="r">' + formatNum(r.Total) + '</td><td></td></tr>';
+          else b += '<tr><td class="bm-nm">' + pe(r.Produk) + '</td><td class="r">' + formatNum(x.q0) + ' ' + un + '</td>' +
+            '<td class="r"><input type="number" class="bm-qty" data-i="' + i + '" min="0" max="' + x.q0 + '" step="any" value="' + x.cur + '"></td>' +
+            '<td class="r">' + formatNum(r['Harga Jual']) + '</td><td class="r bm-lt">' + formatNum(x.unit * x.cur) + '</td>' +
+            '<td><button type="button" class="bm-x" data-i="' + i + '">✖ Batal</button></td></tr>';
+        });
+        rows.filter(r => !r._edit && Number(r.Jumlah) < 0).forEach(r => {
+          b += '<tr class="bm-lock"><td>' + pe(r.Produk) + '</td><td class="r">' + formatNum(r.Jumlah) + '</td><td class="r" colspan="2" style="text-align:center;text-decoration:none;color:var(--muted)">koreksi dari Excel</td><td class="r">' + formatNum(r.Total) + '</td><td></td></tr>';
+        });
+        b += '</tbody></table></div>';
+        if (ed && ed._stale) b += '<div class="pm-note" style="background:#fee2e2;border-color:#fca5a5;color:#991b1b">⚠ Sebagian perubahan lama tidak cocok lagi dengan data Excel (mungkin Excel sudah diperbarui) dan <b>diabaikan</b>. Periksa total faktur, lalu simpan ulang atau kembalikan ke data asli.</div>';
+        if (ed) b += '<div class="pm-note">✎ Faktur ini sudah diedit pada <b>' + pe(new Date(ed.at || Date.now()).toLocaleString('id-ID')) + '</b>.' + (ed.note ? '<br>Alasan: <i>' + pe(ed.note) + '</i>' : '') + '</div>';
+        b += '<div class="pm-note">Ubah <b>Jumlah sekarang</b> untuk mengurangi barang, atau klik <b>✖ Batal</b> untuk membatalkan satu produk saja. Total, margin, PJvsUM dan Crosscheck ikut menyesuaikan. Perubahan tersimpan terpisah dari file Excel (tetap berlaku walau di-upload ulang) dan bisa dikembalikan kapan saja. Untuk membatalkan <b>seluruh</b> faktur, pakai tombol merah di bawah.</div>' +
+          '<label for="bmNote" style="display:block;font-size:.78rem;color:var(--muted);margin-bottom:3px">Alasan (wajib untuk batal / ubah item) — mis. "Dicek nota asli: 2 krt tidak jadi dikirim"</label>' +
+          '<textarea class="bm-note" id="bmNote">' + pe((ed && ed.note) || '') + '</textarea>';
       }
-      document.getElementById('bmBody').innerHTML = b;
-      document.getElementById('bmFt').innerHTML = '<button type="button" class="pm-btn" id="bmCancel">Tutup</button>' +
-        (ent ? '<button type="button" class="pm-btn titip" id="bmUndo">↺ Kembalikan faktur</button>' : '<button type="button" class="pm-btn danger" id="bmDo">✖ Transaksi Batal</button>');
-      document.getElementById('bmCancel').onclick = bmClose;
-      const d = document.getElementById('bmDo'), u = document.getElementById('bmUndo');
+      bmEl('bmBody').innerHTML = b;
+      bmEl('bmFt').innerHTML = '<button type="button" class="pm-btn" id="bmCancel">Tutup</button>' +
+        (ent ? '<button type="button" class="pm-btn titip" id="bmUndo">↺ Kembalikan faktur</button>'
+          : (ed ? '<button type="button" class="pm-btn titip" id="bmReset">↺ Kembalikan ke data asli</button>' : '') +
+            '<button type="button" class="pm-btn tempo" id="bmSave" disabled>💾 Simpan perubahan</button>' +
+            '<button type="button" class="pm-btn danger" id="bmDo">✖ Batalkan seluruh faktur</button>');
+      bmEl('bmCancel').onclick = bmClose;
+      const d = bmEl('bmDo'), u = bmEl('bmUndo'), sv = bmEl('bmSave'), rs = bmEl('bmReset');
       if (d) d.onclick = () => bmApply(true);
       if (u) u.onclick = () => bmApply(false);
-      document.getElementById('batalModal').classList.add('open');
-      setTimeout(() => { const n = document.getElementById('bmNote'); if (n) n.focus(); }, 50);
+      if (sv) sv.onclick = bmSave;
+      if (rs) rs.onclick = bmResetEdit;
+      const body = bmEl('bmBody');
+      body.oninput = e => { if (e.target.classList && e.target.classList.contains('bm-qty')) bmUpdate(); };
+      body.onclick = e => {
+        const x = e.target.closest('.bm-x');
+        if (x) {
+          const i = +x.dataset.i, el = document.querySelector('.bm-qty[data-i="' + i + '"]');
+          el.value = (!isNaN(bmQtyOf(i)) && bmQtyOf(i) <= 1e-9) ? _bmLines[i].q0 : 0;
+          bmUpdate(); return;
+        }
+        const p = e.target.closest('#bmPay button');
+        if (p) bmPay(fk, p.dataset.to);
+      };
+      if (!ent) bmUpdate();
+      bmEl('batalModal').classList.add('open');
     }
+    /* Ganti Cash <-> Tempo (memakai fitur perubahan pembayaran yang sama dengan tab CEK) */
+    async function bmPay(fk, to) {
+      if (_bmBusy || fk !== _bmFk) return;
+      const pi = payInfo(fk); if (!pi || String(pi.cur).toLowerCase() === to.toLowerCase()) return;
+      if (bmUpdate().dirty) { pbToast('Simpan dulu perubahan jumlah, baru ubah pembayaran'); return; }
+      if (!confirm('Ubah pembayaran faktur ' + fk + ' dari ' + pi.cur + ' menjadi ' + to + '?\n\nFile Excel asli tidak berubah, perubahan ini bisa dikembalikan.')) return;
+      _bmBusy = true;
+      try { await payApply(fk, to, false); } finally { _bmBusy = false; }
+      bmOpen(fk);
+    }
+    /* Simpan pengurangan jumlah / batal per produk */
+    async function bmSave() {
+      const fk = _bmFk; if (!fk || _bmBusy) return;
+      const st = bmUpdate(); if (st.bad || !st.dirty) return;
+      const note = (bmEl('bmNote').value || '').trim();
+      if (!note) { pbToast('Isi alasan perubahan terlebih dahulu'); bmEl('bmNote').focus(); return; }
+      const lines = [];
+      let remain = 0;
+      _bmLines.forEach((x, i) => {
+        if (x.locked) return;
+        const q = bmQtyOf(i);
+        if (q > 1e-9) remain++;
+        if (Math.abs(q - x.q0) > 1e-9) lines.push({ k: x.k, p: x.r.Produk, q0: x.q0, q1: q });
+      });
+      if (!remain) {   // semua produk jadi 0 = batal seluruh faktur
+        if (!confirm('Semua produk dibatalkan = membatalkan SELURUH faktur ' + fk + '.\nLanjutkan?')) return;
+        return bmApply(true);
+      }
+      _bmBusy = true; document.querySelectorAll('#bmFt .pm-btn').forEach(x => x.disabled = true);
+      if (lines.length) editMap[fk] = { at: Date.now(), note, lines }; else delete editMap[fk];
+      let saved = true;
+      try { await saveEdit(); } catch (e) { console.error(e); saved = false; }
+      try { await processAllFiles(); } finally { _bmBusy = false; }
+      bmClose();
+      pbToast(!saved ? 'Berubah di layar, tapi gagal disimpan permanen' : '✎ Faktur ' + fk + ' diperbarui (' + lines.length + ' produk diubah)');
+    }
+    async function bmResetEdit() {
+      const fk = _bmFk; if (!fk || _bmBusy || !editMap[fk]) return;
+      if (!confirm('Kembalikan faktur ' + fk + ' ke data Excel asli?\n(Semua pengurangan jumlah / batal produk pada faktur ini dihapus.)')) return;
+      _bmBusy = true; document.querySelectorAll('#bmFt .pm-btn').forEach(x => x.disabled = true);
+      delete editMap[fk];
+      let saved = true;
+      try { await saveEdit(); } catch (e) { console.error(e); saved = false; }
+      try { await processAllFiles(); } finally { _bmBusy = false; }
+      bmClose();
+      pbToast(saved ? '↺ Faktur ' + fk + ' dikembalikan ke data asli' : 'Berubah di layar, tapi gagal disimpan permanen');
+    }
+    /* Batalkan / kembalikan SELURUH faktur */
     async function bmApply(on) {
       const fk = _bmFk; if (!fk || _bmBusy) return;
-      const rows = allData.filter(r => fkey(r) === fk); if (!rows.length) return;
+      const rows = allData.filter(r => fkey(r) === fk && !r._edit); if (!rows.length) return;
       let note = '';
       if (on) {
-        note = (document.getElementById('bmNote').value || '').trim();
-        if (!note) { pbToast('Isi alasan pembatalan terlebih dahulu'); document.getElementById('bmNote').focus(); return; }
+        note = (bmEl('bmNote').value || '').trim();
+        if (!note) { pbToast('Isi alasan pembatalan terlebih dahulu'); bmEl('bmNote').focus(); return; }
       }
+      let hadEdit = false;
       _bmBusy = true; document.querySelectorAll('#bmFt .pm-btn').forEach(x => x.disabled = true);
       if (on) {
         const f = rows[0], total = rows.reduce((a, r) => a + (Number(r.Total) || 0), 0);
         const detail = rows.map(r => r.Produk + ' ×' + formatNum(Math.abs(r.Jumlah)) + ' (' + formatNum(Math.abs(r.Total)) + ')').join('; ');
         batalMap[fk] = { at: Date.now(), manual: true, note, snap: { Tanggal: f.Tanggal, 'No. Faktur': f['No. Faktur'], Customer: f.Customer, Sales: f.Sales, Pembayaran: f.Pembayaran, detail, nilai: Math.abs(total), total } };
+        if (editMap[fk]) { hadEdit = true; delete editMap[fk]; try { await saveEdit(); } catch (e) { console.error(e); } }
       } else delete batalMap[fk];
       let saved = true;
       try { await saveBatal(); } catch (e) { console.error(e); saved = false; }
+      try { if (hadEdit) await processAllFiles(); } catch (e) { console.error(e); }
       _bmBusy = false;
       analyzeInvoices(); updateBatalBadge();
       for (const key of Object.keys(tabState)) tabState[key].dirty = true;
@@ -2686,7 +2911,7 @@
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('batalModal').classList.contains('open')) bmClose(); });
     /* ===================== /BATALKAN FAKTUR MANUAL ===================== */
 
-    loadBatal().then(loadHarga).then(loadBayar).then(loadPJ).then(cekLoadUM).then(cekBadgeSoon);
+    loadBatal().then(loadHarga).then(loadBayar).then(loadEdit).then(loadPJ).then(cekLoadUM).then(cekBadgeSoon);
   </script>
 <script>
 /* ===== Simpan Excel (siap print) untuk tab Data Lengkap ===== */
