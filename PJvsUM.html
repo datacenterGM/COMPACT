@@ -318,7 +318,9 @@ function cekBuildUM(v) {
     const sk = String(r.section || '') + '|' + d; let sl = String(r.sales || '').trim();
     if (sl) fillSales[sk] = sl; else sl = fillSales[sk] || '';
     if (d > last) last = d;
-    if (r.section === 'PIUTANG') {
+    /* Baris di blok CASH DROPPING yang ketnya "LUNAS(TAGIHAN PIUTANG)" = penagihan piutang tempo (dibayar tunai oleh penagih), bukan Cash Dropping biasa:
+       dihitung sebagai pembayaran piutang faktur itu, supaya tidak salah dipasangkan ke faktur Tempo lain yang kebetulan sama tanggal / mirip nomornya. */
+    if (r.section === 'PIUTANG' || /TAGIHAN\s*PIUTANG/i.test(String(r.status || ''))) {
       const e = piut.get(k) || { bayar: 0, tgl: d, toko: r.nama_toko || '', sales: sl, ket: '', mny: 0, rpa: 0, pays: [] };
       const pb = Number(r.total_bayar) || 0, pm = (Number(r.minyak_cash) || 0) + (Number(r.minyak_tf) || 0), pr = (Number(r.rupa_cash) || 0) + (Number(r.rupa_tf) || 0);
       e.bayar += pb; e.mny += pm; e.rpa += pr;
