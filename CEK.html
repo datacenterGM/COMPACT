@@ -769,8 +769,16 @@ async function goUM(r) {
     const P = window.parent;
     const nav = [...P.document.querySelectorAll('button,a')].find(b => (b.textContent || '').trim() === 'UM');
     if (nav) nav.click();
-    if (P.ensureFrame) await P.ensureFrame('uangmasuk');
-    const w = P.document.getElementById('frame-uangmasuk').contentWindow;
+    try { if (P.ensureFrame) await P.ensureFrame('uangmasuk'); } catch (e) {}
+    /* cari iframe UM: id frame-uangmasuk, atau iframe lain yang id/src-nya menunjuk UM; tunggu sampai siap (maks ~8 detik) */
+    const findUM = () => {
+      const fr = [...P.document.querySelectorAll('iframe')];
+      const f = fr.find(x => x.id === 'frame-uangmasuk') || fr.find(x => /uangmasuk|(^|[\/_-])um(\.html|$)/i.test((x.id || '') + ' ' + (x.getAttribute('src') || x.src || '')));
+      try { const cw = f && f.contentWindow; return cw && typeof cw.switchTab === 'function' && cw.document.getElementById('search' + Tab) ? cw : null; } catch (e) { return null; }
+    };
+    let w = findUM();
+    for (let n = 0; !w && n < 80; n++) { await sleep(100); w = findUM(); }
+    if (!w) throw new Error('frame UM tidak ditemukan; iframe: ' + [...P.document.querySelectorAll('iframe')].map(x => x.id || x.src).join(', '));
     await w.switchTab(tab);
     const ym = String(u.tanggal_laporan_str || '').slice(0, 7), sel = w.document.getElementById(tab + 'Month');
     if (sel && ym && sel.value !== ym && [...sel.options].some(o => o.value === ym)) { sel.value = ym; await w.ensureMonthLoaded(ym); }
