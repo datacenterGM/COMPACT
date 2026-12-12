@@ -674,7 +674,7 @@ function render() {
       '<td class="ctr">' + L[0] + '</td><td class="ctr">' + L[1] + korB + '</td><td class="num">' + L[2] + '</td>' +
       '<td class="ctr">' + L[3] + '</td><td>' + L[4] + '' + '</td><td>' + L[5] + '</td>' +
       '<td class="ctr">' + L[6] + '</td><td class="ctr">' + L[7] + '</td>' + odCell(r, showOD) +
-      '<td class="ctr"><span class="st ' + stc + '"' + (r.ketUM !== undefined ? ' title="Tertulis di UM (kolom KET)"' : r.lunasMan ? ' title="Dilunasi manual di CEK"' : '') + '>' + esc(stT) + '</span></td><td class="ctr tgl">' + tglUMList(r).map(esc).join('<br>') + '</td><td class="num tgl">' + nomList(r).join('<br>') + '</td><td class="ket">' + ket + '</td></tr>';
+      '<td class="ctr"><span class="st ' + stc + '"' + (r.ketUM !== undefined ? ' title="Tertulis di UM (kolom KET)"' : r.lunasMan ? ' title="Dilunasi manual di CEK"' : '') + '>' + esc(stT) + '</span></td><td class="ctr tgl">' + tglUMList(r).map(esc).join('<br>') + '</td><td class="num tgl">' + nomList(r).join('<br>') + '</td><td class="ket">' + ket + ((r.um && r.um.length) ? '<br><button type="button" class="btn goum" data-go="' + (st + k) + '" title="Buka tab UM dan cari data uang masuk faktur ini">🔍 Lihat data UM</button>' : '') + '</td></tr>';
   }).join('');
   { const tf = $('tb').querySelector('tfoot'), tv = VIEW.filter(r => !r.orph), tot = tv.reduce((t, r) => t + (Number(r.total) || 0), 0), nomTot = VIEW.reduce((t, r) => t + (r.um || []).reduce((x, u) => x + (Number(u.total_bayar) || 0), 0), 0);
     tf.innerHTML = VIEW.length ? '<tr><td class="ctr" colspan="2">TOTAL (' + fmt(tv.length) + ' faktur' + (pages > 1 ? ', semua halaman' : '') + ')</td><td class="num">' + fmt(Math.round(tot)) + '</td><td colspan="' + (nc - 5) + '"></td><td class="num">' + fmt(Math.round(nomTot)) + '</td><td></td></tr>' : ''; }
@@ -753,16 +753,42 @@ function openModal(i) {
     r.um.slice().sort((a, b) => (a.tanggal_laporan_str || '').localeCompare(b.tanggal_laporan_str || '')).map(u =>
       '<tr><td>' + dmy(u.tanggal_laporan_str) + '</td><td>' + (u.section === 'PIUTANG' ? 'Piutang Tempo' : 'Cash Dropping') + '</td><td>' + esc(u.no_faktur) + '</td><td>' + esc(u.nama_toko) + '</td><td>' + esc(u.alamat) + '</td><td>' + esc(u.sales) + '</td><td>' + pnm(u) + '</td><td style="text-align:right">' + fmt(u.total_bayar) + '</td><td>' + esc(u.status) + '</td></tr>').join('') +
     '</tbody></table><h4>Catatan saya</h4><textarea id="mNote" placeholder="' + (isTi ? 'Mis. sudah dicek manual, pelanggan sudah bayar / transfer tanggal …' : 'Mis. sudah dicek, memang nama toko berbeda…') + '">' + esc(r.lunasMan ? (r.lunasMan.note || '') : (r.manual ? (r.manual.note || '') : '')) + '</textarea>';
-  $('mFoot').innerHTML = '<button type="button" class="btn" data-m="x">Tutup</button>' +
+  $('mFoot').innerHTML = '<button type="button" class="btn" data-m="x">Tutup</button>' + (r.um && r.um.length ? '<button type="button" class="btn" data-m="goum">🔍 Lihat data UM</button>' : '') +
     (r.lunasMan ? '<button type="button" class="btn" data-m="lsave">💾 Simpan Catatan</button><button type="button" class="btn warn" data-m="lundo">↺ Kembalikan ke Titip</button>'
       : (r.cat === 'TITIP' || r.cat === 'NONE') ? '<button type="button" class="btn ok" data-m="lok">✓ Pindahkan ke Lunas / Sesuai</button>' : '') +
     (isTi && r.cat !== 'DIFF' ? '' : r.manual ? '<button type="button" class="btn warn" data-m="undo">↺ Kembalikan ke Ada Beda Data</button>' : '<button type="button" class="btn ok" data-m="ok">✓ Pindahkan ke Sesuai</button>');
   $('ov').classList.add('show');
 }
+/* Buka tab UM (halaman induk), pilih tab Piutang/Cash Dropping + bulan, lalu cari No Faktur uang masuknya */
+async function goUM(r) {
+  const u = r && r.um && r.um.slice().sort((a, b) => (a.tanggal_laporan_str || '').localeCompare(b.tanggal_laporan_str || ''))[0];
+  if (!u) return;
+  const tab = u.section === 'PIUTANG' ? 'piutang' : 'dropping', Tab = tab === 'piutang' ? 'Piutang' : 'Dropping';
+  const key = String(u.no_faktur || r.faktur || '');
+  try {
+    const P = window.parent;
+    const nav = [...P.document.querySelectorAll('button,a')].find(b => (b.textContent || '').trim() === 'UM');
+    if (nav) nav.click();
+    if (P.ensureFrame) await P.ensureFrame('uangmasuk');
+    const w = P.document.getElementById('frame-uangmasuk').contentWindow;
+    await w.switchTab(tab);
+    const ym = String(u.tanggal_laporan_str || '').slice(0, 7), sel = w.document.getElementById(tab + 'Month');
+    if (sel && ym && sel.value !== ym && [...sel.options].some(o => o.value === ym)) { sel.value = ym; await w.ensureMonthLoaded(ym); }
+    const ds = w.document.getElementById(tab + 'Date'); if (ds) ds.value = 'all';
+    try { w.eval('pagState.' + tab + '.page = 1'); } catch (e) {}
+    const inp = w.document.getElementById('search' + Tab);
+    inp.value = key; inp.dispatchEvent(new Event('input', { bubbles: true }));
+    setTimeout(() => { try { w['render' + Tab + 'Tab'](); } catch (e) {} }, 400);
+  } catch (e) {
+    try { navigator.clipboard.writeText(key); } catch (x) {}
+    alert('Tidak bisa membuka tab UM otomatis (' + e.message + ').\nNo Faktur ' + key + ' disalin — buka tab UM › ' + (tab === 'piutang' ? 'Piutang Tempo' : 'Cash Dropping') + ' lalu cari.');
+  }
+}
 function closeModal() { $('ov').classList.remove('show'); cur = null; }
 async function modalAct(a) {
   if (a === 'x') return closeModal();
   if (!cur) return;
+  if (a === 'goum') { const r = cur; closeModal(); return goUM(r); }
   const note = ($('mNote').value || '').trim();
   if (a === 'lok' || a === 'lsave') LUNAS_MAN[cur.fk] = { at: (LUNAS_MAN[cur.fk] || {}).at || Date.now(), note, paid: cur.paid || 0, total: cur.total };
   else if (a === 'lundo') delete LUNAS_MAN[cur.fk];
@@ -774,7 +800,7 @@ async function modalAct(a) {
 $('mX').addEventListener('click', closeModal);
 $('ov').addEventListener('click', e => { if (e.target.id === 'ov') return closeModal(); const b = e.target.closest('[data-m]'); if (b) modalAct(b.dataset.m); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
-$('tb').addEventListener('click', e => { if (e.target.closest('a.go')) return; const tr = e.target.closest('tr[data-i]'); if (tr) openModal(+tr.dataset.i); });
+$('tb').addEventListener('click', e => { const g = e.target.closest('.goum'); if (g) { e.stopPropagation(); goUM(VIEW[+g.dataset.go]); return; } if (e.target.closest('a.go')) return; const tr = e.target.closest('tr[data-i]'); if (tr) openModal(+tr.dataset.i); });
 
 /* ===== Simpan Excel siap cetak (ExcelJS): judul, filter, tanggal simpan, A4 landscape, header berulang, nomor halaman ===== */
 function buildPrintWorkbook(EJ, o) {
