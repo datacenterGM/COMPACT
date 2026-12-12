@@ -541,8 +541,9 @@ function evaluate(rec, S) {
   const U = umProds(um);
   const extra = [...U].filter(p => !S.has(p)), miss = (rec.status === 'LUNAS' && !rec.lunasMan) ? [...S].filter(p => !U.has(p)) : [];
   const pn = p => p === 'MINYAK' ? 'Minyak' : 'Rupa Rupa';
-  if (extra.length) issues.push('Produk: faktur ' + rec.prod + ', uang masuk tercatat di kolom ' + extra.map(pn).join(' + '));
-  if (miss.length) issues.push('Produk ' + miss.map(pn).join(' + ') + ' tidak tercatat di uang masuk');
+  if (extra.length && miss.length) issues.push('Produk beda: faktur ' + rec.prod + ', tetapi uang masuk dicatat di kolom ' + extra.map(pn).join(' + '));
+  else if (extra.length) issues.push('Produk: faktur ' + rec.prod + ', uang masuk tercatat di kolom ' + extra.map(pn).join(' + '));
+  else if (miss.length) issues.push('Produk ' + miss.map(pn).join(' + ') + ' tidak tercatat di uang masuk');
   const want = wantSec(rec.pay);
   if (want) {
     const wrong = um.filter(r => r.section && r.section !== want);
