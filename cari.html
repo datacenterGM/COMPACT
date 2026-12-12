@@ -172,7 +172,7 @@
     @media (min-width: 701px) {
       table.grid.grid-um { min-width: 956px; }
       table.grid.grid-um th, table.grid.grid-um td { padding: 6px 4px; }
-      table.grid.grid-pj { min-width: 862px; }
+      table.grid.grid-pj { min-width: 922px; }
       table.grid.grid-pj td.fk { white-space: nowrap; overflow-wrap: normal; }
     }
     table.grid.grid-um td.center .badge { white-space: nowrap; }
@@ -201,6 +201,14 @@
     .modal .num { text-align: right; white-space: nowrap; }
     .btn-reset { align-self: flex-end; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--muted); font-size: 0.78rem; cursor: pointer; }
     .btn-reset:hover { border-color: var(--accent); color: var(--text); }
+    .search-bar label.chk { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; height: 32px; margin: 0; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; font-size: .78rem; color: var(--text); text-transform: none; letter-spacing: 0; cursor: pointer; white-space: nowrap; }
+    .search-bar label.chk:has(input:checked) { border-color: var(--accent); background: var(--card2); }
+    td.fk .st { margin-left: 6px; }
+    .badge-belum { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    html[data-theme="dark"] .badge-belum { background: rgba(239,68,68,.22); color: #fca5a5; border-color: rgba(239,68,68,.45); }
+    #bodyPJ tr[data-fk] { cursor: pointer; }
+    table.grid tr.pick td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+    @media (max-width: 700px) { table.grid tr.pick { outline: 2px solid var(--accent); } table.grid tr.pick td { box-shadow: none; } }
     table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
     thead { position: sticky; top: 0; z-index: 2; }
     th {
@@ -355,6 +363,7 @@
         <label>Sales</label>
         <div class="msel big" id="qSales" title="Filter sales (bisa pilih lebih dari satu) — berlaku untuk Penjualan & Uang Masuk"><button type="button" class="msel-btn" id="qSalesBtn">Semua Sales</button><div class="msel-pop" id="qSalesPop"></div></div>
       </div>
+      <label class="chk" title="Tampilkan hanya faktur yang belum lunas (BELUM, TITIP, CEK)"><input type="checkbox" id="qDue" onchange="doSearch()"> Belum lunas saja</label>
       <button type="button" class="btn-search" id="btnCari" onclick="doSearch()">Cari</button>
       <button type="button" class="btn-reset" onclick="resetFilters()" title="Hapus filter kategori & sales">✕ Reset</button>
       <button type="button" class="btn-reset" id="btnXls" onclick="exportExcel()" title="Unduh hasil pencarian ke Excel (siap print, tanpa warna)">⬇ Excel</button>
@@ -381,7 +390,7 @@
         <div class="table-wrap">
           <table class="grid grid-pj">
             <colgroup>
-              <col style="width:74px"><col style="width:170px"><col style="width:100px"><col style="width:82px">
+              <col style="width:74px"><col style="width:230px"><col style="width:100px"><col style="width:82px">
               <col style="width:150px"><col style="width:140px"><col style="width:62px"><col style="width:84px">
             </colgroup>
             <thead>
@@ -925,7 +934,7 @@
     const renderUMMonths = keys => umMulti.render(keys);
     const catMulti = makeMonthMulti('qCat', x => x, 'Semua Kategori', false), salesMulti = makeMonthMulti('qSales', x => x, 'Semua Sales', false);
     const catSel = catMulti.sel, salesSel = salesMulti.sel;
-    function resetFilters() { catSel.clear(); salesSel.clear(); updateStatus(); doSearch(); }
+    function resetFilters() { document.getElementById('qDue').checked = false; catSel.clear(); salesSel.clear(); updateStatus(); doSearch(); }
 
     /* tabel dibuat memanjang sampai dasar layar */
     function fitTables() {
@@ -1051,6 +1060,7 @@
               { h: 'Alamat', w: 26, v: r => r.alamat, left: true },
               { h: 'Sales', w: 9, v: r => r.sales },
               { h: 'Pembayaran', w: 12, v: r => r.bayar },
+              { h: 'Status', w: 9, v: r => r.status },
               { h: 'Cek', w: 6, v: r => '' }
             ], expPJ, 3,
             { label: 'TOTAL (' + expPJ.length + ' faktur)', vals: { 3: sum } });
@@ -1114,6 +1124,60 @@
       if (!x || !y) return true;
       return x === y || x.includes(y) || y.includes(x);
     }
+    /* status bayar per faktur, dihitung dari SEMUA bulan Uang Masuk (tidak terpengaruh filter) */
+    function payStatus() {
+      const um = new Map();
+      umRows.forEach(r => {
+        const k = String(r.faktur || '').trim().toUpperCase();
+        if (k) { if (!um.has(k)) um.set(k, []); um.get(k).push(r); }
+      });
+      const out = new Map();
+      if (!umRows.length) return out;
+      pjRows.forEach(r => {
+        const k = String(r['No. Faktur'] || '').trim().toUpperCase();
+        if (!k || out.has(k)) return;
+        const all = um.get(k) || [];
+        /* baris dengan nama toko lain (kemungkinan salah ketik nomor) tidak dihitung; Dropping boleh beda nama */
+        const ok = all.filter(u => u.section === 'DROPPING' || sameStore(u.toko, r.Customer));
+        const total = r._totalFaktur || 0;
+        const paid = ok.reduce((t, u) => t + (u.mCash || 0) + (u.mTf || 0) + (u.rCash || 0) + (u.rTf || 0), 0);
+        const lunas = ok.some(u => String(u.ket || '').toUpperCase().includes('LUNAS')) || (ok.length > 0 && total > 0 && paid >= total - 1);
+        const s = lunas ? 'LUNAS' : ok.length ? 'TITIP' : all.length ? 'CEK' : 'BELUM';
+        const tip = s === 'BELUM' ? 'Nomor faktur ini belum ada di Uang Masuk'
+          : s === 'CEK' ? 'Nomor faktur ada di Uang Masuk, tapi nama tokonya beda'
+          : 'Masuk: ' + fmt(paid) + ' dari ' + fmt(total);
+        out.set(k, { s, tip });
+      });
+      return out;
+    }
+    const ST_CLASS = { LUNAS: 'badge-lunas', TITIP: 'badge-titip', CEK: 'badge-titip', BELUM: 'badge-belum' };
+    const stBadge = x => x ? `<span class="badge st ${ST_CLASS[x.s]}" title="${esc(x.tip)}">${x.s}</span>` : '';
+
+    /* klik baris Penjualan -> sorot pembayarannya di tabel Uang Masuk */
+    document.getElementById('bodyPJ').addEventListener('click', e => {
+      if (e.target.closest('a, td.pcell')) return;
+      const tr = e.target.closest('tr[data-fk]'); if (!tr) return;
+      document.querySelectorAll('tr.pick').forEach(t => t.classList.remove('pick'));
+      tr.classList.add('pick');
+      const k = tr.dataset.fk; if (!k) return;
+      const hits = [...document.querySelectorAll('#bodyUM tr[data-fk]')].filter(t => t.dataset.fk === k);
+      if (!hits.length) {
+        const other = umRows.filter(r => String(r.faktur || '').trim().toUpperCase() === k);
+        if (other.length) toast('Pembayaran ada (tgl ' + other.map(r => r.tgl).join(', ') + '), tapi tersembunyi oleh filter bulan / sales Uang Masuk.');
+        else toast('Faktur ini belum ada di Uang Masuk.');
+        return;
+      }
+      hits.forEach(t => t.classList.add('pick'));
+      const wrap = hits[0].closest('.table-wrap');
+      if (window.innerWidth <= 700) hits[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      else {
+        const head = wrap.querySelector('thead').offsetHeight;
+        wrap.scrollTop += hits[0].getBoundingClientRect().top - wrap.getBoundingClientRect().top - head - 8;
+        const box = wrap.getBoundingClientRect();
+        if (box.top > window.innerHeight - 100 || box.bottom < 100) wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+
     let expPJ = [], expUM = [];   /* data yang sedang tampil, dipakai untuk unduh Excel */
     function doSearchCore() {
       expPJ = []; expUM = [];
@@ -1123,7 +1187,11 @@
       const monthUMs = [...umMonthSel].sort();
       const monthUM = monthUMs.length ? monthUMs[monthUMs.length - 1] : ''; /* bulan terbaru dipakai sbg petunjuk tahun */   /* bulan tanggal uang masuk (bisa beda, mis. jual Agustus bayar September) */
 
-      if (!q && !monthPJ && !monthUM && !catSel.size && !salesSel.size) {
+      const onlyDue = document.getElementById('qDue').checked && umRows.length > 0;
+      if (document.getElementById('qDue').checked && !umRows.length) toast('Data Uang Masuk belum ada, status bayar tidak bisa dihitung.', 'err');
+      const status = payStatus();
+
+      if (!q && !monthPJ && !monthUM && !catSel.size && !salesSel.size && !onlyDue) {
         document.getElementById('hintBox').style.display = 'block';
         document.getElementById('panels').style.display = 'none';
         return;
@@ -1144,6 +1212,10 @@
         }
         if (catSel.size && !catSel.has(r._cat)) return false;
         if (salesSel.size && !salesSel.has(skey(r.Sales))) return false;
+        if (onlyDue) {
+          const x = status.get(String(r['No. Faktur'] || '').trim().toUpperCase());
+          if (!x || x.s === 'LUNAS') return false;
+        }
         if (!q) return true;
         const blob = norm([r.Customer, r.Alamat, r['No. Faktur'], r.Sales, r.Produk].join(' '));
         return blob.includes(q);
@@ -1195,7 +1267,7 @@
             .filter(c => cats.has(c[0])).map(c => `<span class="pbadge ${c[2]}">${c[1]}</span>`).join(' ');
           return `<tr data-fk="${esc(k)}" data-ik="${esc(gk)}">
             <td class="center" data-label="Tanggal">${esc(r.Tanggal)}</td>
-            <td class="fk" data-label="No. Faktur"><span class="v">${esc(r['No. Faktur'])}${k ? `<a class="go" href="${pjumUrl(String(r['No. Faktur']).trim())}" title="Lihat faktur ini di PJvsUM">▲</a>` : ''}</span></td>
+            <td class="fk" data-label="No. Faktur"><span class="v">${esc(r['No. Faktur'])}${k ? `<a class="go" href="${pjumUrl(String(r['No. Faktur']).trim())}" title="Lihat faktur ini di PJvsUM">▲</a>` : ''}${stBadge(status.get(k))}</span></td>
             <td class="pcell" data-label="Produk" title="Klik untuk lihat detail produk"><span class="v">${badges}</span></td>
             <td class="num" data-label="Total Faktur">${fmt(totG(g))}</td>
             <td data-label="Customer">${esc(r.Customer)}</td>
@@ -1215,6 +1287,7 @@
           return {
             tgl: r.Tanggal || '', fk: g.k ? String(r['No. Faktur']).trim() : '',
             produk: [['MINYAK FITRI', 'FITRI'], ['RUPA RUPA', 'RUPA RUPA']].filter(c => cats.has(c[0])).map(c => c[1]).join(' + '),
+            status: status.has(g.k) ? status.get(g.k).s : '',
             total: totG(g), cust: r.Customer || '', alamat: r.Alamat || '', sales: r.Sales || '', bayar: r.Pembayaran || ''
           };
         });
@@ -1242,6 +1315,7 @@
           if (!monthUMs.includes(mk)) return false;
         }
         if (salesSel.size && !salesSel.has(skey(r.sales))) return false;
+        if (onlyDue) return pjFkSet.has(String(r.faktur || '').trim().toUpperCase());
         if (!q) return true;
         const blob = norm([r.toko, r.alamat, r.faktur, r.sales, r.ket, r.section, r.tglFaktur].join(' '));
         if (blob.includes(q)) return true;
