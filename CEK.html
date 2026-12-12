@@ -781,7 +781,9 @@ async function goUM(r) {
     if (typeof w.switchTab === 'function') await w.switchTab(tab);
     else { const tb = w.document.querySelector('.tab[data-tab="' + tab + '"]'); if (!tb) throw new Error('tombol tab UM tidak ada; ' + diag()); tb.click(); await sleep(300); }
     const ym = String(u.tanggal_laporan_str || '').slice(0, 7), sel = w.document.getElementById(tab + 'Month');
-    if (sel && ym && sel.value !== ym && [...sel.options].some(o => o.value === ym)) { sel.value = ym; await w.ensureMonthLoaded(ym); }
+    /* daftar bulan di UM terisi belakangan (dari penyimpanan) -> tunggu sampai bulan yang dicari ada, maks ~8 detik */
+    for (let n = 0; sel && ym && n < 80 && ![...sel.options].some(o => o.value === ym); n++) await sleep(100);
+    if (sel && ym && [...sel.options].some(o => o.value === ym)) { sel.value = ym; try { await w.ensureMonthLoaded(ym); } catch (e) {} sel.dispatchEvent(new Event('change', { bubbles: true })); await sleep(300); }
     const ds = w.document.getElementById(tab + 'Date'); if (ds) ds.value = 'all';
     try { w.eval('pagState.' + tab + '.page = 1'); } catch (e) {}
     const inp = w.document.getElementById('search' + Tab);
