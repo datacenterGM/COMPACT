@@ -379,7 +379,7 @@
       <div class="panel pj">
         <div class="panel-head">
           <h2>Data Penjualan</h2>
-          <span class="panel-right"><div class="msel" id="qMonthPJ" title="Filter bulan tanggal faktur penjualan (bisa pilih lebih dari satu)"><button type="button" class="msel-btn" id="qMonthPJBtn">Semua Bulan</button><div class="msel-pop" id="qMonthPJPop"></div></div><span class="panel-meta" id="metaPJ">—</span></span>
+          <span class="panel-right"><select class="mfilter" id="qPay" onchange="doSearch()" title="Jenis pembayaran (hanya tabel Penjualan)"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><div class="msel" id="qMonthPJ" title="Filter bulan tanggal faktur penjualan (bisa pilih lebih dari satu)"><button type="button" class="msel-btn" id="qMonthPJBtn">Semua Bulan</button><div class="msel-pop" id="qMonthPJPop"></div></div><span class="panel-meta" id="metaPJ">—</span></span>
         </div>
         <div class="table-wrap">
           <table class="grid grid-pj">
@@ -928,7 +928,7 @@
     const renderUMMonths = keys => umMulti.render(keys);
     const catMulti = makeMonthMulti('qCat', x => x, 'Semua Kategori', false), salesMulti = makeMonthMulti('qSales', x => x, 'Semua Sales', false);
     const catSel = catMulti.sel, salesSel = salesMulti.sel;
-    function resetFilters() { catSel.clear(); salesSel.clear(); updateStatus(); doSearch(); }
+    function resetFilters() { document.getElementById('qPay').value = ''; catSel.clear(); salesSel.clear(); updateStatus(); doSearch(); }
 
     /* tabel dibuat memanjang sampai dasar layar */
     function fitTables() {
@@ -1044,7 +1044,7 @@
         if (expPJ.length) {
           const sum = expPJ.reduce((t, r) => t + (r.total || 0), 0);
           makeSheet('Penjualan', 'DATA PENJUALAN' + (q ? ' — ' + q : ''),
-            'Bulan: ' + bPJ + '  |  ' + expPJ.length + ' faktur',
+            'Bulan: ' + bPJ + '  |  Bayar: ' + (document.getElementById('qPay').value || 'Semua') + '  |  ' + expPJ.length + ' faktur',
             [
               { h: 'Tanggal', w: 11, v: r => r.tgl },
               { h: 'No. Faktur', w: 19, v: r => r.fk, bold: true, text: true },
@@ -1173,7 +1173,8 @@
       const monthUMs = [...umMonthSel].sort();
       const monthUM = monthUMs.length ? monthUMs[monthUMs.length - 1] : ''; /* bulan terbaru dipakai sbg petunjuk tahun */   /* bulan tanggal uang masuk (bisa beda, mis. jual Agustus bayar September) */
 
-      if (!q && !monthPJ && !monthUM && !catSel.size && !salesSel.size) {
+      const pay = document.getElementById('qPay').value;   /* hanya menyaring Penjualan; Uang Masuk tetap semua */
+      if (!pay && !q && !monthPJ && !monthUM && !catSel.size && !salesSel.size) {
         document.getElementById('hintBox').style.display = 'block';
         document.getElementById('panels').style.display = 'none';
         return;
@@ -1187,7 +1188,7 @@
       const yearHintUM = (monthUM || monthPJ) ? (monthUM || monthPJ).slice(0, 4) : '';
 
       // --- Penjualan ---
-      let pjHit = pjRows.filter(r => {
+      const pjAll = pjRows.filter(r => {
         if (monthPJs.length) {
           const mk = monthKeyFromDate(r.Tanggal);
           if (!monthPJs.includes(mk)) return false;
@@ -1198,6 +1199,7 @@
         const blob = norm([r.Customer, r.Alamat, r['No. Faktur'], r.Sales, r.Produk].join(' '));
         return blob.includes(q);
       });
+      const pjHit = pay ? pjAll.filter(r => String(r.Pembayaran || '').trim().toUpperCase() === pay) : pjAll.slice();
       // Urut: tanggal termuda (terbaru) di atas
       pjHit.sort((a, b) => {
         const ka = sortKeyDate(a.Tanggal, yearHintPJ);
@@ -1276,7 +1278,7 @@
 
       // --- Uang Masuk ---
       /* faktur yang tampil di tabel penjualan: baris UM dengan faktur sama ikut tampil walau nama toko/alamat di UM berbeda (mis. Cash Dropping) */
-      const pjFkSet = new Set(pjHit.map(r => String(r['No. Faktur'] || '').trim().toUpperCase()).filter(Boolean));
+      const pjFkSet = new Set(pjAll.map(r => String(r['No. Faktur'] || '').trim().toUpperCase()).filter(Boolean));
       pjNameByFk = new Map();
       pjHit.forEach(r => { const k = String(r['No. Faktur'] || '').trim().toUpperCase(); if (k && !pjNameByFk.has(k)) pjNameByFk.set(k, String(r.Customer || '')); });
       let umHit = umRows.filter(r => {
