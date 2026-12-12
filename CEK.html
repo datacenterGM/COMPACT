@@ -771,16 +771,15 @@ async function goUM(r) {
     const nav = [...P.document.querySelectorAll('button,a')].find(b => (b.textContent || '').trim() === 'UM');
     if (nav) nav.click();
     try { if (P.ensureFrame) await P.ensureFrame('uangmasuk'); } catch (e) {}
-    /* cari iframe UM: id frame-uangmasuk, atau iframe lain yang id/src-nya menunjuk UM; tunggu sampai siap (maks ~8 detik) */
-    const findUM = () => {
-      const fr = [...P.document.querySelectorAll('iframe')];
-      const f = fr.find(x => x.id === 'frame-uangmasuk') || fr.find(x => /uangmasuk|(^|[\/_-])um(\.html|$)/i.test((x.id || '') + ' ' + (x.getAttribute('src') || x.src || '')));
-      try { const cw = f && f.contentWindow; return cw && typeof cw.switchTab === 'function' && cw.document.getElementById('search' + Tab) ? cw : null; } catch (e) { return null; }
-    };
-    let w = findUM();
-    for (let n = 0; !w && n < 80; n++) { await sleep(100); w = findUM(); }
-    if (!w) throw new Error('frame UM tidak ditemukan; iframe: ' + [...P.document.querySelectorAll('iframe')].map(x => x.id || x.src).join(', '));
-    await w.switchTab(tab);
+    /* cari iframe UM (id kosong di halaman induk, jadi dikenali dari src UM.html); tunggu sampai dokumennya siap (maks ~10 detik) */
+    const frUM = () => { const fr = [...P.document.querySelectorAll('iframe')]; return fr.find(x => x.id === 'frame-uangmasuk') || fr.find(x => /(^|[\/_-])UM\.html/i.test(x.getAttribute('src') || x.src || '')) || fr.find(x => /uangmasuk/i.test(x.id || '')); };
+    const diag = () => { const f = frUM(); let d = f ? 'frame ada' : 'frame tidak ada'; try { const cw = f.contentWindow; d += ', readyState=' + cw.document.readyState + ', switchTab=' + typeof cw.switchTab + ', kolom cari=' + !!cw.document.getElementById('search' + Tab) + ', url=' + cw.location.href; } catch (e) { d += ', akses: ' + e.message; } return d; };
+    const ready = () => { try { const cw = frUM().contentWindow; return cw.document.readyState === 'complete' && cw.document.getElementById('search' + Tab) ? cw : null; } catch (e) { return null; } };
+    let w = ready();
+    for (let n = 0; !w && n < 100; n++) { await sleep(100); w = ready(); }
+    if (!w) throw new Error(diag());
+    if (typeof w.switchTab === 'function') await w.switchTab(tab);
+    else { const tb = w.document.querySelector('.tab[data-tab="' + tab + '"]'); if (!tb) throw new Error('tombol tab UM tidak ada; ' + diag()); tb.click(); await sleep(300); }
     const ym = String(u.tanggal_laporan_str || '').slice(0, 7), sel = w.document.getElementById(tab + 'Month');
     if (sel && ym && sel.value !== ym && [...sel.options].some(o => o.value === ym)) { sel.value = ym; await w.ensureMonthLoaded(ym); }
     const ds = w.document.getElementById(tab + 'Date'); if (ds) ds.value = 'all';
