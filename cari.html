@@ -1195,7 +1195,7 @@
             .filter(c => cats.has(c[0])).map(c => `<span class="pbadge ${c[2]}">${c[1]}</span>`).join(' ');
           return `<tr data-fk="${esc(k)}" data-ik="${esc(gk)}">
             <td class="center" data-label="Tanggal">${esc(r.Tanggal)}</td>
-            <td class="fk" data-label="No. Faktur"><span class="v">${esc(r['No. Faktur'])}${k ? `<a class="go" href="${cekUrl(String(r['No. Faktur']).trim(), '')}" title="Cek faktur ini di CEK">▲</a>` : ''}</span></td>
+            <td class="fk" data-label="No. Faktur"><span class="v">${esc(r['No. Faktur'])}${k ? `<a class="go" href="${pjumUrl(String(r['No. Faktur']).trim())}" title="Lihat faktur ini di PJvsUM">▲</a>` : ''}</span></td>
             <td class="pcell" data-label="Produk" title="Klik untuk lihat detail produk"><span class="v">${badges}</span></td>
             <td class="num" data-label="Total Faktur">${fmt(totG(g))}</td>
             <td data-label="Customer">${esc(r.Customer)}</td>
@@ -1335,7 +1335,7 @@
     document.getElementById('pjModal').addEventListener('click', e => { if (e.target.id === 'pjModal') closeFaktur(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeFaktur(); });
 
-    const cekUrl = (q, bulan) => 'CEK.html?q=' + encodeURIComponent(q || '') + (bulan ? '&bulan=' + encodeURIComponent(bulan) : '');
+    const pjumUrl = q => 'PJvsUM.html?q=' + encodeURIComponent(q || '');
 
     // Enter di kotak cari
     document.getElementById('qToko').addEventListener('keydown', e => {

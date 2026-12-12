@@ -1550,8 +1550,21 @@ window.getCrosscheckSnapshot = function () {
   return out;
 };
 
+/* dibuka dari ▲ di CARI: PJvsUM.html?q=NOFAKTUR -> pilih Cash/Tempo, semua bulan, lalu cari faktur itu */
+function applyLink() {
+  const q = (new URLSearchParams(location.search).get('q') || '').trim();
+  if (!q || !loaded) return;
+  const k = fkey({ 'No. Faktur': q });
+  const r = allData.find(x => fkey(x) === k);
+  if (r) $('fPay').value = isTempo(r) ? 'TEMPO' : 'CASH';
+  $('fBasis').value = 'FAKTUR';
+  monthSel.clear(); renderMonthUI();
+  $('fQ').value = q;
+  syncBasis(); populateSales(); refilter();
+}
+
 syncBasis();
-reloadAll();
+reloadAll().then(applyLink);
 </script>
 </body>
 </html>
