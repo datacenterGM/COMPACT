@@ -429,7 +429,7 @@ function build() {
       const exact = r.fk === o.k;
       if (lockExact && !exact) return;
       if (!exact && LUNAS_MAN[r.fk]) return;                 /* faktur sudah dilunasi manual: tidak menerima uang masuk lain */
-      if (d0 === d0 && r._d === r._d && d0 < r._d - 3) return;          /* uang masuk jauh sebelum faktur: bukan pasangannya */
+      if (d0 === d0 && r._d === r._d && d0 < r._d) return;              /* uang masuk SEBELUM tanggal faktur: mustahil membayar faktur ini, bukan pasangannya */
       if (o.paid > r.total + 1) return;                      /* uang masuk tidak boleh melebihi total faktur */
       const rk = norm(r.fk), dk = exact ? 0 : ((kn.length >= 4 && rk.length >= 4 && Math.abs(kn.length - rk.length) <= 2) ? lev(kn, rk) : 99);
       const amt = (Math.abs(o.paid - r.total) <= 1) || (tg > 0 && Math.abs(tg - r.total) <= 1);
