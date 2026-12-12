@@ -423,7 +423,8 @@ function build() {
     /* No Faktur yang sama persis dipercaya bila tokonya cocok & tagihannya = total faktur: UM tsb TIDAK dipindah ke faktur lain
        (mis. input ganda / kelebihan bayar tetap ditandai di fakturnya sendiri, bukan disembunyikan sebagai cicilan faktur lain) */
     const exCu = ex ? textCmp(ex.customer, toko) : null;
-    const lockExact = !!ex && (exCu === 'OK' || exCu === 'NEAR') && !(tg > 0 && Math.abs(tg - ex.total) > 1);
+    const prodSama = U.size === 0 || [...U].every(p => ex && ex.S.has(p));   /* kunci no faktur hanya bila produk UM juga cocok dengan faktur */
+    const lockExact = !!ex && (exCu === 'OK' || exCu === 'NEAR') && prodSama && !(tg > 0 && Math.abs(tg - ex.total) > 1);
     pool.forEach(r => {
       const exact = r.fk === o.k;
       if (lockExact && !exact) return;
