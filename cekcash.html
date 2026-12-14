@@ -106,7 +106,14 @@
 #tab-cekcash .cr-scroll { height: calc(100vh - 290px); min-height: 260px; }
 #tab-cekcash .pt-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; padding: 10px 16px; border-top: 2px solid var(--cr-line); background: var(--cr-head); font-size: .82rem; font-weight: 700; color: var(--cr-text); }
 #tab-cekcash .pt-foot:empty { display: none; }
-#tab-cekcash .pt-foot .pt-fs { margin-left: auto; color: #b91c1c; }
+#tab-cekcash .pt-foot .pt-fs { margin-left: auto; color: #b91c1c; cursor: pointer; border-bottom: 1px dotted currentColor; user-select: none; }
+#tab-cekcash .pt-foot .pt-fs:hover { filter: brightness(1.15); border-bottom-style: solid; }
+#tab-cekcash .pt-sl-tot td { font-weight: 800; background: var(--cr-head) !important; }
+#tab-cekcash .pt-sl-m { color: #b91c1c; font-weight: 800; }
+#tab-cekcash .pt-sl-p { color: #7e22ce; font-weight: 800; }
+:root[data-theme="dark"] #tab-cekcash .pt-sl-m { color: #f87171; }
+:root[data-theme="dark"] #tab-cekcash .pt-sl-p { color: #c084fc; }
+#tab-cekcash .pt-sl-n { font-size: .76rem; color: var(--cr-mute); margin: 6px 2px 0; }
 :root[data-theme="dark"] #tab-cekcash .pt-foot .pt-fs { color: #f87171; }
 #tab-cekcash .cc-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 #tab-cekcash table.cc-tbl { width: max-content; min-width: 100%; }
@@ -567,7 +574,7 @@ async function ccLoadAll() {
     if (rows.length > lim) h += '<tr><td colspan="16" class="c"><button type="button" class="cr-more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button></td></tr>';
     h += '</tbody></table>';
     $('ccFoot').innerHTML = '<span>TOTAL <b>' + nF + '</b> FAKTUR</span><span>Total Faktur: <b>' + rp(tF) + '</b></span><span>Total Uang Masuk: <b>' + rp(tU) + '</b></span>' +
-      (S.TANPA[0] ? '<span>Uang masuk tanpa faktur: <b>' + rp(S.TANPA[2]) + '</b></span>' : '') + '<span class="pt-fs">BELUM MASUK / SELISIH: <b>' + rp(tF - tU) + '</b></span>';
+      (S.TANPA[0] ? '<span>Uang masuk tanpa faktur: <b>' + rp(S.TANPA[2]) + '</b></span>' : '') + '<span class="pt-fs" id="ccSel" role="button" tabindex="0" title="Klik untuk lihat rincian faktur yang selisih">BELUM MASUK / SELISIH: <b>' + rp(tF - tU) + '</b> ▸</span>';
     bar.innerHTML = h; bar.scrollTop = keep;
   }
 
@@ -642,6 +649,48 @@ async function ccLoadAll() {
     h += '<div style="height:14px"></div>';
     $('ccMb').innerHTML = h; $('ccMd').classList.add('on'); $('ccMb').scrollTop = 0;
   }
+  /* ===== RINCIAN SELISIH (klik angka BELUM MASUK / SELISIH di footer) ===== */
+  function openSelisih() {
+    var rows = view || [], ST = { KURANG: 'Kurang', LEBIH: 'Lebih', BELUM: 'Belum ada uang masuk' };
+    var bad = [], cocokDiff = 0, tF = 0, tU = 0, orph = [];
+    rows.forEach(function (r) {
+      if (r.orphan) { orph.push(r); return; }
+      tF += r.total; tU += r.paid;
+      if (r.st === 'COCOK') cocokDiff += r.total - r.paid; else bad.push(r);
+    });
+    bad.sort(function (a, b) { return Math.abs(b.total - b.paid) - Math.abs(a.total - a.paid); });
+    var sum = bad.reduce(function (a, r) { return a + (r.total - r.paid); }, 0), mv = $('ccMon').value;
+    var h = '<div class="pt-mh"><h3>Rincian Selisih' + (mv ? ' — ' + pe(monLabel(mv)) : '') + '</h3><button type="button" id="ccMx" title="Tutup">✕</button></div>';
+    h += '<div class="pt-ms"><div class="pt-am"><div><span>Total Faktur</span><b>' + rp(tF) + '</b></div><div><span>Total Uang Masuk</span><b>' + rp(tU) + '</b></div><div class="rd"><span>Selisih (Faktur − Uang Masuk)</span><b>' + rp(tF - tU) + '</b></div><div><span>Faktur yang selisih</span><b>' + bad.length + '</b></div></div></div>';
+    if (!bad.length) {
+      h += '<div class="pt-ms"><div class="cr-empty" style="padding:22px">Tidak ada faktur yang selisih — semua cocok.</div></div>';
+    } else {
+      h += '<div class="pt-ms"><h4>FAKTUR YANG SELISIH (' + bad.length + ') — klik baris untuk detail</h4><div class="cr-scroll"><table class="pt-tbl cc-tbl"><thead><tr>' +
+        '<th class="cc-j">Tanggal</th><th class="cc-j">No. Faktur</th><th class="cc-j">Customer</th><th class="cc-j">Sales</th><th class="cc-j">Total Faktur</th>' +
+        '<th class="cc-u cc-sep">Uang Masuk</th><th class="cc-u">Selisih</th><th class="cc-u">Status</th><th class="cc-u">Ket</th></tr></thead><tbody>';
+      bad.forEach(function (r) {
+        var d = r.total - r.paid;
+        h += '<tr data-fk="' + pe(r.fk) + '" title="Klik untuk lihat detail"><td class="c">' + pe(r.tgl) + '</td><td class="c">' + pe(r.no) + '</td><td class="pt-cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td>' + pe(r.sales) + '</td>' +
+          '<td class="r">' + rp(r.total) + '</td><td class="r cc-sep">' + (r.paid ? rp(r.paid) : '') + '</td><td class="r ' + (d > 0 ? 'pt-sl-m' : 'pt-sl-p') + '">' + rp(d) + '</td>' +
+          '<td class="c">' + (ST[r.st] || r.st) + '</td><td class="pt-kt" title="' + pe(r.ket) + '">' + pe(r.ket) + '</td></tr>';
+      });
+      h += '<tr class="pt-sl-tot"><td colspan="4" class="r">TOTAL SELISIH</td><td class="r">' + rp(bad.reduce(function (a, r) { return a + r.total; }, 0)) + '</td><td class="r cc-sep">' + rp(bad.reduce(function (a, r) { return a + r.paid; }, 0)) + '</td><td class="r">' + rp(sum) + '</td><td colspan="2"></td></tr>';
+      h += '</tbody></table></div>';
+      h += '<div class="pt-sl-n">Selisih positif (merah) = uang masuk kurang / belum masuk. Selisih negatif (ungu) = uang masuk melebihi total faktur.' +
+        (Math.abs(cocokDiff) >= 0.5 ? ' Selisih kecil dari faktur berstatus Cocok (toleransi pembulatan): ' + rp(cocokDiff) + '.' : '') + '</div></div>';
+    }
+    if (orph.length) {
+      h += '<div class="pt-ms"><h4>UANG MASUK TANPA FAKTUR DI PENJUALAN (' + orph.length + ') — tidak dihitung di angka selisih</h4><div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Tgl Bayar</th><th>No. Faktur UM</th><th>Toko</th><th>Sales</th><th>Uang Masuk</th></tr></thead><tbody>' +
+        orph.map(function (r) { return '<tr data-fk="' + pe(r.fk) + '"><td class="c">' + pe(dmy(r.uTgl)) + '</td><td class="c cc-orph">' + pe(r.no) + '</td><td>' + pe(r.uToko) + '</td><td>' + pe(r.sales) + '</td><td class="r">' + rp(r.paid) + '</td></tr>'; }).join('') +
+        '</tbody></table></div></div>';
+    }
+    h += '<div style="height:14px"></div>';
+    $('ccMb').innerHTML = h; $('ccMd').classList.add('on'); $('ccMb').scrollTop = 0;
+  }
+  $('ccFoot').addEventListener('click', function (e) { if (e.target.closest('#ccSel')) openSelisih(); });
+  $('ccFoot').addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('#ccSel')) { e.preventDefault(); openSelisih(); } });
+  /* klik baris di dalam jendela rincian selisih -> buka detail faktur */
+  $('ccMb').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-fk]'); if (tr && !e.target.closest('[data-fix]')) openDetail(tr.getAttribute('data-fk')); });
   function closeDetail() { $('ccMd').classList.remove('on'); }
   $('ccBody').addEventListener('click', function (e) { if (e.target.closest('.cr-more')) return; var tr = e.target.closest('tr[data-fk]'); if (tr) openDetail(tr.getAttribute('data-fk')); });
   $('ccMd').addEventListener('click', function (e) {
