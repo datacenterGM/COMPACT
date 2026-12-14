@@ -143,6 +143,9 @@
 :root[data-theme="dark"] #tab-cekcash .cc-tbl td.pt-od-r { background: #7f1d1d; color: #fecaca; }
 #tab-cekcash .cc-tbl tr.cc-cocok td.cc-sep ~ td { background: rgba(34,197,94,.07); }
 #tab-cekcash .cc-tbl tr.cc-cocok td.cc-sep { background: rgba(34,197,94,.07); }
+#tab-cekcash .cc-tbl tr.cc-dicek td.cc-sep ~ td, #tab-cekcash .cc-tbl tr.cc-dicek td.cc-sep { background: rgba(34,197,94,.07); }
+#tab-cekcash .cc-tbl td.cc-dc { background: #c9e8cf; color: #14532d; font-weight: 700; }
+:root[data-theme="dark"] #tab-cekcash .cc-tbl td.cc-dc { background: #14351f; color: #86efac; }
 #tab-cekcash .pt-md { display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.5); align-items: center; justify-content: center; padding: 14px; }
 #tab-cekcash .pt-md.on { display: flex; }
 #tab-cekcash .pt-mb { width: min(940px, 100%); max-height: 92vh; overflow: auto; background: var(--cr-card); color: var(--cr-text); border: 1px solid var(--cr-line); border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
@@ -202,7 +205,7 @@
         <select id="ccKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA2">Rupa2</option><option value="CAMPUR">Campur</option></select>
       </label>
       <label class="cr-f">STATUS CEK
-        <select id="ccSt"><option value="">Semua</option><option value="MASALAH">⚠ Belum cocok (semua)</option><option value="BELUM">Belum ada uang masuk</option><option value="TANPA">No faktur tidak ada di Penjualan</option><option value="UBAH">↻ Berubah Cash → Tempo</option><option value="KURANG">Kurang</option><option value="LEBIH">Lebih</option><option value="COCOK">Cocok</option></select>
+        <select id="ccSt"><option value="">Semua</option><option value="MASALAH">⚠ Belum cocok (semua)</option><option value="BELUM">Belum ada uang masuk</option><option value="TANPA">No faktur tidak ada di Penjualan</option><option value="UBAH">↻ Berubah Cash → Tempo</option><option value="KURANG">Kurang</option><option value="LEBIH">Lebih</option><option value="COCOK">Cocok</option><option value="DICEK">✔ Sudah dicek &amp; lunas (PJvsUM)</option></select>
       </label>
       <button type="button" class="cr-btn" id="ccReset">✕ Reset</button>
       <button type="button" class="cr-btn" id="ccXls">⬇ Excel</button>
@@ -349,6 +352,9 @@ async function ccLoadAll() {
   var LIM = 300, lim = LIM, umAll = [], byFk = null, byFkSrc = null, byFkLen = -1, recs = [], view = [], monTouched = false, loaded = false, arCash = new Set();
   var LS_KEY = 'ccWasCash';
   var TOL = 1;
+  /* Tanda "sudah dicek & lunas" dari tab PJvsUM (disimpan di localStorage browser yang sama) */
+  var REV_KEY = 'pjum_review_v1';
+  function loadReviews() { try { return JSON.parse(localStorage.getItem(REV_KEY) || '{}') || {}; } catch (e) { return {}; } }
 
   function rp(n) { return (Number(n) || 0).toLocaleString('id-ID'); }
   function cell(n) { return n ? rp(n) : ''; }
@@ -438,7 +444,7 @@ async function ccLoadAll() {
 
   function compute() {
     build();
-    var wc = wasCashSet();
+    var wc = wasCashSet(), revs = loadReviews();
     var um = new Map();
     umAll.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).forEach(function (x) {
       var it = x.it, o = um.get(it.fk); if (!o) { o = { n: 0, minyak: 0, rupa: 0, tgl: '', no: '', toko: '', ket: '', tag: 0, rows: [], foreign: [] }; um.set(it.fk, o); }
@@ -466,6 +472,17 @@ async function ccLoadAll() {
       else if (Math.abs(diff) <= TOL) { st = 'COCOK'; ketTxt = 'COCOK — nominal sama dengan total faktur'; }
       else if (diff < 0) { st = 'KURANG'; ketTxt = 'KURANG Rp ' + rp(-diff) + (u.ket ? ' (' + u.ket + ')' : '') + ' — uang masuk lebih kecil dari faktur'; }
       else { st = 'LEBIH'; ketTxt = 'LEBIH Rp ' + rp(diff) + ' — uang masuk melebihi total faktur'; }
+      var dicek = null, stAsli = st, diffAsli = diff;
+      if (st !== 'COCOK') {
+        var rv = revs[fk];
+        if (rv && rv.st === 'lunas') {
+          var sg = String(rv.sig || '').split('|');
+          if (sg.length >= 2 && Number(sg[0]) === Math.round(total) && Number(sg[1]) === Math.round(paid)) {
+            dicek = rv; st = 'DICEK';
+            ketTxt = '✔ SUDAH DICEK — LUNAS (PJvsUM)' + (rv.note ? ' — ' + rv.note : '') + ' · asli: ' + ketTxt;
+          } else ketTxt += ' ⚠ data berubah sejak ditandai lunas di PJvsUM — cek ulang';
+        }
+      }
       if (ubah) ketTxt += ' · BERUBAH dari Cash ke Tempo';
       if (nFor) ketTxt += ' ⚠ ' + nFor + ' uang masuk atas nama toko LAIN memakai no faktur ini';
       var hasM = false, hasR = false;
@@ -474,9 +491,9 @@ async function ccLoadAll() {
       var dk = dateKey(f.Tanggal) || '';
       out.push({ fk: fk, uAll: u0, nFor: nFor, ubah: ubah, no: f['No. Faktur'], tgl: f.Tanggal, dk: dk, mk: monthKey(f.Tanggal) || '', kat: kat, total: total,
         sales: String(f.Sales || '').trim(), cust: String(f.Customer || '').trim(), kd: String(f['Kd Customer'] || '').trim(), alamat: f.Alamat || '',
-        od: st === 'COCOK' ? null : daysSince(dk),
+        od: (st === 'COCOK' || st === 'DICEK') ? null : daysSince(dk),
         u: u, uTgl: u ? u.tgl : '', uNo: u ? u.no : '', uToko: u ? u.toko : '', minyak: u ? u.minyak : 0, rupa: u ? u.rupa : 0, paid: paid, diff: diff,
-        uKet: u ? u.ket : '', st: st, ket: ketTxt });
+        uKet: u ? u.ket : '', st: st, stAsli: stAsli, diffAsli: diffAsli, rvNote: dicek ? (dicek.note || '') : '', ket: ketTxt });
     });
     /* Uang Masuk yang no fakturnya TIDAK ADA di Data Penjualan: tetap ditampilkan (no faktur diberi warna merah muda) */
     um.forEach(function (u, fk) {
@@ -492,7 +509,7 @@ async function ccLoadAll() {
        -> hampir pasti salah ketik no faktur di Uang Masuk. Ditandai di kolom Ket dan bisa langsung dibetulkan dari detail. */
     var orphs = out.filter(function (r) { return r.orphan; });
     if (orphs.length) out.forEach(function (r) {
-      if (r.orphan || r.st === 'COCOK') return;
+      if (r.orphan || r.st === 'COCOK' || r.st === 'DICEK') return;
       var best = null, bs = -1;
       orphs.forEach(function (o) {
         var q = o.u.rows[o.u.rows.length - 1];
@@ -529,7 +546,7 @@ async function ccLoadAll() {
       if (sl && r.sales.toUpperCase() !== sl) return false;
       if (mo && r.mk !== mo) return false;
       if (kt && r.kat !== kt) return false;
-      if (st === 'MASALAH') { if (r.st === 'COCOK') return false; } else if (st === 'UBAH') { if (!r.ubah) return false; } else if (st && r.st !== st) return false;
+      if (st === 'MASALAH') { if (r.st === 'COCOK' || r.st === 'DICEK') return false; } else if (st === 'UBAH') { if (!r.ubah) return false; } else if (st && r.st !== st) return false;
       if (q.length) { var h = (r.cust + ' ' + r.kd + ' ' + r.sales + ' ' + r.no + ' ' + r.alamat + ' ' + r.uToko + ' ' + r.uNo).toLowerCase(); for (var i = 0; i < q.length; i++) if (h.indexOf(q[i]) < 0) return false; }
       return true;
     });
@@ -540,8 +557,8 @@ async function ccLoadAll() {
 
   function render() {
     var rows = view = filtered(), bar = $('ccBody'), keep = bar.scrollTop;
-    var S = { COCOK: [0, 0, 0], KURANG: [0, 0, 0], LEBIH: [0, 0, 0], BELUM: [0, 0, 0], TANPA: [0, 0, 0] }, tF = 0, tU = 0, nF = 0;
-    rows.forEach(function (r) { var a = S[r.st]; a[0]++; a[1] += r.total; a[2] += r.paid; if (!r.orphan) { tF += r.total; tU += r.paid; nF++; } });
+    var S = { COCOK: [0, 0, 0], KURANG: [0, 0, 0], LEBIH: [0, 0, 0], BELUM: [0, 0, 0], TANPA: [0, 0, 0], DICEK: [0, 0, 0] }, tF = 0, tU = 0, nF = 0, dcDiff = 0;
+    rows.forEach(function (r) { var a = S[r.st]; a[0]++; a[1] += r.total; a[2] += r.paid; if (!r.orphan) { tF += r.total; tU += r.paid; nF++; if (r.st === 'DICEK') dcDiff += r.total - r.paid; } });
     var d = new Date(), ds = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
     $('ccSum').innerHTML =
       '<span><i class="cr-dot"></i>Faktur Cash: <b>' + nF + '</b> · Rp <b>' + rp(tF) + '</b></span>' +
@@ -549,6 +566,7 @@ async function ccLoadAll() {
       '<span><i class="cc-dot" style="background:#f59e0b"></i>Kurang: <b>' + S.KURANG[0] + '</b> · selisih Rp ' + rp(S.KURANG[1] - S.KURANG[2]) + '</span>' +
       '<span><i class="cc-dot" style="background:#a855f7"></i>Lebih: <b>' + S.LEBIH[0] + '</b> · selisih Rp ' + rp(S.LEBIH[2] - S.LEBIH[1]) + '</span>' +
       '<span><i class="cc-dot" style="background:#ef4444"></i>Belum ada uang masuk: <b>' + S.BELUM[0] + '</b> · Rp ' + rp(S.BELUM[1]) + '</span>' +
+      (S.DICEK[0] ? '<span><i class="cc-dot" style="background:#16a34a"></i>Sudah dicek &amp; lunas: <b>' + S.DICEK[0] + '</b> · selisih Rp ' + rp(dcDiff) + ' (tidak dihitung)</span>' : '') +
       '<span><i class="cc-dot" style="background:#ec4899"></i>No faktur tidak ada di Penjualan: <b>' + S.TANPA[0] + '</b> · Rp ' + rp(S.TANPA[2]) + '</span>' +
       '<span class="cr-leg">per ' + ds + '</span>';
     $('ccQx').style.display = $('ccQ').value ? 'block' : 'none';
@@ -561,7 +579,7 @@ async function ccLoadAll() {
       '<tr class="cc-h2"><th class="cc-j">Tanggal</th><th class="cc-j">No. Faktur</th><th class="cc-j">Produk</th><th class="cc-j">TOTAL FAKTUR</th><th class="cc-j">Sales</th><th class="cc-j">Customer</th><th class="cc-j">Alamat</th><th class="cc-j" title="Hari sejak tanggal faktur, selama uang masuk belum cocok">OD (hari)</th>' +
       '<th class="cc-u cc-sep">Tanggal</th><th class="cc-u">No. Faktur UM</th><th class="cc-u">Toko (UM)</th><th class="cc-u">Minyak</th><th class="cc-u">Rupa-Rupa</th><th class="cc-u">Total</th><th class="cc-u">Status UM</th><th class="cc-u">Ket</th></tr></thead><tbody>';
     rows.slice(0, lim).forEach(function (r) {
-      var cls = r.st === 'COCOK' ? 'pt-ok' : r.st === 'BELUM' ? 'cc-no' : 'pt-df', orp = r.orphan ? ' cc-orph' : '';
+      var cls = r.st === 'COCOK' ? 'pt-ok' : r.st === 'DICEK' ? 'cc-dc' : r.st === 'BELUM' ? 'cc-no' : 'pt-df', orp = r.orphan ? ' cc-orph' : '';
       var odc = (r.od != null && r.od >= 30) ? ' pt-od-r' : (r.od != null && r.od >= 7 ? ' pt-od-y' : '');
       h += '<tr class="cc-' + r.st.toLowerCase() + '" data-fk="' + pe(r.fk) + '" title="Klik untuk lihat detail"><td class="c">' + pe(r.tgl) + '</td><td class="c' + orp + '"' + (r.orphan ? ' title="No faktur ini tidak ada di Data Penjualan"' : '') + '>' + pe(r.no) + '</td><td class="c pt-kp">' + katBadge(r.kat) + (r.ubah ? ' <span class="cr-ket t" title="Faktur ini tadinya Cash, sekarang Tempo">↻ TEMPO</span>' : '') + '</td>' +
         '<td class="r cc-tf">' + (r.orphan ? '' : rp(r.total)) + '</td><td>' + pe(r.sales) + '</td><td class="pt-cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="pt-al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>' +
@@ -574,7 +592,7 @@ async function ccLoadAll() {
     if (rows.length > lim) h += '<tr><td colspan="16" class="c"><button type="button" class="cr-more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button></td></tr>';
     h += '</tbody></table>';
     $('ccFoot').innerHTML = '<span>TOTAL <b>' + nF + '</b> FAKTUR</span><span>Total Faktur: <b>' + rp(tF) + '</b></span><span>Total Uang Masuk: <b>' + rp(tU) + '</b></span>' +
-      (S.TANPA[0] ? '<span>Uang masuk tanpa faktur: <b>' + rp(S.TANPA[2]) + '</b></span>' : '') + '<span class="pt-fs" id="ccSel" role="button" tabindex="0" title="Klik untuk lihat rincian faktur yang selisih">BELUM MASUK / SELISIH: <b>' + rp(tF - tU) + '</b> ▸</span>';
+      (S.TANPA[0] ? '<span>Uang masuk tanpa faktur: <b>' + rp(S.TANPA[2]) + '</b></span>' : '') + (S.DICEK[0] ? '<span>Sudah dicek &amp; lunas: <b>' + rp(dcDiff) + '</b></span>' : '') + '<span class="pt-fs" id="ccSel" role="button" tabindex="0" title="Klik untuk lihat rincian faktur yang selisih">BELUM MASUK / SELISIH: <b>' + rp(tF - tU - dcDiff) + '</b> ▸</span>';
     bar.innerHTML = h; bar.scrollTop = keep;
   }
 
@@ -595,12 +613,12 @@ async function ccLoadAll() {
       if (!(d <= 3 || am || sc === 2)) return;
       var why = [sc === 2 ? 'nama toko sama' : 'alamat sama']; if (d <= 3) why.push('no faktur mirip (beda ' + d + ' karakter)'); if (am) why.push('nominal = total faktur');
       var rc = recOf(fk);
-      out.push({ f: f, fk: fk, tot: tot, why: why.join(', '), cash: isCash(f), st: rc ? rc.st : '', rank: (am ? 4 : 0) + (d <= 2 ? 3 : d <= 3 ? 1 : 0) + (sc === 2 ? 2 : 0) + (rc && rc.st === 'COCOK' ? -3 : 0), dk: dateKey(f.Tanggal) || '' });
+      out.push({ f: f, fk: fk, tot: tot, why: why.join(', '), cash: isCash(f), st: rc ? rc.st : '', rank: (am ? 4 : 0) + (d <= 2 ? 3 : d <= 3 ? 1 : 0) + (sc === 2 ? 2 : 0) + (rc && (rc.st === 'COCOK' || rc.st === 'DICEK') ? -3 : 0), dk: dateKey(f.Tanggal) || '' });
     });
     out.sort(function (a, b) { return b.rank - a.rank || (a.dk < b.dk ? 1 : -1); });
     return out.slice(0, 10);
   }
-  var ST_TXT = { COCOK: 'Cocok', KURANG: 'Kurang', LEBIH: 'Lebih', BELUM: 'Belum ada uang masuk', TANPA: '' };
+  var ST_TXT = { DICEK: 'Sudah dicek & lunas', COCOK: 'Cocok', KURANG: 'Kurang', LEBIH: 'Lebih', BELUM: 'Belum ada uang masuk', TANPA: '' };
   function openDetail(fk) {
     var r = recOf(fk); if (!r) return; build();
     var kv = function (l, v) { return '<div><span>' + l + '</span><b>' + (v === '' || v == null ? '-' : pe(v)) + '</b></div>'; };
@@ -613,8 +631,8 @@ async function ccLoadAll() {
     }
     h += '<div class="pt-ms"><h4>ANGKA</h4><div class="pt-am">' + (r.orphan ? '' : '<div><span>Total Faktur (Penjualan)</span><b>' + rp(r.total) + '</b></div>') +
       '<div><span>Total Uang Masuk (dihitung)</span><b>' + rp(r.paid) + '</b></div>' +
-      (r.orphan ? '' : '<div class="' + (r.st === 'COCOK' ? '' : 'rd') + '"><span>' + (r.diff < 0 ? 'Kurang' : r.diff > 0 ? 'Lebih' : 'Selisih') + '</span><b>' + rp(Math.abs(r.diff)) + '</b></div>') + '</div>' +
-      (r.orphan ? '' : '<div style="margin-top:8px"><span class="cr-ket ' + (r.st === 'COCOK' ? 'l' : r.st === 'BELUM' ? 'x' : 't') + '">' + pe(ST_TXT[r.st]) + '</span> <span class="cc-hint">' + pe(r.ket) + '</span></div>') + '</div>';
+      (r.orphan ? '' : '<div class="' + (r.st === 'COCOK' || r.st === 'DICEK' ? '' : 'rd') + '"><span>' + (r.diff < 0 ? 'Kurang' : r.diff > 0 ? 'Lebih' : 'Selisih') + '</span><b>' + rp(Math.abs(r.diff)) + '</b></div>') + '</div>' +
+      (r.orphan ? '' : '<div style="margin-top:8px"><span class="cr-ket ' + (r.st === 'COCOK' || r.st === 'DICEK' ? 'l' : r.st === 'BELUM' ? 'x' : 't') + '">' + pe(ST_TXT[r.st]) + '</span> <span class="cc-hint">' + pe(r.ket) + '</span></div>') + '</div>';
     var fx = null;
     if (r.orphan) {
       var lr0 = r.u.rows[r.u.rows.length - 1], g0 = r.sugNo || (guessFaktur(r)[0] ? guessFaktur(r)[0].f['No. Faktur'] : '');
@@ -633,7 +651,7 @@ async function ccLoadAll() {
       h += '<div class="pt-ms pt-mf"><h4>KEMUNGKINAN FAKTUR YANG BENAR (' + g.length + ')</h4>' + (g.length ? '<div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Tgl Faktur</th><th>No. Faktur</th><th>Customer</th><th>Alamat</th><th>Total Faktur</th><th>Pembayaran</th><th>Status Cek</th><th>Alasan</th></tr></thead><tbody>' +
         g.map(function (c) { return '<tr><td class="c">' + pe(c.f.Tanggal) + '</td><td class="c"><b>' + pe(c.f['No. Faktur']) + '</b></td><td>' + pe(c.f.Customer) + '</td><td>' + pe(c.f.Alamat) + '</td><td class="r">' + rp(c.tot) + '</td><td class="c">' + (c.cash ? 'CASH' : 'TEMPO') + '</td><td class="c">' + pe(c.cash ? (ST_TXT[c.st] || '') : '-') + '</td><td>' + pe(c.why) + '</td></tr>'; }).join('') + '</tbody></table></div>' :
         '<div class="cr-empty" style="padding:14px">Tidak ditemukan faktur dengan nama toko / no faktur yang mirip.</div>') + '</div>';
-    } else if (r.st !== 'COCOK') {
+    } else if (r.st !== 'COCOK' && r.st !== 'DICEK') {
       var cand = [];
       umAll.forEach(function (x) {
         var it = x.it; if (!it || !it.fk || it.fk === r.fk) return;
@@ -652,18 +670,18 @@ async function ccLoadAll() {
   /* ===== RINCIAN SELISIH (klik angka BELUM MASUK / SELISIH di footer) ===== */
   function openSelisih() {
     var rows = view || [], ST = { KURANG: 'Kurang', LEBIH: 'Lebih', BELUM: 'Belum ada uang masuk' };
-    var bad = [], cocokDiff = 0, tF = 0, tU = 0, orph = [];
+    var bad = [], dcs = [], cocokDiff = 0, tF = 0, tU = 0, orph = [];
     rows.forEach(function (r) {
       if (r.orphan) { orph.push(r); return; }
       tF += r.total; tU += r.paid;
-      if (r.st === 'COCOK') cocokDiff += r.total - r.paid; else bad.push(r);
+      if (r.st === 'COCOK') cocokDiff += r.total - r.paid; else if (r.st === 'DICEK') dcs.push(r); else bad.push(r);
     });
     bad.sort(function (a, b) { return Math.abs(b.total - b.paid) - Math.abs(a.total - a.paid); });
-    var sum = bad.reduce(function (a, r) { return a + (r.total - r.paid); }, 0), mv = $('ccMon').value;
+    var sum = bad.reduce(function (a, r) { return a + (r.total - r.paid); }, 0), dcSum = dcs.reduce(function (a, r) { return a + (r.total - r.paid); }, 0), mv = $('ccMon').value;
     var h = '<div class="pt-mh"><h3>Rincian Selisih' + (mv ? ' — ' + pe(monLabel(mv)) : '') + '</h3><button type="button" id="ccMx" title="Tutup">✕</button></div>';
-    h += '<div class="pt-ms"><div class="pt-am"><div><span>Total Faktur</span><b>' + rp(tF) + '</b></div><div><span>Total Uang Masuk</span><b>' + rp(tU) + '</b></div><div class="rd"><span>Selisih (Faktur − Uang Masuk)</span><b>' + rp(tF - tU) + '</b></div><div><span>Faktur yang selisih</span><b>' + bad.length + '</b></div></div></div>';
+    h += '<div class="pt-ms"><div class="pt-am"><div><span>Total Faktur</span><b>' + rp(tF) + '</b></div><div><span>Total Uang Masuk</span><b>' + rp(tU) + '</b></div><div class="rd"><span>Selisih (Faktur − Uang Masuk)</span><b>' + rp(tF - tU - dcSum) + '</b></div><div><span>Faktur yang selisih</span><b>' + bad.length + '</b></div></div></div>';
     if (!bad.length) {
-      h += '<div class="pt-ms"><div class="cr-empty" style="padding:22px">Tidak ada faktur yang selisih — semua cocok.</div></div>';
+      h += '<div class="pt-ms"><div class="cr-empty" style="padding:22px">Tidak ada faktur yang selisih — semua cocok' + (dcs.length ? ' atau sudah dicek &amp; lunas' : '') + '.</div></div>';
     } else {
       h += '<div class="pt-ms"><h4>FAKTUR YANG SELISIH (' + bad.length + ') — klik baris untuk detail</h4><div class="cr-scroll"><table class="pt-tbl cc-tbl"><thead><tr>' +
         '<th class="cc-j">Tanggal</th><th class="cc-j">No. Faktur</th><th class="cc-j">Customer</th><th class="cc-j">Sales</th><th class="cc-j">Total Faktur</th>' +
@@ -678,6 +696,12 @@ async function ccLoadAll() {
       h += '</tbody></table></div>';
       h += '<div class="pt-sl-n">Selisih positif (merah) = uang masuk kurang / belum masuk. Selisih negatif (ungu) = uang masuk melebihi total faktur.' +
         (Math.abs(cocokDiff) >= 0.5 ? ' Selisih kecil dari faktur berstatus Cocok (toleransi pembulatan): ' + rp(cocokDiff) + '.' : '') + '</div></div>';
+    }
+    if (dcs.length) {
+      h += '<div class="pt-ms"><h4>SUDAH DICEK &amp; LUNAS DI PJvsUM (' + dcs.length + ') — selisih Rp ' + rp(dcSum) + ' tidak dihitung</h4><div class="cr-scroll"><table class="pt-tbl cc-tbl"><thead><tr>' +
+        '<th class="cc-j">Tanggal</th><th class="cc-j">No. Faktur</th><th class="cc-j">Customer</th><th class="cc-j">Total Faktur</th><th class="cc-u cc-sep">Uang Masuk</th><th class="cc-u">Selisih</th><th class="cc-u">Catatan</th></tr></thead><tbody>' +
+        dcs.map(function (r) { return '<tr data-fk="' + pe(r.fk) + '" title="Klik untuk lihat detail"><td class="c">' + pe(r.tgl) + '</td><td class="c">' + pe(r.no) + '</td><td class="pt-cu">' + pe(r.cust) + '</td><td class="r">' + rp(r.total) + '</td><td class="r cc-sep">' + rp(r.paid) + '</td><td class="r">' + rp(r.total - r.paid) + '</td><td>' + pe(r.rvNote) + '</td></tr>'; }).join('') +
+        '</tbody></table></div></div>';
     }
     if (orph.length) {
       h += '<div class="pt-ms"><h4>UANG MASUK TANPA FAKTUR DI PENJUALAN (' + orph.length + ') — tidak dihitung di angka selisih</h4><div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Tgl Bayar</th><th>No. Faktur UM</th><th>Toko</th><th>Sales</th><th>Uang Masuk</th></tr></thead><tbody>' +
@@ -727,6 +751,7 @@ async function ccLoadAll() {
   $('ccQx').addEventListener('click', function () { $('ccQ').value = ''; lim = LIM; render(); $('ccQ').focus(); });
   $('ccReset').addEventListener('click', function () { $('ccQ').value = ''; $('ccSales').value = ''; $('ccKat').value = ''; $('ccSt').value = ''; monTouched = false; lim = LIM; fillSelects(); render(); });
   $('ccXls').addEventListener('click', exportXls);
+  window.addEventListener('storage', function (ev) { if (ev.key === REV_KEY && loaded) { try { compute(); fillSelects(); render(); } catch (e) {} } });
   $('ccBody').addEventListener('click', function (e) { if (e.target.closest('.cr-more')) { lim += LIM; render(); } });
 
   /* dipanggil renderTab('cekcash') setiap tab dibuka; Uang Masuk arsip dimuat ulang agar angka selalu terbaru */
