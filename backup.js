@@ -22,7 +22,7 @@ const IS_HOME = /\/(index\.html|cari\.html)?$/i.test(location.pathname);   /* ha
 /* KODE SINKRON BAWAAN: tertanam di aplikasi, jadi semua device otomatis memakai kode yang sama
    tanpa perlu mengisi / memasukkan PIN. Ganti nilai ini bila ingin kode lain (semua device ikut otomatis). */
 const DEFAULT_CODE = 'yhK0ZtOq7De3kJjokhomkRgD';
-const $ = s => document.querySelector(s), LS = localStorage, CHUNK = 900000, PFX = 'Backup_Laporan_';
+const $ = s => document.querySelector(s), LS = localStorage, CHUNK = 900000, PFX = 'COMPACT_Backup_Laporan_', PFX_OLD = 'Backup_Laporan_';
 const HAS_DIR = 'showDirectoryPicker' in window, HAS_GZ = typeof CompressionStream !== 'undefined';
 const fmtT = t => t ? new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
 const rq = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -323,7 +323,7 @@ const A = {
     const dir = await getDir(true); if (!dir) throw new Error('Folder belum dipilih / izin ditolak.');
     const o = await snap(); if (isEmpty(o)) throw new Error('Belum ada data untuk dibackup.');
     await saveFile(`${PFX}${stamp()}.laporan`, await pack(o));
-    const names = []; for await (const [n] of dir.entries()) if (n.startsWith(PFX)) names.push(n);
+    const names = []; for await (const [n] of dir.entries()) if (n.startsWith(PFX) || n.startsWith(PFX_OLD)) names.push(n);
     names.sort(); for (const n of names.slice(0, -10)) await dir.removeEntry(n).catch(() => {});
     LS.setItem('bkLast', new Date().toISOString()); msg('✅ Backup ke Google Drive berhasil.\n' + sum(o));
   },
@@ -335,7 +335,7 @@ const A = {
   },
   async rsDrive() {
     const dir = await getDir(true); if (!dir) throw new Error('Folder belum dipilih / izin ditolak.');
-    const names = []; for await (const [n] of dir.entries()) if (n.startsWith(PFX)) names.push(n);
+    const names = []; for await (const [n] of dir.entries()) if (n.startsWith(PFX) || n.startsWith(PFX_OLD)) names.push(n);
     if (!names.length) throw new Error('Tidak ada file backup di folder ini.');
     names.sort(); const f = await (await dir.getFileHandle(names.pop())).getFile();
     await restoreFrom(new Uint8Array(await f.arrayBuffer()), 'folder Google Drive');
