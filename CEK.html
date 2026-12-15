@@ -87,7 +87,7 @@
   .x { display:inline-block; margin:1px 3px 1px 0; padding:0 6px; border-radius:4px; background:var(--df-bg); color:var(--df-tx); font-weight:600; font-size:.72rem; }
   .ket-row { display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap; }
   .sisa-box { font-weight:800; font-size:.85rem; color:var(--df-tx); white-space:nowrap; letter-spacing:.3px; font-variant-numeric:tabular-nums; }
-  .ket-src { display:block; font-size:.74rem; }
+  td.ket .goum { margin-top:3px; }
   .empty { padding:3rem 1rem; text-align:center; color:var(--muted); }
   .pager { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; justify-content:space-between; padding:.35rem .7rem; color:var(--muted); font-size:.75rem; flex-shrink:0; }
   .pager button { border:1px solid var(--border); background:var(--card); color:var(--primary); border-radius:5px; padding:.15rem .6rem; font-weight:700; cursor:pointer; }
@@ -519,10 +519,9 @@ function ketIssue(i) {
   if (!m) return '<span class="x">' + esc(i) + '</span><br>';
   return '<div class="ket-row"><span class="x">' + esc(m[1] + m[3]) + '</span><span class="sisa-box">SISA ' + esc(m[2]) + '</span></div>';
 }
-function ketInfo(r) {
-  const L = String(r.info || '').split('\n').filter(Boolean);
-  if (!L.length) return '';
-  return L.map((t, k) => '<span class="ket-src dim">' + (L.length > 1 ? 'Bayar ke-' + (k + 1) + ': ' : '') + esc(t) + '</span>').join('');
+function umBtns(r, idx) {
+  const T = tglUMList(r), N = nomList(r);
+  return T.map((t, k) => '<br><button type="button" class="btn goum" data-go="' + idx + '" data-ui="' + k + '" title="Buka tab UM dan cari data uang masuk ini">🔍 Lihat data UM · ' + esc(t) + ' · ' + esc(N[k]) + '</button>').join('');
 }
 function stText(r) { return r.ketUM !== undefined ? (r.ketUM || '—') : r.status; }
 function evaluate(rec, S) {
@@ -680,7 +679,7 @@ function render() {
     const lm = r.lunasMan ? '<span class="good">✎ Koreksi: dilunasi manual</span> <span class="dim">· klik untuk detail</span><br>' : '';
     const ket = lm + (r.manual ? '<span class="good">✎ Koreksi manual</span> <span class="dim">· klik untuk detail</span>'
       : r.cat === 'NONE' ? '<span class="dim">' + esc(r.info).replace(/\n/g, '<br>') + (jtText(r.tanggal) ? ' · ' + esc(jtText(r.tanggal)) : '') + '</span>'
-      : (r.issues.length ? (r.reopened ? '<span class="dim">(sebelumnya ditandai sesuai, tetapi data berubah)</span><br>' : '') + r.issues.map(ketIssue).join('') : '<span class="good">Sesuai</span> ') + ketInfo(r));
+      : (r.issues.length ? (r.reopened ? '<span class="dim">(sebelumnya ditandai sesuai, tetapi data berubah)</span><br>' : '') + r.issues.map(ketIssue).join('') : '<span class="good">Sesuai</span> '));
     const cls = (r.cat === 'ORPH' ? 'or' : r.cat === 'TITIP' ? 'ti' : r.cat === 'DIFF' ? 'df' : r.cat === 'NONE' ? 'no' : 'ok') + (korOf(r) ? ' r-kor' : '');
     const korB = korOf(r) ? '<span class="kor" title="' + esc(korTitle(r)) + ' (klik baris untuk detail)">✎</span>' : '';
     const L = r.orph ? ['', '', '', '', '', '', '', ''] : [esc(r.tanggal), esc(r.faktur), fmt(r.total), esc(r.sales), esc(r.customer), esc(r.alamat), esc(r.prod), esc(r.pay)];
@@ -688,7 +687,7 @@ function render() {
       '<td class="ctr">' + L[0] + '</td><td class="ctr">' + L[1] + korB + '</td><td class="num">' + L[2] + '</td>' +
       '<td class="ctr">' + L[3] + '</td><td>' + L[4] + '' + '</td><td>' + L[5] + '</td>' +
       '<td class="ctr">' + L[6] + '</td><td class="ctr">' + L[7] + '</td>' + odCell(r, showOD) +
-      '<td class="ctr"><span class="st ' + stc + '"' + (r.ketUM !== undefined ? ' title="Tertulis di UM (kolom KET)"' : r.lunasMan ? ' title="Dilunasi manual di CEK"' : '') + '>' + esc(stT) + '</span></td><td class="ctr tgl">' + tglUMList(r).map(esc).join('<br>') + '</td><td class="num tgl">' + nomList(r).join('<br>') + '</td><td class="ket">' + ket + ((r.um && r.um.length) ? '<br><button type="button" class="btn goum" data-go="' + (st + k) + '" title="Buka tab UM dan cari data uang masuk faktur ini">🔍 Lihat data UM</button>' : '') + '</td></tr>';
+      '<td class="ctr"><span class="st ' + stc + '"' + (r.ketUM !== undefined ? ' title="Tertulis di UM (kolom KET)"' : r.lunasMan ? ' title="Dilunasi manual di CEK"' : '') + '>' + esc(stT) + '</span></td><td class="ctr tgl">' + tglUMList(r).map(esc).join('<br>') + '</td><td class="num tgl">' + nomList(r).join('<br>') + '</td><td class="ket">' + ket + ((r.um && r.um.length) ? umBtns(r, st + k) : '') + '</td></tr>';
   }).join('');
   { const tf = $('tb').querySelector('tfoot'), tv = VIEW.filter(r => !r.orph), tot = tv.reduce((t, r) => t + (Number(r.total) || 0), 0), nomTot = VIEW.reduce((t, r) => t + (r.um || []).reduce((x, u) => x + (Number(u.total_bayar) || 0), 0), 0);
     tf.innerHTML = VIEW.length ? '<tr><td class="ctr" colspan="2">TOTAL (' + fmt(tv.length) + ' faktur' + (pages > 1 ? ', semua halaman' : '') + ')</td><td class="num">' + fmt(Math.round(tot)) + '</td><td colspan="' + (nc - 5) + '"></td><td class="num">' + fmt(Math.round(nomTot)) + '</td><td></td></tr>' : ''; }
@@ -774,8 +773,8 @@ function openModal(i) {
   $('ov').classList.add('show');
 }
 /* Buka tab UM (halaman induk), pilih tab Piutang/Cash Dropping + bulan, lalu cari No Faktur uang masuknya */
-async function goUM(r) {
-  const u = r && r.um && r.um.slice().sort((a, b) => (a.tanggal_laporan_str || '').localeCompare(b.tanggal_laporan_str || ''))[0];
+async function goUM(r, ui) {
+  const u = r && r.um && r.um.slice().sort((a, b) => (a.tanggal_laporan_str || '').localeCompare(b.tanggal_laporan_str || ''))[ui || 0];
   if (!u) return;
   const tab = u.section === 'PIUTANG' ? 'piutang' : 'dropping', Tab = tab === 'piutang' ? 'Piutang' : 'Dropping';
   const key = String(u.no_faktur || r.faktur || '');
@@ -823,7 +822,7 @@ async function modalAct(a) {
 $('mX').addEventListener('click', closeModal);
 $('ov').addEventListener('click', e => { if (e.target.id === 'ov') return closeModal(); const b = e.target.closest('[data-m]'); if (b) modalAct(b.dataset.m); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
-$('tb').addEventListener('click', e => { const g = e.target.closest('.goum'); if (g) { e.stopPropagation(); goUM(VIEW[+g.dataset.go]); return; } if (e.target.closest('a.go')) return; const tr = e.target.closest('tr[data-i]'); if (tr) openModal(+tr.dataset.i); });
+$('tb').addEventListener('click', e => { const g = e.target.closest('.goum'); if (g) { e.stopPropagation(); goUM(VIEW[+g.dataset.go], +g.dataset.ui || 0); return; } if (e.target.closest('a.go')) return; const tr = e.target.closest('tr[data-i]'); if (tr) openModal(+tr.dataset.i); });
 
 /* ===== Simpan Excel siap cetak (ExcelJS): judul, filter, tanggal simpan, A4 landscape, header berulang, nomor halaman ===== */
 function buildPrintWorkbook(EJ, o) {
