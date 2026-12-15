@@ -3818,7 +3818,10 @@ function toggleMenu(e) {
             showProgress(100);
             return;
           }
-          const existing = store[yearMonth].days || [];
+          // Tanggal lama yang KOSONG (tanpa transaksi & total 0, mis. sheet template yang pernah ter-upload) boleh
+          // diganti kalau file baru untuk tanggal itu berisi data. Tanggal berisi / sudah dikoreksi tetap aman.
+          const emptyDay = d => !(d.txns && d.txns.length) && !(d.mc || d.mt || d.rc || d.rt);
+          const existing = (store[yearMonth].days || []).filter(d => !(emptyDay(d) && days.some(n => n.tgl === d.tgl && !emptyDay(n))));
           const have = new Set(existing.map(d => d.tgl));
           const newDays = days.filter(d => !have.has(d.tgl));
           skippedTgl = days.filter(d => have.has(d.tgl)).map(d => d.tgl);
@@ -3873,7 +3876,28 @@ function toggleMenu(e) {
       }
     }
 
+    // Excel kadang menyimpan 1 sel berformat kosong di baris paling bawah (~1.048.576) -> sheet dianggap
+    // sejuta baris dan browser membeku. Ciutkan !ref hanya sampai baris/kolom yang benar-benar berisi.
+    function trimSheetRef(ws) {
+      try {
+        if (!ws || !ws['!ref']) return;
+        const rg = XLSX.utils.decode_range(ws['!ref']);
+        let maxR = -1, maxC = -1;
+        for (const k in ws) {
+          if (k.charCodeAt(0) === 33) continue;               // lewati kunci '!ref', '!merges', dst
+          const c = ws[k];
+          if (!c || c.v == null || c.v === '') continue;
+          const a = XLSX.utils.decode_cell(k);
+          if (a.r > maxR) maxR = a.r;
+          if (a.c > maxC) maxC = a.c;
+        }
+        if (maxR < 0) return;
+        rg.e.r = Math.min(rg.e.r, maxR); rg.e.c = Math.min(rg.e.c, maxC);
+        ws['!ref'] = XLSX.utils.encode_range(rg);
+      } catch (e) { console.warn('[upload] trimSheetRef gagal', e); }
+    }
     function extractFromSheet(ws) {
+      trimSheetRef(ws);
       const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
       let mc = 0, mt = 0, rc = 0, rt = 0;
       let found = false;
