@@ -766,7 +766,7 @@ function openModal(i) {
     r.um.slice().sort((a, b) => (a.tanggal_laporan_str || '').localeCompare(b.tanggal_laporan_str || '')).map(u =>
       '<tr><td>' + dmy(u.tanggal_laporan_str) + '</td><td>' + (u.section === 'PIUTANG' ? 'Piutang Tempo' : 'Cash Dropping') + '</td><td>' + esc(u.no_faktur) + '</td><td>' + esc(u.nama_toko) + '</td><td>' + esc(u.alamat) + '</td><td>' + esc(u.sales) + '</td><td>' + pnm(u) + '</td><td style="text-align:right">' + fmt(u.total_bayar) + '</td><td>' + esc(u.status) + '</td></tr>').join('') +
     '</tbody></table><h4>Catatan saya</h4><textarea id="mNote" placeholder="' + (isTi ? 'Mis. sudah dicek manual, pelanggan sudah bayar / transfer tanggal …' : 'Mis. sudah dicek, memang nama toko berbeda…') + '">' + esc(r.lunasMan ? (r.lunasMan.note || '') : (r.manual ? (r.manual.note || '') : '')) + '</textarea>';
-  $('mFoot').innerHTML = '<button type="button" class="btn" data-m="x">Tutup</button>' + (r.um && r.um.length ? '<button type="button" class="btn" data-m="goum">🔍 Lihat data UM</button>' : '') +
+  $('mFoot').innerHTML = '<button type="button" class="btn" data-m="x">Tutup</button>' + 
     (r.lunasMan ? '<button type="button" class="btn" data-m="lsave">💾 Simpan Catatan</button><button type="button" class="btn warn" data-m="lundo">↺ Kembalikan ke Titip</button>'
       : (r.cat === 'TITIP' || r.cat === 'NONE') ? '<button type="button" class="btn ok" data-m="lok">✓ Pindahkan ke Lunas / Sesuai</button>' : '') +
     (isTi && r.cat !== 'DIFF' ? '' : r.manual ? '<button type="button" class="btn warn" data-m="undo">↺ Kembalikan ke Ada Beda Data</button>' : '<button type="button" class="btn ok" data-m="ok">✓ Pindahkan ke Sesuai</button>');
@@ -810,7 +810,6 @@ function closeModal() { $('ov').classList.remove('show'); cur = null; }
 async function modalAct(a) {
   if (a === 'x') return closeModal();
   if (!cur) return;
-  if (a === 'goum') { const r = cur; closeModal(); return goUM(r); }
   const note = ($('mNote').value || '').trim();
   if (a === 'lok' || a === 'lsave') LUNAS_MAN[cur.fk] = { at: (LUNAS_MAN[cur.fk] || {}).at || Date.now(), note, paid: cur.paid || 0, total: cur.total };
   else if (a === 'lundo') delete LUNAS_MAN[cur.fk];
