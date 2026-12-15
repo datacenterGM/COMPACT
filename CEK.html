@@ -143,7 +143,7 @@
   <div class="chip c-ok" data-f="OK"><span>✓ Sesuai</span><span class="v" id="nOk">0</span><span class="amt" id="a_nOk">Rp 0</span></div>
   <div class="chip c-ti" data-f="TITIP" title="Sudah dibayar sebagian, belum lunas"><span>◐ Titip / Belum Lunas</span><span class="v" id="nTi">0</span><span class="amt" id="a_nTi">Sisa Rp 0</span></div>
   <div class="chip c-df" data-f="DIFF"><span>⚠ Ada Beda Data</span><span class="v" id="nDf">0</span><span class="amt" id="a_nDf">Rp 0</span></div>
-  <div class="chip c-no" data-f="NONE_DUE" title="Belum ada uang masuk DAN sudah lewat jatuh tempo (tanggal faktur + 12 hari) — perlu ditagih"><span>● Belum Masuk · Jatuh Tempo</span><span class="v" id="nNoD">0</span><span class="amt" id="a_nNoD">Rp 0</span></div>
+  <div class="chip c-no" data-f="NONE_DUE" title="Belum ada uang masuk DAN sudah lewat jatuh tempo (Tempo: tanggal faktur + 12 hari; Cash: hari faktur) — perlu ditagih"><span>● Belum Masuk · Jatuh Tempo</span><span class="v" id="nNoD">0</span><span class="amt" id="a_nNoD">Rp 0</span></div>
   <div class="chip c-ti" data-f="NONE_NOT" title="Belum ada uang masuk, tetapi belum jatuh tempo — masih wajar"><span>○ Belum Masuk · Belum JT</span><span class="v" id="nNoN">0</span><span class="amt" id="a_nNoN">Rp 0</span></div>
   <div class="chip c-ko" data-f="KOREKSI" title="Faktur yang Anda pindahkan manual (Pindahkan ke Sesuai / Lunas) — data koreksi"><span>✎ Koreksi (Dipindah Manual)</span><span class="v" id="nKo">0</span><span class="amt" id="a_nKo">Rp 0</span></div>
   <div class="chip c-df" data-f="ORPH" title="Uang Masuk yang No Fakturnya tidak ditemukan / salah ketik"><span>✎ UM Tanpa Faktur</span><span class="v" id="nOr">0</span><span class="amt" id="a_nOr">Rp 0</span></div>
@@ -264,17 +264,19 @@ function dmy(s) { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); r
 function monthOf(t) { const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (!m) return ''; return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2].padStart(2, '0'); }
 /* OD (overdue): jatuh tempo = tanggal faktur + 12 hari; dihitung sampai hari ini. Mengembalikan jumlah hari terlambat (0 = belum jatuh tempo) */
 const JT_HARI = 12;
-function odDays(t) { const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (!m) return null;
-  const y = m[3].length === 2 ? 2000 + (+m[3]) : +m[3], due = new Date(y, +m[2] - 1, +m[1] + JT_HARI), n = new Date(), today = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+/* Faktur Cash jatuh tempo di hari faktur itu juga (tanpa tenggang 12 hari); faktur Tempo = tanggal faktur + 12 hari */
+const jtHari = pay => (String(pay || '').toUpperCase() === 'CASH' ? 0 : JT_HARI);
+function odDays(t, pay) { const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (!m) return null;
+  const y = m[3].length === 2 ? 2000 + (+m[3]) : +m[3], due = new Date(y, +m[2] - 1, +m[1] + jtHari(pay)), n = new Date(), today = new Date(n.getFullYear(), n.getMonth(), n.getDate());
   return Math.max(0, Math.round((today - due) / 86400000)); }
 /* Jatuh tempo: sudah lewat (OD > 0) atau belum. Faktur tanpa tanggal valid dianggap belum jatuh tempo */
-function isDue(r) { if (r.orph) return false; const d = odDays(r.tanggal); return d !== null && d > 0; }
+function isDue(r) { if (r.orph) return false; const d = odDays(r.tanggal, r.pay); return d !== null && d > 0; }
 function korOf(r) { return r && !r.orph ? (r.manual || r.lunasMan || null) : null; }
 function korDate(ts) { if (!ts) return ''; const d = new Date(ts); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getFullYear()).slice(2); }
 function korTitle(r) { const k = korOf(r); if (!k) return ''; return (r.lunasMan ? 'Dilunasi manual' : 'Dipindahkan manual ke Sesuai') + ' pada ' + korDate(k.at) + (k.note ? ' — Catatan: ' + k.note : ''); }
 function matchF(r, f) { return f === 'ALL' ? true : f === 'KOREKSI' ? !!korOf(r) : f === 'NONE_DUE' ? (r.cat === 'NONE' && isDue(r)) : f === 'NONE_NOT' ? (r.cat === 'NONE' && !isDue(r)) : r.cat === f; }
-function jtText(t) { const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (!m) return '';
-  const y = m[3].length === 2 ? 2000 + (+m[3]) : +m[3], due = new Date(y, +m[2] - 1, +m[1] + JT_HARI), n = new Date(), today = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+function jtText(t, pay) { const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (!m) return '';
+  const y = m[3].length === 2 ? 2000 + (+m[3]) : +m[3], due = new Date(y, +m[2] - 1, +m[1] + jtHari(pay)), n = new Date(), today = new Date(n.getFullYear(), n.getMonth(), n.getDate());
   const sisa = Math.round((due - today) / 86400000), ds = String(due.getDate()).padStart(2, '0') + '/' + String(due.getMonth() + 1).padStart(2, '0') + '/' + String(due.getFullYear()).slice(2);
   return 'Jatuh tempo ' + ds + (sisa < 0 ? ' (lewat ' + (-sisa) + ' hari)' : sisa === 0 ? ' (hari ini)' : ' (' + sisa + ' hari lagi)'); }
 function sortKey(t) { const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (!m) return ''; return (m[3].length === 2 ? '20' + m[3] : m[3]) + m[2].padStart(2, '0') + m[1].padStart(2, '0'); }
@@ -636,9 +638,9 @@ function baseRows() {
     && (!q || (r.faktur + ' ' + r.customer + ' ' + r.sales + ' ' + r.alamat).toLowerCase().includes(q)));
 }
 let VIEW = [];
-function odCell(r, on) { if (!on) return ''; const d = r.orph ? null : odDays(r.tanggal);
+function odCell(r, on) { if (!on) return ''; const d = r.orph ? null : odDays(r.tanggal, r.pay);
   if (d === null) return '<td class="od o0">-</td>';
-  return d > 0 ? '<td class="od ' + (d > 14 ? 'o2' : 'o1') + '" title="Jatuh tempo ' + JT_HARI + ' hari setelah tanggal faktur">' + d + '</td>' : '<td class="od o0" title="Belum jatuh tempo">-</td>'; }
+  return d > 0 ? '<td class="od ' + (d > 14 ? 'o2' : 'o1') + '" title="Jatuh tempo ' + jtHari(r.pay) + ' hari setelah tanggal faktur' + (r.pay === 'Cash' ? ' (Cash)' : '') + '">' + d + '</td>' : '<td class="od o0" title="Belum jatuh tempo">-</td>'; }
 function render() {
   const base = baseRows();
   const byU = $('fBasis').value === 'U';
@@ -679,7 +681,7 @@ function render() {
     const clk = (r.cat === 'DIFF' || r.manual || r.cat === 'TITIP' || r.cat === 'NONE' || r.lunasMan) ? ' clk" data-i="' + (st + k) + '" title="Klik untuk detail & aksi' : '';
     const lm = r.lunasMan ? '<span class="good">✎ Koreksi: dilunasi manual</span> <span class="dim">· klik untuk detail</span><br>' : '';
     const ket = lm + (r.manual ? '<div class="ket-row"><span><span class="good">✎ Koreksi manual</span> <span class="dim">· klik untuk detail</span></span>' + (r.um && r.um.length ? '<span class="sisa-box' + (Math.max(0, (Number(r.total) || 0) - (Number(r.paid) || 0)) < 1 ? ' nol' : '') + '">SISA ' + fmt(Math.max(0, (Number(r.total) || 0) - (Number(r.paid) || 0))) + '</span>' : '') + '</div>'
-      : r.cat === 'NONE' ? '<span class="dim">' + esc(r.info).replace(/\n/g, '<br>') + (jtText(r.tanggal) ? ' · ' + esc(jtText(r.tanggal)) : '') + '</span>'
+      : r.cat === 'NONE' ? '<span class="dim">' + esc(r.info).replace(/\n/g, '<br>') + (jtText(r.tanggal, r.pay) ? ' · ' + esc(jtText(r.tanggal, r.pay)) : '') + '</span>'
       : (r.issues.length ? (r.reopened ? '<span class="dim">(sebelumnya ditandai sesuai, tetapi data berubah)</span><br>' : '') + r.issues.map(ketIssue).join('') : '<span class="good">Sesuai</span> '));
     const cls = (r.cat === 'ORPH' ? 'or' : r.cat === 'TITIP' ? 'ti' : r.cat === 'DIFF' ? 'df' : r.cat === 'NONE' ? 'no' : 'ok') + (korOf(r) ? ' r-kor' : '');
     const korB = korOf(r) ? '<span class="kor" title="' + esc(korTitle(r)) + ' (klik baris untuk detail)">✎</span>' : '';
@@ -900,7 +902,7 @@ async function exportXlsPrint() {
   const sel = id => { const e = $(id); return e && e.selectedOptions[0] ? e.selectedOptions[0].textContent.trim() : ''; }, q = $('fQ').value.trim();
   const savedText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ', pukul ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.');
   const rows = VIEW.map(r => (r.orph ? ['', '', '', '', '', '', '', ''] : [r.tanggal, r.faktur, r.total, r.sales, r.customer, r.alamat, r.prod, r.pay])
-    .concat(od ? [r.orph ? '' : (odDays(r.tanggal) || 0)] : [], [stText(r), tglUMList(r).join('\n'), nomList(r).join('\n'), ketRich(r)]));
+    .concat(od ? [r.orph ? '' : (odDays(r.tanggal, r.pay) || 0)] : [], [stText(r), tglUMList(r).join('\n'), nomList(r).join('\n'), ketRich(r)]));
   const nomTotal = VIEW.reduce((t, r) => t + (r.um || []).reduce((x, u) => x + (Number(u.total_bayar) || 0), 0), 0);
   const totalFaktur = VIEW.reduce((t, r) => t + (r.orph ? 0 : (Number(r.total) || 0)), 0);
   const wb = buildPrintWorkbook(ExcelJS, { od, rows, totalFaktur, nomTotal, savedAt: now, savedText,
@@ -917,7 +919,7 @@ $('bXls').addEventListener('click', async () => {
   if (typeof XLSX === 'undefined') { alert('Library Excel belum termuat (cek koneksi internet).'); return; }
   const od = state.f === 'NONE_DUE', head = ['Tgl Faktur','No. Faktur','Total Faktur','Sales','Customer','Alamat','Produk','Pembayaran'].concat(od ? ['OD (hari)'] : [], ['Status UM','Tgl UM','Nominal UM','Ket']);
   const aoa = [['DATA PENJUALAN','','','','','','',''].concat(od ? [''] : [], ['DATA UANG MASUK','','','']), head].concat(VIEW.map(r =>
-    (r.orph ? ['', '', '', '', '', '', '', ''] : [r.tanggal, r.faktur, r.total, r.sales, r.customer, r.alamat, r.prod, r.pay]).concat(od ? [r.orph ? '' : (odDays(r.tanggal) || 0)] : [], [stText(r), tglUMList(r).join(', '), nomList(r).join(', '), (r.issues.length ? r.issues.join(' | ') + ' || ' : (r.cat === 'OK' ? 'Sesuai || ' : '')) + String(r.info || '').replace(/\n/g, ' · ')])));
+    (r.orph ? ['', '', '', '', '', '', '', ''] : [r.tanggal, r.faktur, r.total, r.sales, r.customer, r.alamat, r.prod, r.pay]).concat(od ? [r.orph ? '' : (odDays(r.tanggal, r.pay) || 0)] : [], [stText(r), tglUMList(r).join(', '), nomList(r).join(', '), (r.issues.length ? r.issues.join(' | ') + ' || ' : (r.cat === 'OK' ? 'Sesuai || ' : '')) + String(r.info || '').replace(/\n/g, ' · ')])));
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   const o = od ? 1 : 0; ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 7 + o } }, { s: { r: 0, c: 8 + o }, e: { r: 0, c: 11 + o } }];
   ws['!cols'] = [10,14,14,12,26,30,12,12].concat(od ? [10] : [], [14,12,16,80]).map(w => ({ wch: w }));
