@@ -574,7 +574,7 @@ async function ccLoadAll() {
       if (sl && r.sales.toUpperCase() !== sl) return false;
       if (mo && r.mk !== mo) return false;
       if (kt && r.kat !== kt) return false;
-      if (st === 'MASALAH') { if (r.st === 'COCOK' || r.st === 'DICEK') return false; } else if (st === 'UBAH') { if (!r.ubah) return false; } else if (st && r.st !== st) return false;
+      if (st === 'MASALAH') { if (r.st === 'COCOK' || r.st === 'DICEK') return false; } else if (st === 'UBAH') { if (!r.ubah) return false; } else if (st === 'COCOK') { if (r.st !== 'COCOK' && r.st !== 'DICEK') return false; } else if (st && r.st !== st) return false;
       if (q.length) { var h = (r.cust + ' ' + r.kd + ' ' + r.sales + ' ' + r.no + ' ' + r.alamat + ' ' + r.uToko + ' ' + r.uNo).toLowerCase(); for (var i = 0; i < q.length; i++) if (h.indexOf(q[i]) < 0) return false; }
       return true;
     });
@@ -590,11 +590,10 @@ async function ccLoadAll() {
     var d = new Date(), ds = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
     $('ccSum').innerHTML =
       '<span><i class="cr-dot"></i>Faktur Cash: <b>' + nF + '</b> · Rp <b>' + rp(tF) + '</b></span>' +
-      '<span><i class="cc-dot" style="background:#22c55e"></i>Cocok: <b>' + S.COCOK[0] + '</b> · Rp ' + rp(S.COCOK[1]) + '</span>' +
+      '<span' + (S.DICEK[0] ? ' title="Termasuk ' + S.DICEK[0] + ' faktur yang sudah dicek &amp; lunas di PJvsUM (selisih Rp ' + rp(dcDiff) + ' tidak dihitung)"' : '') + '><i class="cc-dot" style="background:#22c55e"></i>Cocok: <b>' + (S.COCOK[0] + S.DICEK[0]) + '</b> · Rp ' + rp(S.COCOK[1] + S.DICEK[1]) + '</span>' +
       '<span><i class="cc-dot" style="background:#f59e0b"></i>Kurang: <b>' + S.KURANG[0] + '</b> · selisih Rp ' + rp(S.KURANG[1] - S.KURANG[2]) + '</span>' +
       '<span><i class="cc-dot" style="background:#a855f7"></i>Lebih: <b>' + S.LEBIH[0] + '</b> · selisih Rp ' + rp(S.LEBIH[2] - S.LEBIH[1]) + '</span>' +
       '<span><i class="cc-dot" style="background:#ef4444"></i>Belum ada uang masuk: <b>' + S.BELUM[0] + '</b> · Rp ' + rp(S.BELUM[1]) + '</span>' +
-      (S.DICEK[0] ? '<span><i class="cc-dot" style="background:#16a34a"></i>Sudah dicek &amp; lunas: <b>' + S.DICEK[0] + '</b> · selisih Rp ' + rp(dcDiff) + ' (tidak dihitung)</span>' : '') +
       '<span><i class="cc-dot" style="background:#ec4899"></i>No faktur tidak ada di Penjualan: <b>' + S.TANPA[0] + '</b> · Rp ' + rp(S.TANPA[2]) + '</span>';
     $('ccQx').style.display = $('ccQ').value ? 'block' : 'none';
     var mv = $('ccMon').value;
@@ -620,7 +619,7 @@ async function ccLoadAll() {
     if (rows.length > lim) h += '<tr><td colspan="15" class="c"><button type="button" class="cr-more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button></td></tr>';
     h += '</tbody></table>';
     $('ccFoot').innerHTML = '<span>TOTAL <b>' + nF + '</b> FAKTUR</span><span>Total Faktur: <b>' + rp(tF) + '</b></span><span>Total Uang Masuk: <b>' + rp(tU) + '</b></span>' +
-      (S.TANPA[0] ? '<span>Uang masuk tanpa faktur: <b>' + rp(S.TANPA[2]) + '</b></span>' : '') + (S.DICEK[0] ? '<span>Sudah dicek &amp; lunas: <b>' + rp(dcDiff) + '</b></span>' : '') + '<span class="pt-fs" id="ccSel" role="button" tabindex="0" title="Klik untuk lihat rincian faktur yang selisih">BELUM MASUK / SELISIH: <b>' + rp(tF - tU - dcDiff) + '</b> ▸</span>';
+      (S.TANPA[0] ? '<span>Uang masuk tanpa faktur: <b>' + rp(S.TANPA[2]) + '</b></span>' : '') + (S.DICEK[0] ? '<span title="Faktur sudah dicek &amp; lunas di PJvsUM: dihitung Cocok, selisihnya tidak masuk angka selisih">Selisih dicek &amp; lunas: <b>' + rp(dcDiff) + '</b></span>' : '') + '<span class="pt-fs" id="ccSel" role="button" tabindex="0" title="Klik untuk lihat rincian faktur yang selisih">BELUM MASUK / SELISIH: <b>' + rp(tF - tU - dcDiff) + '</b> ▸</span>';
     bar.innerHTML = h; bar.scrollTop = keep;
     var th1 = bar.querySelector('thead tr:first-child'); if (th1) bar.style.setProperty('--cc-h1', th1.getBoundingClientRect().height + 'px');   /* baris header ke-2 menempel tepat di bawah baris ke-1 */
   }
@@ -799,8 +798,8 @@ async function ccLoadAll() {
       line(1, 'CEK PENJUALAN CASH vs UANG MASUK — ' + periode.toUpperCase(), true, 14);
       line(2, 'Periode faktur: ' + periode + '   |   Filter: ' + (fl.length ? fl.join(', ') : 'Semua data') + '   |   Jumlah baris: ' + view.length.toLocaleString('id-ID'));
       line(3, 'Posisi data per: ' + pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + '/' + now.getFullYear() + '   |   Disimpan / dicetak: ' + printed, true);
-      line(4, 'Cocok: ' + S.COCOK[0] + '   |   Kurang: ' + S.KURANG[0] + '   |   Lebih: ' + S.LEBIH[0] + '   |   Belum ada uang masuk: ' + S.BELUM[0] + ' (Rp ' + rp(S.BELUM[1]) + ')' +
-        (S.DICEK[0] ? '   |   Sudah dicek & lunas: ' + S.DICEK[0] : '') + '   |   No faktur tidak ada di Penjualan: ' + S.TANPA[0] + ' (Rp ' + rp(S.TANPA[2]) + ')', false, 9, 'FF555555');
+      line(4, 'Cocok: ' + (S.COCOK[0] + S.DICEK[0]) + '   |   Kurang: ' + S.KURANG[0] + '   |   Lebih: ' + S.LEBIH[0] + '   |   Belum ada uang masuk: ' + S.BELUM[0] + ' (Rp ' + rp(S.BELUM[1]) + ')' +
+        '   |   No faktur tidak ada di Penjualan: ' + S.TANPA[0] + ' (Rp ' + rp(S.TANPA[2]) + ')', false, 9, 'FF555555');
       ws.getRow(1).height = 22; ws.getRow(5).height = 6;
       /* header 2 baris */
       ws.mergeCells(H1, 1, H1, NP); ws.mergeCells(H1, NP + 1, H1, N);
