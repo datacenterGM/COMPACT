@@ -670,7 +670,7 @@ function render() {
   const showOD = state.f === 'NONE_DUE', nc = showOD ? 13 : 12;
   $('tb').querySelector('thead').innerHTML =
     '<tr><th class="g1" colspan="' + (nc - 4) + '">DATA PENJUALAN</th><th class="g2" colspan="4">DATA UANG MASUK</th></tr>' +
-    '<tr>' + ['Tanggal','No. Faktur','Total Faktur','Sales','Customer','Alamat','Produk','Pembayaran'].concat(showOD ? ['OD (hari)'] : []).map(h => '<th class="c1">' + h + '</th>').join('') + '<th class="c2">Status</th><th class="c2">Tgl UM</th><th class="c2">Nominal</th><th class="c2">Ket</th></tr>';
+    '<tr>' + ['Tanggal','No. Faktur','Total Faktur','Sales','Customer','Alamat','Produk','Pembayaran'].concat(showOD ? ['OD (hari)'] : []).map(h => '<th class="c1">' + h + '</th>').join('') + '<th class="c2">Status UM</th><th class="c2">Tgl UM</th><th class="c2">Nominal UM</th><th class="c2">Ket</th></tr>';
   const body = $('tb').querySelector('tbody');
   if (!SALES_ROWS.length) body.innerHTML = '<tr><td class="empty" colspan="' + nc + '">Belum ada data Penjualan. Upload dulu di tab PENJUALAN (Menu → Upload File Excel), lalu klik ↻ Muat Ulang.</td></tr>';
   else if (!rows.length) body.innerHTML = '<tr><td class="empty" colspan="' + nc + '">Tidak ada faktur pada filter ini</td></tr>';
@@ -848,7 +848,7 @@ function ketRich(r) {
 function buildPrintWorkbook(EJ, o) {
   const wb = new EJ.Workbook(); wb.creator = 'CEK'; wb.created = o.savedAt;
   const ws = wb.addWorksheet('CEK', { views: [{ state: 'frozen', ySplit: 6 }] });
-  const od = o.od, heads = ['Tanggal','No. Faktur','Total Faktur','Sales','Customer','Alamat','Produk','Pembayaran'].concat(od ? ['OD (hari)'] : [], ['Status','Tgl UM','Nominal','Ket']);
+  const od = o.od, heads = ['Tanggal','No. Faktur','Total Faktur','Sales','Customer','Alamat','Produk','Pembayaran'].concat(od ? ['OD (hari)'] : [], ['Status UM','Tgl UM','Nominal UM','Ket']);
   const widths = [10,17,14,10,22,22,11,11].concat(od ? [9] : [], [13,11,13,46]), n = heads.length, nSales = 8 + (od ? 1 : 0);
   ws.columns = widths.map(w => ({ width: w }));
   const thin = { style: 'thin', color: { argb: 'FF9CA3AF' } }, box = { top: thin, left: thin, bottom: thin, right: thin };
@@ -915,7 +915,7 @@ async function exportXlsPrint() {
 $('bXls').addEventListener('click', async () => {
   if (typeof ExcelJS !== 'undefined') { try { await exportXlsPrint(); return; } catch (e) { console.error(e); } }   /* gagal / pustaka tak termuat -> pakai ekspor sederhana */
   if (typeof XLSX === 'undefined') { alert('Library Excel belum termuat (cek koneksi internet).'); return; }
-  const od = state.f === 'NONE_DUE', head = ['Tanggal','No. Faktur','Total Faktur','Sales','Customer','Alamat','Produk','Pembayaran'].concat(od ? ['OD (hari)'] : [], ['Status','Tgl UM','Nominal','Ket']);
+  const od = state.f === 'NONE_DUE', head = ['Tanggal','No. Faktur','Total Faktur','Sales','Customer','Alamat','Produk','Pembayaran'].concat(od ? ['OD (hari)'] : [], ['Status UM','Tgl UM','Nominal UM','Ket']);
   const aoa = [['DATA PENJUALAN','','','','','','',''].concat(od ? [''] : [], ['DATA UANG MASUK','','','']), head].concat(VIEW.map(r =>
     (r.orph ? ['', '', '', '', '', '', '', ''] : [r.tanggal, r.faktur, r.total, r.sales, r.customer, r.alamat, r.prod, r.pay]).concat(od ? [r.orph ? '' : (odDays(r.tanggal) || 0)] : [], [stText(r), tglUMList(r).join(', '), nomList(r).join(', '), (r.issues.length ? r.issues.join(' | ') + ' || ' : (r.cat === 'OK' ? 'Sesuai || ' : '')) + String(r.info || '').replace(/\n/g, ' · ')])));
   const ws = XLSX.utils.aoa_to_sheet(aoa);
