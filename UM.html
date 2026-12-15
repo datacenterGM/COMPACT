@@ -371,6 +371,18 @@
       grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
       gap: 10px; margin-bottom: 24px;
     }
+    .ul-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+    .ul-card h4 { margin: 0 0 8px; font-size: .95rem; }
+    .ul-grp { border-top: 1px dashed var(--border); padding: 8px 0; }
+    .ul-grp:first-of-type { border-top: none; }
+    .ul-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+    .ul-file { font-weight: 600; font-size: .85rem; word-break: break-all; }
+    .ul-meta { font-size: .72rem; color: var(--muted); }
+    .ul-days { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .ul-day { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: 999px; padding: 2px 4px 2px 9px; font-size: .75rem; }
+    .ul-day button, .ul-delgrp { background: transparent; border: none; cursor: pointer; color: #dc2626; font-size: .8rem; border-radius: 6px; }
+    .ul-delgrp { border: 1px solid #dc2626; padding: 3px 9px; font-size: .75rem; }
+    .ul-day button:hover, .ul-delgrp:hover { background: rgba(220,38,38,.1); }
     .month-chip {
       background: var(--card);
       border: 1px solid var(--border);
@@ -1095,6 +1107,7 @@
         Centang bulan lalu klik <strong>Hapus</strong> di menu ☰, atau klik icon 🗑️ di kanan tiap bulan.
       </p>
       <div class="month-grid" id="monthGrid"></div>
+      <div id="uploadLog" style="margin-top:22px"></div>
 
       <div style="margin-top:16px">
         <button class="btn btn-ghost btn-sm" onclick="selectAllMonths(true)">Pilih Semua</button>
@@ -1323,6 +1336,7 @@
         days: (m.days || []).map(d => ({
           tgl: d.tgl,
           mc: d.mc || 0, mt: d.mt || 0, rc: d.rc || 0, rt: d.rt || 0,
+          ...(d.up ? { up: d.up } : {}),
           txns: Array.isArray(d.txns)
             ? d.txns.map(t => {
                 if (!t || typeof t !== 'object') return t;
@@ -3594,7 +3608,7 @@ function toggleMenu(e) {
       const keys = monthKeys();
       if (!keys.length) {
         grid.innerHTML = '<p style="color:var(--muted)">Belum ada bulan tersimpan.</p>';
-        updateDeleteBtn();
+        updateDeleteBtn(); renderUploadLog();
         return;
       }
       grid.innerHTML = keys.map(k => {
@@ -3611,6 +3625,84 @@ function toggleMenu(e) {
         </div>`;
       }).join('');
       updateDeleteBtn();
+      renderUploadLog();
+    }
+
+    // ===== Riwayat upload: hapus per upload / per tanggal (tanpa menghapus 1 bulan penuh) =====
+    function _upGroups(m) {
+      const g = new Map();
+      (m.days || []).forEach(d => {
+        const id = (d.up && d.up.id) || 'lama';
+        if (!g.has(id)) g.set(id, { id, f: d.up ? d.up.f : '', at: d.up ? d.up.at : 0, days: [] });
+        g.get(id).days.push(d);
+      });
+      return [...g.values()].sort((a, b) => (a.id === 'lama') - (b.id === 'lama') || b.at - a.at);
+    }
+    function renderUploadLog() {
+      const box = document.getElementById('uploadLog');
+      if (!box) return;
+      if (!box._wired) {
+        box._wired = true;
+        box.addEventListener('click', e => {
+          const b = e.target.closest('button[data-act]'); if (!b) return;
+          const k = b.dataset.k;
+          if (b.dataset.act === 'day') deleteDaysFlow(k, [b.dataset.t], 'tanggal ' + b.dataset.t);
+          else if (b.dataset.act === 'grp') {
+            const m = store[k]; if (!m) return;
+            const tg = (m.days || []).filter(d => ((d.up && d.up.id) || 'lama') === b.dataset.g).map(d => d.tgl);
+            deleteDaysFlow(k, tg, 'upload ini (' + tg.length + ' tanggal)');
+          }
+        });
+      }
+      const keys = monthKeys().slice().sort().reverse();
+      if (!keys.length) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="section-title">🗂️ Riwayat Upload — hapus per upload atau per tanggal</div>' + keys.map(k => {
+        const m = store[k];
+        const grps = _upGroups(m);
+        return '<div class="ul-card"><h4>' + esc(m.label) + '</h4>' + grps.map(g => {
+          const tot = g.days.reduce((a, d) => a + (d.mc || 0) + (d.mt || 0) + (d.rc || 0) + (d.rt || 0), 0);
+          const when = g.at ? new Date(g.at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+          const title = g.id === 'lama' ? 'Data lama (file asalnya belum tercatat)' : esc(g.f || 'upload');
+          return '<div class="ul-grp"><div class="ul-head"><div><div class="ul-file">' + title + '</div><div class="ul-meta">' + (when ? esc(when) + ' · ' : '') + g.days.length + ' tanggal · Rp ' + fmt(tot) + '</div></div>' +
+            '<button type="button" class="ul-delgrp" data-act="grp" data-k="' + esc(k) + '" data-g="' + esc(g.id) + '">🗑️ Hapus upload ini</button></div>' +
+            '<div class="ul-days">' + g.days.slice().sort((a, b) => String(a.tgl).localeCompare(String(b.tgl))).map(d =>
+              '<span class="ul-day">' + esc(d.tgl) + '<button type="button" title="Hapus tanggal ' + esc(d.tgl) + '" data-act="day" data-k="' + esc(k) + '" data-t="' + esc(d.tgl) + '">✕</button></span>').join('') + '</div></div>';
+        }).join('') + '</div>';
+      }).join('');
+    }
+
+    async function deleteDaysFlow(key, tgls, desc) {
+      if (!store[key] || !tgls.length) return;
+      const okLoad = await ensureMonthLoaded(key);
+      if (!okLoad && !monthHasTxns(store[key])) { toast('Data bulan gagal dimuat, penghapusan dibatalkan agar data aman.', 'error'); return; }
+      const m = store[key];
+      const kill = new Set(tgls);
+      const remain = (m.days || []).filter(d => !kill.has(d.tgl));
+      const msg = 'Hapus ' + desc + ' dari ' + m.label + '?\nTanggal: ' + tgls.slice().sort().join(', ') +
+        '\n\nTidak bisa dikembalikan (kecuali ada backup). Koreksi yang pernah Anda buat tetap tersimpan dan diterapkan lagi jika tanggal ini di-upload ulang.';
+      if (!confirm(msg)) return;
+      const prev = store[key], hadLoaded = _loadedMonths.has(key);
+      try {
+        if (!remain.length) {
+          delete store[key]; _loadedMonths.delete(key);
+          markStoreDirty();
+          await deleteMonthsAsync([key]);
+          bridgeSync([], [key]);
+        } else {
+          store[key] = { label: m.label, days: remain };
+          markStoreDirty();
+          await saveMonthAsync(key);
+          bridgeSync([key], []);
+        }
+      } catch (err) {
+        store[key] = prev; if (hadLoaded) _loadedMonths.add(key);
+        markStoreDirty();
+        toast(err.message || 'Gagal menghapus', 'error');
+        return;
+      }
+      toast('Berhasil menghapus ' + tgls.length + ' tanggal dari ' + m.label);
+      try { refreshCurrentTab(); } catch (e) {}
+      renderManage();
     }
 
     function selectAllMonths(checked) {
@@ -3804,6 +3896,8 @@ function toggleMenu(e) {
         }
 
         const yearMonth = detectYearMonth(wb, days, file.name);
+        const upMeta = { id: 'u' + Date.now().toString(36), f: file.name, at: Date.now() };   // catatan upload (untuk hapus per upload)
+        days.forEach(d => { d.up = upMeta; });
         const label = formatMonthLabel(yearMonth);
 
         // MERGE: tanggal yang sudah ada di aplikasi (termasuk yang sudah dikoreksi) TIDAK ditimpa.
