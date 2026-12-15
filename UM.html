@@ -2610,7 +2610,7 @@ function toggleMenu(e) {
           if (susDetail.some(d => d.amb)) an.push('Ada pembayaran yang bisa tertukar dengan titip lain toko ini');
           if (susDetail.some(d => d.ph === 'skor' && (d.am === false || d.tm === false))) an.push('Ada pembayaran yang hanya cocok dari toko (alamat/nama toko beda)');
           if (susDetail.some(d => d.imp)) an.push('Ada pelunasan yang dibaca dari keterangan LUNAS (kolom bayar kosong)');
-          if (cl.prev.length >= 2) an.push('Faktur ini titip berulang ' + (cl.prev.length + 1) + ' kali');
+          if (cl.prev.length >= 2 && _row._status !== 'LUNAS') an.push('Faktur ini titip berulang ' + (cl.prev.length + 1) + ' kali');
           _row._anom = an;
           const man = _titipManual[titipManKey(_row)];
           if (man && _row._status !== 'LUNAS') {   // dilunasi manual → masuk status LUNAS, sisa dianggap 0
