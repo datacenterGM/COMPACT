@@ -3772,7 +3772,7 @@ function toggleMenu(e) {
         showProgress(10);
         const buf = await file.arrayBuffer();
         showProgress(30);
-        const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+        const wb = XLSX.read(buf, { type: 'array', cellDates: false, cellNF: true });
         showProgress(45);
 
         const days = [];
@@ -4090,6 +4090,12 @@ function toggleMenu(e) {
               const s = String(v).trim().toUpperCase();
               if (s.includes('LUNAS') || s.includes('TITIP') || s.includes('TF') || s.includes('BG') || s.includes('TRANSFER')) ket = String(v).trim();
             }
+          }
+          // Cadangan: bila format sel tanggal tak terbaca, 2 angka pertama berupa serial tanggal 2025-2028 (≈45658–47118)
+          // jangan dianggap nominal (kasus Cash Dropping yang kolomnya bergeser).
+          if (!dateStrs.length && nums.length >= 4 && nums[0] > 45000 && nums[0] < 47500 && nums[1] > 45000 && nums[1] < 47500) {
+            [nums[0], nums[1]].forEach(sv => { const d = new Date(Math.round((sv - 25569) * 86400 * 1000)); dateStrs.push(String(d.getUTCDate()).padStart(2,'0') + '/' + String(d.getUTCMonth()+1).padStart(2,'0') + '/' + d.getUTCFullYear()); });
+            nums.splice(0, 2);
           }
           tglFaktur = dateStrs[0] || '';
           jt = dateStrs[1] || '';
