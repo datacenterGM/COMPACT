@@ -751,19 +751,108 @@ async function ccLoadAll() {
   }).observe(document.body, { childList: true });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('ccMd').classList.contains('on')) closeDetail(); });
 
-  async function exportXls() {
-    try { await window.libsReady; } catch (e) {}
-    if (!window.XLSX) { pbToast('Library Excel belum termuat — cek koneksi lalu coba lagi'); return; }
-    var A = [['Tanggal', 'No. Faktur', 'Produk', 'Total Faktur', 'Sales', 'Customer', 'Alamat', 'Tgl Uang Masuk', 'No. Faktur UM', 'Toko (UM)', 'Minyak', 'Rupa-Rupa', 'Total Uang Masuk', 'Status UM', 'Selisih', 'Ket']];
-    view.forEach(function (r) {
-      A.push([r.tgl, r.no, r.kat === 'MINYAK' ? 'FITRI' : r.kat === 'CAMPUR' ? 'CAMPUR' : 'RUPA-RUPA', r.orphan ? '' : r.total, r.sales, r.cust, r.alamat,
-        r.uTgl, r.uNo, r.uToko, r.minyak || '', r.rupa || '', r.paid || '', r.uKet, r.u && !r.orphan ? r.diff : '', r.ket]);
+  /* ===== Export Excel siap print (ExcelJS): judul, periode, filter, tanggal simpan, header 2 baris, total, pengaturan cetak ===== */
+  var _ejs = null;
+  function loadExcelJS() {
+    if (window.ExcelJS) return Promise.resolve();
+    return _ejs = _ejs || new Promise(function (ok, no) {
+      var s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+      s.onload = ok; s.onerror = function () { _ejs = null; no(new Error('Library Excel gagal dimuat. Cek koneksi internet.')); };
+      document.head.appendChild(s);
     });
-    var ws = XLSX.utils.aoa_to_sheet(A);
-    ws['!cols'] = [11, 16, 12, 13, 10, 26, 24, 12, 16, 24, 12, 12, 14, 12, 12, 44].map(function (w) { return { wch: w }; });
-    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Cek Cash');
-    var mv = $('ccMon').value;
-    XLSX.writeFile(wb, 'Cek Cash' + (mv ? ' ' + mv : '') + '.xlsx');
+  }
+  function selText(id) { var e = $(id); return (e && e.value && e.selectedOptions[0]) ? e.selectedOptions[0].text : ''; }
+  function xDate(iso) { var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null; }   /* UTC supaya tanggal tidak geser di Excel */
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  async function exportXls() {
+    if (!view.length) { pbToast('Tidak ada data untuk disimpan'); return; }
+    var btn = $('ccXls'), oldTxt = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
+    try {
+      await loadExcelJS();
+      var ExcelJS = window.ExcelJS, wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Cek Cash');
+      var now = new Date(), printed = pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + '/' + now.getFullYear() + ' pukul ' + pad2(now.getHours()) + '.' + pad2(now.getMinutes());
+      var mv = $('ccMon').value, periode = mv ? monLabel(mv) : 'Semua Bulan';
+      var fl = []; if (selText('ccSales')) fl.push('Sales ' + selText('ccSales')); if (selText('ccKat')) fl.push('Produk ' + selText('ccKat')); if (selText('ccSt')) fl.push('Status: ' + selText('ccSt')); if ($('ccQ').value.trim()) fl.push('Cari "' + $('ccQ').value.trim() + '"');
+      /* angka ringkasan: sama persis dengan yang tampil di layar */
+      var S = { COCOK: [0, 0, 0], KURANG: [0, 0, 0], LEBIH: [0, 0, 0], BELUM: [0, 0, 0], TANPA: [0, 0, 0], DICEK: [0, 0, 0] }, tF = 0, tU = 0, nF = 0, dcDiff = 0;
+      view.forEach(function (r) { var a = S[r.st]; if (a) { a[0]++; a[1] += r.total; a[2] += r.paid; } if (!r.orphan) { tF += r.total; tU += r.paid; nF++; if (r.st === 'DICEK') dcDiff += r.total - r.paid; } });
+
+      var COLS = [['Tanggal', 10, 'c'], ['No. Faktur', 17, 'c'], ['Produk', 11, 'c'], ['Total Faktur', 13, 'r'], ['Sales', 9, 'c'], ['Customer', 25, 'l'], ['Alamat', 22, 'l'],
+        ['Tanggal', 10, 'c'], ['No. Faktur UM', 17, 'c'], ['Toko (UM)', 25, 'l'], ['Minyak', 11, 'r'], ['Rupa-Rupa', 11, 'r'], ['Total UM', 12, 'r'], ['Status UM', 11, 'c'], ['Selisih', 11, 'r'], ['Keterangan', 42, 'l']];
+      var N = COLS.length, NP = 7, H1 = 6, H2 = 7, AL = { c: 'center', l: 'left', r: 'right' }, NUM = { 4: 1, 11: 1, 12: 1, 13: 1, 15: 1 };
+      ws.columns = COLS.map(function (c) { return { width: c[1] }; });
+      var thin = function (a) { return { style: 'thin', color: { argb: a } }; }, fill = function (a) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: a } }; };
+      var BD = function (a) { return { top: thin(a), bottom: thin(a), left: thin(a), right: thin(a) }; };
+      var line = function (rn, txt, bold, size, color) {
+        ws.mergeCells(rn, 1, rn, N); var c = ws.getCell(rn, 1); c.value = txt;
+        c.font = { bold: !!bold, size: size || 10, color: { argb: color || 'FF000000' } }; c.alignment = { horizontal: 'left', vertical: 'middle' };
+      };
+      line(1, 'CEK PENJUALAN CASH vs UANG MASUK — ' + periode.toUpperCase(), true, 14);
+      line(2, 'Periode faktur: ' + periode + '   |   Filter: ' + (fl.length ? fl.join(', ') : 'Semua data') + '   |   Jumlah baris: ' + view.length.toLocaleString('id-ID'));
+      line(3, 'Posisi data per: ' + pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + '/' + now.getFullYear() + '   |   Disimpan / dicetak: ' + printed, true);
+      line(4, 'Cocok: ' + S.COCOK[0] + '   |   Kurang: ' + S.KURANG[0] + '   |   Lebih: ' + S.LEBIH[0] + '   |   Belum ada uang masuk: ' + S.BELUM[0] + ' (Rp ' + rp(S.BELUM[1]) + ')' +
+        (S.DICEK[0] ? '   |   Sudah dicek & lunas: ' + S.DICEK[0] : '') + '   |   No faktur tidak ada di Penjualan: ' + S.TANPA[0] + ' (Rp ' + rp(S.TANPA[2]) + ')', false, 9, 'FF555555');
+      ws.getRow(1).height = 22; ws.getRow(5).height = 6;
+      /* header 2 baris */
+      ws.mergeCells(H1, 1, H1, NP); ws.mergeCells(H1, NP + 1, H1, N);
+      [[1, 'DATA PENJUALAN (CASH)', 'FF1E4FA3'], [NP + 1, 'DATA UANG MASUK', 'FF1B6B2A']].forEach(function (g) {
+        var c = ws.getCell(H1, g[0]); c.value = g[1]; c.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 }; c.alignment = { horizontal: 'center', vertical: 'middle' };
+      });
+      for (var ci = 1; ci <= N; ci++) { var gc = ws.getCell(H1, ci); gc.fill = fill(ci <= NP ? 'FF1E4FA3' : 'FF1B6B2A'); gc.border = BD('FF000000'); }
+      ws.getRow(H1).height = 20;
+      COLS.forEach(function (c, i) {
+        var h = ws.getCell(H2, i + 1); h.value = c[0]; h.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
+        h.fill = fill(i < NP ? 'FF1E4FA3' : 'FF1B6B2A'); h.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; h.border = BD('FF000000');
+      });
+      ws.getRow(H2).height = 22;
+      /* isi */
+      view.forEach(function (r) {
+        var dF = xDate(dateKey(r.tgl)), dU = xDate(r.uTgl);
+        var prod = r.kat === 'MINYAK' ? 'FITRI' : r.kat === 'CAMPUR' ? 'CAMPUR' : 'RUPA-RUPA';
+        var row = ws.addRow([dF || r.tgl || '', r.no || '', prod, r.orphan ? '' : r.total, r.sales || '', r.cust || '', r.alamat || '',
+          dU || r.uTgl || '', r.uNo || '', r.uToko || '', r.minyak || '', r.rupa || '', r.paid || '', r.uKet || '', (r.u && !r.orphan) ? r.diff : '', r.ket || '']);
+        for (var c = 1; c <= N; c++) {
+          var cell = row.getCell(c);
+          cell.font = { size: 10 }; cell.border = BD('FF999999');
+          cell.alignment = { horizontal: AL[COLS[c - 1][2]], vertical: 'middle', wrapText: c === 6 || c === 7 || c === 10 || c === 16 };
+          if (NUM[c]) cell.numFmt = '#,##0'; if (c === 1 || c === 8) cell.numFmt = 'dd/mm/yy';
+        }
+        row.getCell(4).fill = fill('FFFDF3E1'); row.getCell(4).font = { size: 10, bold: true }; row.getCell(13).font = { size: 10, bold: true };
+        var kc = row.getCell(16), sc = row.getCell(15);
+        if (r.st === 'COCOK') kc.font = { size: 10, bold: true, color: { argb: 'FF166534' } };
+        else if (r.st === 'DICEK') { kc.fill = fill('FFC8E6C9'); kc.font = { size: 10, bold: true, color: { argb: 'FF14532D' } }; }
+        else if (r.st === 'BELUM') { kc.fill = fill('FFFFE0B2'); kc.font = { size: 10, bold: true, color: { argb: 'FF92400E' } }; }
+        else { kc.fill = fill('FFFFCC80'); sc.fill = fill('FFFFCC80'); kc.font = { size: 10, bold: true, color: { argb: 'FFB91C1C' } }; }
+        if (r.orphan) row.getCell(2).fill = fill('FFF8BBD0');
+      });
+      /* total */
+      var tr = ws.addRow(['TOTAL ' + nF.toLocaleString('id-ID') + ' FAKTUR', '', '', tF, '', '', '', '', '', 'Total Uang Masuk:', '', '', tU, '', tF - tU - dcDiff, 'BELUM MASUK / SELISIH ←']);
+      ws.mergeCells(tr.number, 1, tr.number, 3); ws.mergeCells(tr.number, 10, tr.number, 12);
+      for (var k = 1; k <= N; k++) {
+        var tc = tr.getCell(k); tc.font = { bold: true, size: 10, color: { argb: k === 15 || k === 16 ? 'FFB91C1C' : 'FF000000' } }; tc.fill = fill('FFE3F2FD');
+        tc.border = { top: thin('FF000000'), bottom: { style: 'double', color: { argb: 'FF000000' } } };
+        tc.alignment = { horizontal: k === 1 || k === 16 ? 'left' : 'right', vertical: 'middle' };
+        if (NUM[k]) tc.numFmt = '#,##0';
+      }
+      var notes = [];
+      if (S.TANPA[0]) notes.push('Uang masuk tanpa faktur di Penjualan: Rp ' + rp(S.TANPA[2]) + ' (tidak dihitung di angka selisih)');
+      if (S.DICEK[0]) notes.push('Sudah dicek & lunas di PJvsUM: ' + S.DICEK[0] + ' faktur, selisih Rp ' + rp(dcDiff) + ' (tidak dihitung)');
+      notes.push('BELUM MASUK / SELISIH = Total Faktur − Total Uang Masuk' + (S.DICEK[0] ? ' − selisih yang sudah dicek & lunas' : ''));
+      var nr0 = tr.number + 2;
+      notes.forEach(function (t, i) { line(nr0 + i, t, false, 9, 'FF555555'); });
+      /* tampilan & cetak */
+      ws.views = [{ state: 'frozen', ySplit: H2 }];
+      ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, printTitlesRow: H1 + ':' + H2,
+        margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.55, header: 0.25, footer: 0.25 } };
+      ws.headerFooter.oddFooter = '&L&8Cek Cash — ' + periode + '  |  Disimpan ' + printed + '&R&8Halaman &P dari &N';
+      var buf = await wb.xlsx.writeBuffer();
+      var fname = ('Cek Cash ' + periode + ' ' + now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + (fl.length ? ' ' + fl.join(' ') : '')).replace(/[^\w\-. ]+/g, '-').replace(/-+/g, '-') + '.xlsx';
+      var url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      var a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    } catch (e) { console.error(e); pbToast('Gagal membuat Excel: ' + (e.message || e)); }
+    finally { btn.disabled = false; btn.textContent = oldTxt; }
   }
 
   ['ccSales', 'ccKat', 'ccSt'].forEach(function (id) { $(id).addEventListener('change', function () { lim = LIM; render(); }); });
