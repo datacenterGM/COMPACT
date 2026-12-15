@@ -87,6 +87,7 @@
   .x { display:inline-block; margin:1px 3px 1px 0; padding:0 6px; border-radius:4px; background:var(--df-bg); color:var(--df-tx); font-weight:600; font-size:.72rem; }
   .ket-row { display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap; }
   .sisa-box { font-weight:800; font-size:.85rem; color:var(--df-tx); white-space:nowrap; letter-spacing:.3px; font-variant-numeric:tabular-nums; }
+  .sisa-box.nol { color:var(--ok-tx); }
   td.ket .goum { margin-top:3px; }
   .empty { padding:3rem 1rem; text-align:center; color:var(--muted); }
   .pager { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; justify-content:space-between; padding:.35rem .7rem; color:var(--muted); font-size:.75rem; flex-shrink:0; }
@@ -677,7 +678,7 @@ function render() {
     const stT = stText(r), stU = stT.toUpperCase(), stc = stU.includes('LUNAS') ? 'lunas' : stU.includes('TITIP') ? 'titip' : r.orph ? 'orph' : r.ketUM !== undefined ? 'tf' : 'none';
     const clk = (r.cat === 'DIFF' || r.manual || r.cat === 'TITIP' || r.cat === 'NONE' || r.lunasMan) ? ' clk" data-i="' + (st + k) + '" title="Klik untuk detail & aksi' : '';
     const lm = r.lunasMan ? '<span class="good">✎ Koreksi: dilunasi manual</span> <span class="dim">· klik untuk detail</span><br>' : '';
-    const ket = lm + (r.manual ? '<span class="good">✎ Koreksi manual</span> <span class="dim">· klik untuk detail</span>'
+    const ket = lm + (r.manual ? '<div class="ket-row"><span><span class="good">✎ Koreksi manual</span> <span class="dim">· klik untuk detail</span></span>' + (r.um && r.um.length ? '<span class="sisa-box' + (Math.max(0, (Number(r.total) || 0) - (Number(r.paid) || 0)) < 1 ? ' nol' : '') + '">SISA ' + fmt(Math.max(0, (Number(r.total) || 0) - (Number(r.paid) || 0))) + '</span>' : '') + '</div>'
       : r.cat === 'NONE' ? '<span class="dim">' + esc(r.info).replace(/\n/g, '<br>') + (jtText(r.tanggal) ? ' · ' + esc(jtText(r.tanggal)) : '') + '</span>'
       : (r.issues.length ? (r.reopened ? '<span class="dim">(sebelumnya ditandai sesuai, tetapi data berubah)</span><br>' : '') + r.issues.map(ketIssue).join('') : '<span class="good">Sesuai</span> '));
     const cls = (r.cat === 'ORPH' ? 'or' : r.cat === 'TITIP' ? 'ti' : r.cat === 'DIFF' ? 'df' : r.cat === 'NONE' ? 'no' : 'ok') + (korOf(r) ? ' r-kor' : '');
