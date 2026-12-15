@@ -824,6 +824,26 @@ $('ov').addEventListener('click', e => { if (e.target.id === 'ov') return closeM
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 $('tb').addEventListener('click', e => { const g = e.target.closest('.goum'); if (g) { e.stopPropagation(); goUM(VIEW[+g.dataset.go], +g.dataset.ui || 0); return; } if (e.target.closest('a.go')) return; const tr = e.target.closest('tr[data-i]'); if (tr) openModal(+tr.dataset.i); });
 
+/* isi kolom Ket untuk Excel: teks biasa + "SISA ..." dicetak tebal merah; label Piutang/Cash Drop tidak dipakai */
+function ketRich(r) {
+  const base = { name: 'Calibri', size: 9 }, sisaF = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFB91C1C' } };
+  const parts = []; let hasSisa = false;
+  const sep = () => { if (parts.length) parts.push({ text: '\n', font: base }); };
+  (r.issues || []).forEach(i => {
+    const m = /^(Baru dibayar .+?)\s*\(sisa ([\d.,]+)\)(.*)$/.exec(i);
+    sep();
+    if (m) { hasSisa = true; parts.push({ text: m[1] + m[3] + '\n', font: base }, { text: 'SISA ' + m[2], font: sisaF }); }
+    else parts.push({ text: i, font: base });
+  });
+  if (r.manual && r.um && r.um.length && !hasSisa) {
+    const sv = Math.max(0, (Number(r.total) || 0) - (Number(r.paid) || 0));
+    sep(); parts.push({ text: 'Koreksi manual\n', font: base }, { text: 'SISA ' + fmt(sv), font: sv < 1 ? { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF166534' } } : sisaF });
+  }
+  if (!parts.length && r.cat === 'OK' && !(r.um && r.um.length)) parts.push({ text: 'Sesuai', font: base });
+  else if (!parts.length && r.cat === 'OK') parts.push({ text: 'Sesuai', font: base });
+  if (r.info && !(r.um && r.um.length)) { sep(); parts.push({ text: String(r.info), font: base }); }
+  return { rt: parts, plain: parts.map(x => x.text).join('') };
+}
 /* ===== Simpan Excel siap cetak (ExcelJS): judul, filter, tanggal simpan, A4 landscape, header berulang, nomor halaman ===== */
 function buildPrintWorkbook(EJ, o) {
   const wb = new EJ.Workbook(); wb.creator = 'CEK'; wb.created = o.savedAt;
@@ -849,10 +869,10 @@ function buildPrintWorkbook(EJ, o) {
   const ctrCols = new Set([1, 2, 4, 7, 8].concat(od ? [9] : [], [nSales + 1, nSales + 2]));
   o.rows.forEach((row, k) => {
     const r = 7 + k, rw = ws.getRow(r); let lines = 1;
-    row.forEach((v, i) => { const c = rw.getCell(i + 1), col = i + 1; c.value = v === '' ? null : v; c.font = { name: 'Calibri', size: 9 }; c.border = box;
+    row.forEach((v, i) => { const c = rw.getCell(i + 1), col = i + 1; c.value = v === '' ? null : (v && v.rt ? { richText: v.rt } : v); c.font = { name: 'Calibri', size: 9 }; c.border = box;
       c.alignment = { vertical: 'top', horizontal: ctrCols.has(col) ? 'center' : (col === 3 || col === n - 1 ? 'right' : 'left'), wrapText: col === 5 || col === 6 || col === nSales + 2 || col === n - 1 || col === n };
       if (col === 3 && typeof v === 'number') c.numFmt = '#,##0';
-      if (typeof v === 'string' && (col === 5 || col === 6 || col === nSales + 2 || col === n - 1 || col === n)) { const cpl = Math.max(8, Math.floor(widths[i] * 1.15)); lines = Math.max(lines, v.split('\n').reduce((t, s) => t + Math.max(1, Math.ceil(s.length / cpl)), 0)); } });
+      const sv = (v && v.rt) ? v.plain : v; if (typeof sv === 'string' && (col === 5 || col === 6 || col === nSales + 2 || col === n - 1 || col === n)) { const cpl = Math.max(8, Math.floor(widths[i] * 1.15)); lines = Math.max(lines, sv.split('\n').reduce((t, s) => t + Math.max(1, Math.ceil(s.length / cpl)), 0)); } });
     const stc = rw.getCell(nSales + 1), su = String(row[nSales] || '').toUpperCase();
     if (su.includes('LUNAS')) { stc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } }; stc.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF1E40AF' } }; }
     else if (su.includes('TITIP')) { stc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF9C3' } }; stc.font = { name: 'Calibri', size: 9, bold: true, color: { argb: 'FF854D0E' } }; }
@@ -880,7 +900,7 @@ async function exportXlsPrint() {
   const sel = id => { const e = $(id); return e && e.selectedOptions[0] ? e.selectedOptions[0].textContent.trim() : ''; }, q = $('fQ').value.trim();
   const savedText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ', pukul ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.');
   const rows = VIEW.map(r => (r.orph ? ['', '', '', '', '', '', '', ''] : [r.tanggal, r.faktur, r.total, r.sales, r.customer, r.alamat, r.prod, r.pay])
-    .concat(od ? [r.orph ? '' : (odDays(r.tanggal) || 0)] : [], [stText(r), tglUMList(r).join('\n'), nomList(r).join('\n'), (r.issues.length ? r.issues : (r.cat === 'OK' ? ['Sesuai'] : [])).concat(r.info ? [r.info] : []).join('\n')]));
+    .concat(od ? [r.orph ? '' : (odDays(r.tanggal) || 0)] : [], [stText(r), tglUMList(r).join('\n'), nomList(r).join('\n'), ketRich(r)]));
   const nomTotal = VIEW.reduce((t, r) => t + (r.um || []).reduce((x, u) => x + (Number(u.total_bayar) || 0), 0), 0);
   const totalFaktur = VIEW.reduce((t, r) => t + (r.orph ? 0 : (Number(r.total) || 0)), 0);
   const wb = buildPrintWorkbook(ExcelJS, { od, rows, totalFaktur, nomTotal, savedAt: now, savedText,
