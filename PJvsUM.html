@@ -1209,10 +1209,11 @@ async function payAct(act) {
 function reviewAct(act) {
   const e = mdItem; if (!e || !e.k) return;
   const note = $('mNote').value.trim(), old = reviews[e.k] || {};
-  if (act === 'ok') reviews[e.k] = { st: 'lunas', note, at: Date.now(), sig: e.sig, no: e.no, cust: e.cust };
-  else if (act === 'note') { if (!note && !old.st) { toast('Catatan masih kosong'); return; } reviews[e.k] = Object.assign({}, old, { note, st: old.st || 'note', at: old.at || Date.now(), no: e.no, cust: e.cust }); if (!note && old.st === 'note') delete reviews[e.k]; }
-  else if (act === 'unmark') reviews[e.k] = Object.assign({}, old, { st: 'note', note, no: e.no, cust: e.cust });
+  if (act === 'ok') reviews[e.k] = { st: 'lunas', note, at: Date.now(), ut: Date.now(), sig: e.sig, no: e.no, cust: e.cust };
+  else if (act === 'note') { if (!note && !old.st) { toast('Catatan masih kosong'); return; } reviews[e.k] = Object.assign({}, old, { note, st: old.st || 'note', at: old.at || Date.now(), ut: Date.now(), no: e.no, cust: e.cust }); if (!note && old.st === 'note') delete reviews[e.k]; }
+  else if (act === 'unmark') reviews[e.k] = Object.assign({}, old, { st: 'note', note, ut: Date.now(), no: e.no, cust: e.cust });
   if (!saveReviews()) return;
+  try { const bc = new BroadcastChannel('laporan-data'); bc.postMessage('review'); bc.close(); } catch (e2) {}   // beri tahu backup.js (sinkron cloud) & tab Piutang; handler lain mengabaikan pesan ini
   closeDetail();
   const top = $('wrap').scrollTop; render(); $('wrap').scrollTop = top;
   toast(act === 'ok' ? 'Ditandai sudah dicek & lunas' : act === 'unmark' ? 'Tanda dicek dibatalkan' : 'Catatan disimpan');
@@ -1569,5 +1570,6 @@ function applyLink() {
 syncBasis();
 reloadAll().then(applyLink);
 </script>
+<script src="backup.js"></script>
 </body>
 </html>

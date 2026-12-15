@@ -16,6 +16,7 @@ const DBS = [
   { k: 'pjbayar', db: 'pjbayar-v1', st: 'pjbayar-data' },   /* ubahan jenis bayar faktur Cash/Tempo (tab PJ & PJvsUM) */
   { k: 'pjharga', db: 'pjharga-v1', st: 'pjharga-data' },   /* perubahan harga beli (tab Penjualan) */
   { k: 'ar', db: 'piutangHarianDB', st: 'slots', kp: 'slot' },   /* data AR dari AR.html (slot A & B) */
+  { k: 'pjrev', ls: 'pjum_review_v1' },   /* tanda "Sudah dicek & Lunas" + catatan dari tab PJvsUM (disimpan di localStorage, bukan IndexedDB) */
 ];
 let QUIET = false;
 const IS_HOME = /\/(index\.html|cari\.html)?$/i.test(location.pathname);   /* hanya dashboard yang boleh 'Ambil dari cloud' otomatis + reload */
@@ -87,6 +88,7 @@ const unb64 = async s => new Uint8Array(await (await fetch('data:application/oct
 
 /* ---------- snapshot / apply ---------- */
 async function readOne(c) {
+  if (c.ls) { try { return JSON.parse(LS.getItem(c.ls) || 'null'); } catch (e) { return null; } }
   const db = await idb(c.db, c.st, c.kp);
   try { const s = db.transaction(c.st).objectStore(c.st); if (c.all) { const rk = s.getAllKeys(), rv = s.getAll(); const [ks, vs] = await Promise.all([rq(rk), rq(rv)]); return ks.map((k, i) => ({ key: k, val: vs[i] })); }
     return await rq(c.kp ? s.getAll() : s.get('latest')); }
@@ -144,6 +146,7 @@ const cntOf = (k, v) => {
   if (k === 'um2') return Array.isArray(v) ? v.filter(x => x && /^month:/.test(x.key)).length : 0;
   if (k === 'uangmasuk') return v.records ? v.records.length : 0;
   if (k === 'ar') return Array.isArray(v) ? v.length : 0;
+  if (k === 'pjrev') return typeof v === 'object' ? Object.values(v).filter(x => x && x.st === 'lunas').length : 0;   /* jumlah faktur bertanda dicek & lunas */
   /* pjbatal / pjharga / cekmanual = keputusan manual (faktur batal, perubahan harga beli, konfirmasi cek):
      hitung semua entri di dalamnya, karena ini data berharga yang tidak bisa dibuat ulang dari Excel. */
   if (typeof v !== 'object') return 0;
@@ -154,15 +157,16 @@ async function quick() {
   const st = fpNew(); let n = 0;
   for (const c of DBS) {
     let v = await readOne(c);
+    if (c.ls && !(v && Object.keys(v).length)) continue;   /* belum ada tanda dicek: sidik jari tetap seperti sebelum fitur ini, device lama tidak dianggap berubah */
     await fpWalk(c.k, st); await fpWalk(v, st);
-    n += cntOf(c.k, v); v = null;
+    if (!c.ls) n += cntOf(c.k, v); v = null;   /* tanda dicek tidak dihitung: device baru tetap dianggap kosong & otomatis ambil dari cloud */
   }
   return { fp: fpEnd(st), empty: !n };
 }
 /* Sidik jari dari snapshot yang SUDAH ada (dipakai setelah upload; tidak membaca ulang database). */
 async function fpOfSnap(o) {
   const st = fpNew();
-  for (const c of DBS) { await fpWalk(c.k, st); await fpWalk(o.d[c.k], st); }
+  for (const c of DBS) { if (c.ls && !(o.d[c.k] && Object.keys(o.d[c.k]).length)) continue; await fpWalk(c.k, st); await fpWalk(o.d[c.k], st); }
   return fpEnd(st);
 }
 
@@ -173,7 +177,15 @@ function validBackup(c, v) {
   if (c.kp) return Array.isArray(v) && v.every(x => x && typeof x === 'object' && x[c.kp] != null);
   return typeof v === 'object';
 }
+/* Tanda dicek digabung per faktur (bukan ditimpa): yang waktu ubahnya (ut, atau at untuk data lama) paling baru menang. Seri -> data masuk menang. */
+const revT = x => (x && (x.ut || x.at)) || 0;
+function mergeRev(local, inc) {
+  const out = Object.assign({}, local || {});
+  for (const k of Object.keys(inc || {})) if (!out[k] || revT(inc[k]) >= revT(out[k])) out[k] = inc[k];
+  return out;
+}
 async function apply(o) {
+  let revDirty = false;   /* true bila ada tanda di device ini yang lebih baru dari data masuk (belum ada di cloud) */
   /* 1) Validasi SEMUA bagian dulu, sebelum ada data yang disentuh. */
   for (const c of DBS) {
     if (!(c.k in o.d)) continue;
@@ -184,6 +196,12 @@ async function apply(o) {
   /* 2) Tulis per database: satu transaksi, di-abort bila ada error, db selalu ditutup. */
   for (const c of DBS) {
     if (!(c.k in o.d)) continue;                              /* backup lama (sebelum ada tab ini): jangan hapus data yang ada */
+    if (c.ls) {   /* localStorage: gabung, jangan clear() */
+      const inc = o.d[c.k] || {}, m = mergeRev(await readOne(c), inc);
+      LS.setItem(c.ls, JSON.stringify(m));
+      if (Object.keys(m).some(k => m[k] !== inc[k])) revDirty = true;
+      continue;
+    }
     const db = await idb(c.db, c.st, c.kp);
     try {
       const tx = db.transaction(c.st, 'readwrite'), s = tx.objectStore(c.st), v = o.d[c.k];
@@ -195,15 +213,16 @@ async function apply(o) {
       await txd(tx);
     } finally { db.close(); }
   }
+  return revDirty;
 }
 function cnt(o) {
   const d = o.d || {};
   return { p: cntOf('penjualan', d.penjualan), u: cntOf('uangmasuk', d.uangmasuk), u2: cntOf('um2', d.um2), a: cntOf('ar', d.ar),
-    b: cntOf('pjbatal', d.pjbatal), h: cntOf('pjharga', d.pjharga), m: cntOf('cekmanual', d.cekmanual) };
+    b: cntOf('pjbatal', d.pjbatal), h: cntOf('pjharga', d.pjharga), m: cntOf('cekmanual', d.cekmanual), r: cntOf('pjrev', d.pjrev) };
 }
 const sum = o => {
-  const c = cnt(o), f = x => x.toLocaleString("id-ID"), man = c.b + c.h + c.m;
-  return `Penjualan: ${f(c.p)} file • Uang Masuk: ${f(c.u2)} bulan • AR: ${f(c.a)} file` + (man ? ` • Keputusan manual: ${f(man)} (batal ${f(c.b)}, harga ${f(c.h)}, cek ${f(c.m)})` : '');
+  const c = cnt(o), f = x => x.toLocaleString("id-ID"), man = c.b + c.h + c.m + c.r;
+  return `Penjualan: ${f(c.p)} file • Uang Masuk: ${f(c.u2)} bulan • AR: ${f(c.a)} file` + (man ? ` • Keputusan manual: ${f(man)} (batal ${f(c.b)}, harga ${f(c.h)}, cek ${f(c.m)}, dicek ${f(c.r)})` : '');
 };
 /* Kosong = TIDAK ADA data apa pun, termasuk keputusan manual. */
 const isEmpty = o => { const c = cnt(o); return !(c.p || c.u || c.u2 || c.a || c.b || c.h || c.m); };
@@ -307,7 +326,9 @@ async function download(silent) {
   if (!rows || rows.length !== m.n) throw new Error('Data cloud belum lengkap, coba lagi.');
   const o = await unpack(await unseal(await unb64(rows.map(r => r.data).join('')), code));
   if (!silent && !confirm(`Ambil data dari cloud (${fmtT(m.ver)})?\n\n${sum(o)}\n\nData di device ini akan DITIMPA.`)) return msg('Dibatalkan.');
-  await apply(o); LS.setItem('syncLast', m.ver); LS.setItem('syncFp', (await quick()).fp); LS.removeItem('syncHash'); notifyPulled(); msg('✅ Selesai. Memuat ulang...'); setTimeout(() => location.reload(), 700);
+  const rd = await apply(o); LS.setItem('syncLast', m.ver); LS.setItem('syncFp', (await quick()).fp); LS.removeItem('syncHash');
+  if (rd) { LS.setItem('syncFp', 'tanda-dicek-lokal'); LS.removeItem('syncChecked'); }   /* ada tanda dicek lokal yang lebih baru: jangan dianggap sudah tersinkron, kirim ke cloud setelah muat ulang */
+  notifyPulled(); msg('✅ Selesai. Memuat ulang...'); setTimeout(() => location.reload(), 700);
 }
 
 /* ---------- aksi backup ---------- */
