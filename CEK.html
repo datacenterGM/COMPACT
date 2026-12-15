@@ -95,9 +95,9 @@
   .pager button:disabled { opacity:.4; cursor:not-allowed; }
   .rule { font-size:.7rem; color:var(--muted); padding:0 .7rem .4rem; flex-shrink:0; line-height:1.4; }
   tr.clk { cursor:pointer; }
-  .ov { display:none; position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.55); align-items:center; justify-content:center; padding:12px; }
+  .ov { display:none; position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.55); align-items:center; justify-content:center; padding:6px 12px; }
   .ov.show { display:flex; }
-  .mbox { background:var(--card); color:var(--text); width:min(100%,820px); max-height:94vh; overflow:auto; border-radius:12px; border:1px solid var(--border); }
+  .mbox { background:var(--card); color:var(--text); width:min(100%,1040px); max-height:97vh; overflow:auto; border-radius:12px; border:1px solid var(--border); }
   .mhead { display:flex; justify-content:space-between; align-items:center; padding:.7rem 1rem; background:var(--th2); color:#fff; font-weight:700; border-radius:12px 12px 0 0; }
   .mhead button { background:none; border:0; color:#fff; font-size:1.1rem; cursor:pointer; }
   .mbody { padding:.9rem 1rem; }
@@ -670,7 +670,7 @@ function render() {
   const showOD = state.f === 'NONE_DUE', nc = showOD ? 13 : 12;
   $('tb').querySelector('thead').innerHTML =
     '<tr><th class="g1" colspan="' + (nc - 4) + '">DATA PENJUALAN</th><th class="g2" colspan="4">DATA UANG MASUK</th></tr>' +
-    '<tr>' + ['Tanggal','No. Faktur','Total Faktur','Sales','Customer','Alamat','Produk','Pembayaran'].concat(showOD ? ['OD (hari)'] : []).map(h => '<th class="c1">' + h + '</th>').join('') + '<th class="c2">Status UM</th><th class="c2">Tgl UM</th><th class="c2">Nominal UM</th><th class="c2">Ket</th></tr>';
+    '<tr>' + ['Tgl Faktur','No. Faktur','Total Faktur','Sales','Customer','Alamat','Produk','Pembayaran'].concat(showOD ? ['OD (hari)'] : []).map(h => '<th class="c1">' + h + '</th>').join('') + '<th class="c2">Status UM</th><th class="c2">Tgl UM</th><th class="c2">Nominal UM</th><th class="c2">Ket</th></tr>';
   const body = $('tb').querySelector('tbody');
   if (!SALES_ROWS.length) body.innerHTML = '<tr><td class="empty" colspan="' + nc + '">Belum ada data Penjualan. Upload dulu di tab PENJUALAN (Menu → Upload File Excel), lalu klik ↻ Muat Ulang.</td></tr>';
   else if (!rows.length) body.innerHTML = '<tr><td class="empty" colspan="' + nc + '">Tidak ada faktur pada filter ini</td></tr>';
@@ -753,7 +753,7 @@ function openModal(i) {
   const r = VIEW[i]; if (!r) return; cur = r;
   const isTi = r.cat === 'TITIP' || r.cat === 'NONE' || !!r.lunasMan;
   $('mTitle').textContent = 'Faktur ' + r.faktur + (isTi ? (r.lunasMan ? ' — dilunasi manual' : r.cat === 'NONE' ? ' — belum masuk' : ' — titip / belum lunas') : (r.manual ? ' — dicek manual: sesuai (koreksi ' + korDate(r.manual.at) + ')' : ' — ada beda data'));
-  const kv = [['Tanggal', r.tanggal], ['No. Faktur', r.faktur], ['Total Faktur', fmt(r.total)], ['Pembayaran', r.pay], ['Customer', r.customer], ['Alamat', r.alamat], ['Sales', r.sales], ['Produk', r.prod]];
+  const kv = [['Tgl Faktur', r.tanggal], ['No. Faktur', r.faktur], ['Total Faktur', fmt(r.total)], ['Pembayaran', r.pay], ['Customer', r.customer], ['Alamat', r.alamat], ['Sales', r.sales], ['Produk', r.prod]];
   const kk = korOf(r);
   const kbox = kk ? '<div class="kbox"><div><b>✎ DATA KOREKSI</b></div>' +
     '<div><b>' + (r.lunasMan ? 'Dilunasi manual' : 'Dipindahkan manual ke Sesuai') + ' pada:</b>' + korDate(kk.at) + (kk.at ? ' ' + new Date(kk.at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '') + '</div>' +
@@ -763,7 +763,7 @@ function openModal(i) {
   $('mBody').innerHTML = kbox + '<h4>Data Penjualan</h4><div class="kv">' + kv.map(x => '<div><span>' + x[0] + '</span><b>' + esc(x[1] || '-') + '</b></div>').join('') + '</div>' +
     (isTi ? '<h4>Pembayaran</h4><div class="kv"><div><span>Total Faktur</span><b>' + fmt(r.total) + '</b></div><div><span>Sudah Dibayar</span><b>' + fmt(r.paid || 0) + '</b></div><div><span>Sisa</span><b class="' + (r.total - (r.paid || 0) > 1 && !r.lunasMan ? 'bad' : 'good') + '">' + fmt(r.lunasMan ? 0 : Math.max(0, r.total - (r.paid || 0))) + '</b></div><div><span>Status</span><b>' + esc(r.status) + (r.lunasMan ? ' (manual)' : '') + '</b></div></div>' : '') +
     '<h4>Temuan</h4>' + (r.issues.length ? r.issues.map(x => '<div><span class="x">' + esc(x) + '</span></div>').join('') : '<div class="dim">' + (r.cat === 'NONE' ? esc(r.info) : '—') + '</div>') +
-    '<h4>Catatan Uang Masuk (' + r.um.length + ')</h4><table class="mt"><thead><tr><th>Tgl Laporan</th><th>Section</th><th>No Faktur UM</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Produk</th><th>Bayar</th><th>Status</th></tr></thead><tbody>' +
+    '<h4>Catatan Uang Masuk (' + r.um.length + ')</h4><table class="mt"><thead><tr><th>Tgl Uang Masuk</th><th>Section</th><th>No Faktur UM</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Produk</th><th>Bayar</th><th>Status</th></tr></thead><tbody>' +
     r.um.slice().sort((a, b) => (a.tanggal_laporan_str || '').localeCompare(b.tanggal_laporan_str || '')).map(u =>
       '<tr><td>' + dmy(u.tanggal_laporan_str) + '</td><td>' + (u.section === 'PIUTANG' ? 'Piutang Tempo' : 'Cash Dropping') + '</td><td>' + esc(u.no_faktur) + '</td><td>' + esc(u.nama_toko) + '</td><td>' + esc(u.alamat) + '</td><td>' + esc(u.sales) + '</td><td>' + pnm(u) + '</td><td style="text-align:right">' + fmt(u.total_bayar) + '</td><td>' + esc(u.status) + '</td></tr>').join('') +
     '</tbody></table><h4>Catatan saya</h4><textarea id="mNote" placeholder="' + (isTi ? 'Mis. sudah dicek manual, pelanggan sudah bayar / transfer tanggal …' : 'Mis. sudah dicek, memang nama toko berbeda…') + '">' + esc(r.lunasMan ? (r.lunasMan.note || '') : (r.manual ? (r.manual.note || '') : '')) + '</textarea>';
@@ -848,7 +848,7 @@ function ketRich(r) {
 function buildPrintWorkbook(EJ, o) {
   const wb = new EJ.Workbook(); wb.creator = 'CEK'; wb.created = o.savedAt;
   const ws = wb.addWorksheet('CEK', { views: [{ state: 'frozen', ySplit: 6 }] });
-  const od = o.od, heads = ['Tanggal','No. Faktur','Total Faktur','Sales','Customer','Alamat','Produk','Pembayaran'].concat(od ? ['OD (hari)'] : [], ['Status UM','Tgl UM','Nominal UM','Ket']);
+  const od = o.od, heads = ['Tgl Faktur','No. Faktur','Total Faktur','Sales','Customer','Alamat','Produk','Pembayaran'].concat(od ? ['OD (hari)'] : [], ['Status UM','Tgl UM','Nominal UM','Ket']);
   const widths = [10,17,14,10,22,22,11,11].concat(od ? [9] : [], [13,11,13,46]), n = heads.length, nSales = 8 + (od ? 1 : 0);
   ws.columns = widths.map(w => ({ width: w }));
   const thin = { style: 'thin', color: { argb: 'FF9CA3AF' } }, box = { top: thin, left: thin, bottom: thin, right: thin };
@@ -915,7 +915,7 @@ async function exportXlsPrint() {
 $('bXls').addEventListener('click', async () => {
   if (typeof ExcelJS !== 'undefined') { try { await exportXlsPrint(); return; } catch (e) { console.error(e); } }   /* gagal / pustaka tak termuat -> pakai ekspor sederhana */
   if (typeof XLSX === 'undefined') { alert('Library Excel belum termuat (cek koneksi internet).'); return; }
-  const od = state.f === 'NONE_DUE', head = ['Tanggal','No. Faktur','Total Faktur','Sales','Customer','Alamat','Produk','Pembayaran'].concat(od ? ['OD (hari)'] : [], ['Status UM','Tgl UM','Nominal UM','Ket']);
+  const od = state.f === 'NONE_DUE', head = ['Tgl Faktur','No. Faktur','Total Faktur','Sales','Customer','Alamat','Produk','Pembayaran'].concat(od ? ['OD (hari)'] : [], ['Status UM','Tgl UM','Nominal UM','Ket']);
   const aoa = [['DATA PENJUALAN','','','','','','',''].concat(od ? [''] : [], ['DATA UANG MASUK','','','']), head].concat(VIEW.map(r =>
     (r.orph ? ['', '', '', '', '', '', '', ''] : [r.tanggal, r.faktur, r.total, r.sales, r.customer, r.alamat, r.prod, r.pay]).concat(od ? [r.orph ? '' : (odDays(r.tanggal) || 0)] : [], [stText(r), tglUMList(r).join(', '), nomList(r).join(', '), (r.issues.length ? r.issues.join(' | ') + ' || ' : (r.cat === 'OK' ? 'Sesuai || ' : '')) + String(r.info || '').replace(/\n/g, ' · ')])));
   const ws = XLSX.utils.aoa_to_sheet(aoa);
