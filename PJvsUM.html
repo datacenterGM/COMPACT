@@ -776,6 +776,18 @@ function tempoPay(e, um, m1, m2, byPay) {
   }
 }
 
+/* Pembayaran Piutang di UM untuk faktur e. Satu nomor faktur bisa tertulis untuk 2 toko berbeda di UM (salah ketik / terpakai toko lain):
+   bila toko pertama tidak mirip customer faktur, ambil hanya baris pembayaran yang nama tokonya mirip. Tanpa baris yang mirip → null (belum ada). */
+function piutOf(e, um) {
+  const pp = um.piut.get(e.k); if (!pp) return null;
+  const en = cekNorm(e.cust), ec = cekCore(e.cust);
+  if (cekSimN(en, ec, cekNorm(pp.toko), cekCore(pp.toko)) > 0) return pp;
+  const mine = pp.pays.filter(x => cekSimN(en, ec, cekNorm(x.toko), cekCore(x.toko)) > 0);
+  if (!mine.length) return null;
+  const r = { bayar: 0, tgl: mine[0].tgl, toko: mine[0].toko, sales: mine[0].sales || pp.sales, ket: pp.ket, mny: 0, rpa: 0, pays: mine };
+  mine.forEach(x => { r.bayar += x.bayar; r.mny += x.mny; r.rpa += x.rpa; if (x.tgl && x.tgl < r.tgl) r.tgl = x.tgl; });
+  return r;
+}
 /* Satu baris per faktur + pasangan Uang Masuk (sama dengan tombol Simpan Excel di PJ; Tempo dilengkapi titip & sisa) */
 function buildFakturRows(pay, rows, byPay) {
   const um = cekUM, m1 = cekCache && cekCache.m1, m2 = cekCache && cekCache.m2;
@@ -802,8 +814,8 @@ function buildFakturRows(pay, rows, byPay) {
     if (mt) {
       let u = mt.u, amtEq = mt.sc.amtEq, viaPiut2 = false;
       /* Titip di Dropping + pelunasan di Piutang untuk faktur yang sama: gabungkan, jangan hanya lihat baris Dropping */
-      const pp2 = um.piut.get(e.k);
-      if (!amtEq && pp2 && pp2.bayar > 0 && cekSimN(cekNorm(e.cust), cekCore(e.cust), cekNorm(pp2.toko), cekCore(pp2.toko)) > 0) {
+      const pp2 = piutOf(e, um);
+      if (!amtEq && pp2 && pp2.bayar > 0) {
         const gab = u.bayar + pp2.bayar;
         if (Math.abs(gab - e.tot) < 1 || gab < e.tot) {
           u = Object.assign({}, u, { bayar: gab, mny: u.mny + pp2.mny, rpa: u.rpa + pp2.rpa, ket: pp2.ket || u.ket });
@@ -823,9 +835,8 @@ function buildFakturRows(pay, rows, byPay) {
     } else {
       /* Faktur Cash yang uang masuknya dicatat di bagian PIUTANG UM (dibayar belakangan, bukan setoran Cash Dropping):
          cocokkan lewat nomor faktur yang persis sama + nama toko mirip. Tanpa kecocokan nama tetap dianggap belum ada. */
-      const pp = um.piut.get(e.k);
-      const nmOk = pp && cekSimN(cekNorm(e.cust), cekCore(e.cust), cekNorm(pp.toko), cekCore(pp.toko)) > 0;
-      if (pp && nmOk && pp.bayar > 0) {
+      const pp = piutOf(e, um);
+      if (pp && pp.bayar > 0) {
         const px = pp.pays[0] || {};
         const u = { tgl: pp.tgl, fk0: e.k, toko: pp.toko, alamat: px.alamat || '', sales: pp.sales || '', mny: pp.mny, rpa: pp.rpa, bayar: pp.bayar, ket: pp.ket || '' };
         e.um = { tgl: cekFmtIso(u.tgl), no: u.fk0, toko: u.toko, alamat: u.alamat, sales: u.sales, mny: u.mny, rpa: u.rpa, tot: u.bayar };
