@@ -4851,6 +4851,11 @@ function toggleMenu(e) {
       d.mc = Math.max(0, (+d.mc || 0) - (+t.mCash || 0)); d.mt = Math.max(0, (+d.mt || 0) - (+t.mTf || 0));
       d.rc = Math.max(0, (+d.rc || 0) - (+t.rCash || 0)); d.rt = Math.max(0, (+d.rt || 0) - (+t.rTf || 0));
     }
+    function korKetSet(v, caretIn) {
+      const el = document.getElementById('kKet'); if (!el) return;
+      el.value = v; el.focus();
+      if (caretIn) { const p = v.length - 1; try { el.setSelectionRange(p, p); } catch (e) {} }
+    }
     function korKetOpts(cur) {
       cur = String(cur == null ? '' : cur);
       const opts = [['LUNAS', 'LUNAS'], ['TITIP', 'TITIP'], ['', '(kosong)']];
@@ -4875,7 +4880,8 @@ function toggleMenu(e) {
           '<div><label for="kToko">Nama toko</label><input class="kor-in" id="kToko" value="' + esc(x.toko) + '"></div>' +
           '<div><label for="kAlamat">Alamat</label><input class="kor-in" id="kAlamat" value="' + esc(x.alamat) + '"></div>' +
           '<div><label for="kSales">Sales</label><input class="kor-in" id="kSales" value="' + esc(x.sales) + '"></div>' +
-          '<div><label for="kKet">Keterangan (Ket)</label><select class="kor-in" id="kKet">' + korKetOpts(x.ket) + '</select></div>' +
+          '<div><label for="kKet">Keterangan (Ket) — boleh diketik bebas</label><input class="kor-in" id="kKet" value="' + esc(x.ket || '') + '" placeholder="LUNAS / TITIP / mis. LUNAS (ada retur 280000)" autocomplete="off">' +
+            '<div class="kor-ketq" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px"><button type="button" class="btn btn-ghost btn-sm" onclick="korKetSet(\'LUNAS\')">LUNAS</button><button type="button" class="btn btn-ghost btn-sm" onclick="korKetSet(\'TITIP\')">TITIP</button><button type="button" class="btn btn-ghost btn-sm" onclick="korKetSet(\'\')">(kosong)</button><button type="button" class="btn btn-ghost btn-sm" onclick="korKetSet(\'LUNAS ()\',true)" title="Untuk selisih nominal yang sudah dijelaskan, mis. retur">LUNAS ( … )</button></div></div>' +
           '<div><label for="kSection">Bagian (Section)</label><select class="kor-in" id="kSection" onchange="korSecChange()">' + KOR_SEC.map(o => '<option value="' + o[0] + '"' + (o[0] === x.section ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>' +
           '<div id="kSecHint" style="grid-column:1/-1;display:none;font-size:0.76rem;color:var(--muted);margin-top:-4px"></div>' +
         '</div>' +

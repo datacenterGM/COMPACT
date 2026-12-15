@@ -566,13 +566,15 @@ function evaluate(rec, S) {
     const wrong = um.filter(r => r.section && r.section !== want);
     if (wrong.length) issues.push('Pembayaran ' + rec.pay + ' seharusnya ' + (want === 'PIUTANG' ? 'Piutang Tempo' : 'Cash Dropping') + ', tercatat di ' + (wrong[0].section === 'PIUTANG' ? 'Piutang Tempo' : 'Cash Dropping'));
   }
+  /* KET di UM berbentuk "LUNAS (alasan)", mis. "LUNAS (ada retur 280000)" = selisih nominal sudah dijelaskan manual di UM */
+  const ketExplained = um.some(r => /LUNAS\s*\([^)]{3,}\)/i.test(String(r.status || '')));
   const tg = Math.max(0, ...um.map(r => Number(r.tagihan) || 0));
-  if (tg > 0 && Math.abs(tg - rec.total) > 1) issues.push('Tagihan uang masuk ' + fmt(tg) + ' ≠ total faktur ' + fmt(rec.total));
+  if (tg > 0 && Math.abs(tg - rec.total) > 1 && !ketExplained) issues.push('Tagihan uang masuk ' + fmt(tg) + ' ≠ total faktur ' + fmt(rec.total));
   if (rec.typoFaktur) issues.push('No Faktur di uang masuk "' + rec.typoFaktur + '" ≠ faktur "' + rec.faktur + '" (kemungkinan salah ketik, dicocokkan lewat customer/nominal)');
   /* Status mengikuti KET di UM. Bila hitungan nominal aplikasi berbeda dari KET UM, selisihnya ditulis di Ket (masuk "Ada Beda Data") */
   const kets = rec.ketUM || '(kosong)';
   const sisa = Math.max(0, rec.total - paid), cukup = paid >= rec.total - 1;
-  if (rec.status === 'LUNAS' && !rec.lunasMan && !manual && !cukup) issues.push('KET di UM: LUNAS, tetapi uang masuk baru ' + fmt(paid) + ' dari ' + fmt(rec.total) + ' (kurang ' + fmt(sisa) + ')');
+  if (rec.status === 'LUNAS' && !rec.lunasMan && !manual && !cukup && !ketExplained) issues.push('KET di UM: LUNAS, tetapi uang masuk baru ' + fmt(paid) + ' dari ' + fmt(rec.total) + ' (kurang ' + fmt(sisa) + ')');
   else if (rec.status === 'TITIP' && cukup) issues.push('Uang masuk ' + fmt(paid) + ' sudah menutup faktur ' + fmt(rec.total) + ', tetapi KET di UM ' + (kets === '(kosong)' ? 'kosong' : '\"' + kets + '\"') + ' (belum LUNAS)');
   else if (rec.status === 'TITIP') issues.push('Baru dibayar ' + fmt(paid) + ' dari ' + fmt(rec.total) + ' (sisa ' + fmt(sisa) + ')' + (kets === '(kosong)' ? ' · KET di UM kosong' : ''));
   rec.issues = issues;
