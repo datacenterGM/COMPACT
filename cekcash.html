@@ -227,7 +227,7 @@ body { padding: 0 !important; overflow: hidden; }
         <select id="ccKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA2">Rupa2</option><option value="CAMPUR">Campur</option></select>
       </label>
       <label class="cr-f">STATUS CEK
-        <select id="ccSt"><option value="">Semua</option><option value="MASALAH">⚠ Belum cocok (semua)</option><option value="BELUM">Belum ada uang masuk</option><option value="TANPA">No faktur tidak ada di Penjualan</option><option value="UBAH">↻ Berubah Cash → Tempo</option><option value="KURANG">Kurang</option><option value="LEBIH">Lebih</option><option value="COCOK">Cocok</option><option value="DICEK">✔ Sudah dicek &amp; lunas (PJvsUM)</option></select>
+        <select id="ccSt"><option value="">Semua</option><option value="MASALAH">⚠ Belum cocok (semua)</option><option value="BELUM">Belum ada uang masuk</option><option value="TANPA">No faktur tidak ada di Penjualan</option><option value="KURANG">Kurang</option><option value="LEBIH">Lebih</option><option value="COCOK">Cocok</option><option value="DICEK">✔ Sudah dicek &amp; lunas (PJvsUM)</option></select>
       </label>
       <button type="button" class="cr-btn" id="ccReset">✕ Reset</button>
       <button type="button" class="cr-btn" id="ccXls">⬇ Excel</button>
@@ -485,12 +485,12 @@ async function ccLoadAll() {
     byFk.forEach(function (lines, fk) {
       var f = lines[0];
       var ubah = !isCash(f);
-      if (ubah && !(isTempo(f) && wc.has(fk))) return;      /* Tempo biasa: urusan tab Piutang; yang tadinya Cash lalu berubah ke Tempo: ikut dicek di sini */
+      if (ubah) return;      /* bukan Cash (termasuk yang tadinya Cash lalu dipindah ke Tempo): urusan tab Piutang, tidak ikut Cek Cash */
       if (batalMap[fk]) return;
       var total = invTotals.get(fk) || 0; if (!(total > 0)) return;
       var u0 = um.get(fk), u = (u0 && u0.n) ? u0 : null, nFor = u0 ? u0.foreign.length : 0;
       var paid = u ? u.minyak + u.rupa : 0, diff = paid - total, st, ketTxt;
-      if (!u) { st = 'BELUM'; ketTxt = 'BELUM ADA uang masuk'; }
+      if (!u) { st = 'BELUM'; ketTxt = 'DATA UM BELUM ADA'; }
       else if (Math.abs(diff) <= TOL) { st = 'COCOK'; ketTxt = 'COCOK — nominal sama dengan total faktur'; }
       else if (diff < 0) { st = 'KURANG'; ketTxt = 'KURANG Rp ' + rp(-diff) + (u.ket ? ' (' + u.ket + ')' : '') + ' — uang masuk lebih kecil dari faktur'; }
       else { st = 'LEBIH'; ketTxt = 'LEBIH Rp ' + rp(diff) + ' — uang masuk melebihi total faktur'; }
