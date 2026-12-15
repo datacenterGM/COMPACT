@@ -574,7 +574,7 @@ async function ccLoadAll() {
     });
   }
 
-  function katBadge(k) { return '<span class="cr-kat ' + (k === 'MINYAK' ? 'fitri' : 'rupa') + '">' + (k === 'MINYAK' ? 'FITRI' : k === 'CAMPUR' ? 'CAMPUR' : 'RUPA-RUPA') + '</span>'; }
+  function katBadge(k) { return '<span class="cr-kat ' + (k === 'MINYAK' ? 'fitri' : 'rupa') + '">' + (k === 'MINYAK' ? 'FITRI' : k === 'CAMPUR' ? 'CAMPUR' : 'RUPA2') + '</span>'; }
   function stBadge(k) { k = String(k || ''); if (!k) return ''; return '<span class="cr-ket ' + (k === 'LUNAS' ? 'l' : /^TITIP/.test(k) ? 't' : 'x') + '">' + pe(k) + '</span>'; }
 
   function render() {
@@ -599,11 +599,14 @@ async function ccLoadAll() {
     if (!rows.length) { bar.innerHTML = '<div class="cr-empty">Tidak ada faktur Cash yang cocok dengan filter.</div>'; $('ccFoot').innerHTML = ''; return; }
     var h = '<table class="pt-tbl cc-tbl"><thead><tr><th colspan="7" class="cc-gj">DATA PENJUALAN (CASH)</th><th colspan="8" class="cc-gu">DATA UANG MASUK</th></tr>' +
       '<tr class="cc-h2"><th class="cc-j">Tanggal</th><th class="cc-j">No. Faktur</th><th class="cc-j">Produk</th><th class="cc-j">TOTAL FAKTUR</th><th class="cc-j">Sales</th><th class="cc-j">Customer</th><th class="cc-j">Alamat</th>' +
-      '<th class="cc-u cc-sep">Tanggal</th><th class="cc-u">No. Faktur UM</th><th class="cc-u">Toko (UM)</th><th class="cc-u">Minyak</th><th class="cc-u">Rupa-Rupa</th><th class="cc-u">Total</th><th class="cc-u">Status UM</th><th class="cc-u">Ket</th></tr></thead><tbody>';
+      '<th class="cc-u cc-sep">Tanggal</th><th class="cc-u">No. Faktur UM</th><th class="cc-u">Toko (UM)</th><th class="cc-u">Minyak</th><th class="cc-u">Rupa2</th><th class="cc-u">Total</th><th class="cc-u">Status UM</th><th class="cc-u">Ket</th></tr></thead><tbody>';
     rows.slice(0, lim).forEach(function (r) {
-      var cls = r.st === 'COCOK' ? 'pt-ok' : r.st === 'DICEK' ? 'cc-dc' : r.st === 'BELUM' ? 'cc-no' : 'pt-df', orp = r.orphan ? ' cc-orph' : '';
-      h += '<tr class="cc-' + r.st.toLowerCase() + '" data-fk="' + pe(r.fk) + '" title="Klik untuk lihat detail"><td class="c">' + pe(r.tgl) + '</td><td class="c' + orp + '"' + (r.orphan ? ' title="No faktur ini tidak ada di Data Penjualan"' : '') + '>' + pe(r.no) + '</td><td class="c pt-kp">' + katBadge(r.kat) + (r.ubah ? ' <span class="cr-ket t" title="Faktur ini tadinya Cash, sekarang Tempo">↻ TEMPO</span>' : '') + '</td>' +
-        '<td class="r cc-tf">' + (r.orphan ? '' : rp(r.total)) + '</td><td>' + pe(r.sales) + '</td><td class="pt-cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="pt-al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>' +
+      var cls = r.st === 'COCOK' ? 'pt-ok' : r.st === 'DICEK' ? 'cc-dc' : r.st === 'BELUM' ? 'cc-no' : 'pt-df';
+      var pjCells = r.orphan
+        ? '<td class="cc-orph" title="No faktur ini tidak ada di Data Penjualan"></td>'.repeat(7)
+        : '<td class="c">' + pe(r.tgl) + '</td><td class="c">' + pe(r.no) + '</td><td class="c pt-kp">' + katBadge(r.kat) + '</td>' +
+          '<td class="r cc-tf">' + rp(r.total) + '</td><td>' + pe(r.sales) + '</td><td class="pt-cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="pt-al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>';
+      h += '<tr class="cc-' + r.st.toLowerCase() + '" data-fk="' + pe(r.fk) + '" title="Klik untuk lihat detail">' + pjCells +
         '<td class="c cc-sep"' + (r.u && r.u.n > 1 ? ' title="' + r.u.n + ' kali bayar; tanggal = pembayaran terakhir"' : '') + '>' + pe(dmy(r.uTgl)) + (r.u && r.u.n > 1 ? ' <small>(' + r.u.n + '×)</small>' : '') + '</td>' +
         '<td class="c">' + pe(r.uNo) + '</td><td class="pt-cu" title="' + pe(r.uToko) + '">' + pe(r.uToko) + '</td>' +
         '<td class="r">' + cell(r.minyak) + '</td><td class="r">' + cell(r.rupa) + '</td><td class="r pt-tot">' + cell(r.paid) + '</td>' +
@@ -621,7 +624,7 @@ async function ccLoadAll() {
   function recOf(fk) { for (var i = 0; i < recs.length; i++) if (recs[i].fk === fk) return recs[i]; return null; }
   function umTbl(rows, frCls) {
     if (!rows.length) return '<div class="cr-empty" style="padding:14px">Tidak ada.</div>';
-    return '<div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Tgl Bayar</th><th>Tgl Faktur</th><th>No. Faktur (diketik)</th><th>Ket</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Minyak</th><th>Rupa-Rupa</th><th>Total</th></tr></thead><tbody>' +
+    return '<div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Tgl Bayar</th><th>Tgl Faktur</th><th>No. Faktur (diketik)</th><th>Ket</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Minyak</th><th>Rupa2</th><th>Total</th></tr></thead><tbody>' +
       rows.map(function (q) { return '<tr' + (frCls ? ' class="pt-fr"' : '') + '><td class="c">' + pe(dmy(q.tgl)) + '</td><td class="c">' + pe(q.tglFk) + '</td><td class="c">' + pe(q.no) + '</td><td class="c">' + stBadge(q.ket) + '</td><td>' + pe(q.toko) + '</td><td>' + pe(q.alamat) + '</td><td>' + pe(q.sales) + '</td><td class="r">' + cell(q.minyak) + '</td><td class="r">' + cell(q.rupa) + '</td><td class="r"><b>' + rp(q.minyak + q.rupa) + '</b></td></tr>'; }).join('') + '</tbody></table></div>';
   }
   /* tebak faktur yang benar untuk Uang Masuk yang no fakturnya tidak ada di Penjualan */
@@ -779,7 +782,7 @@ async function ccLoadAll() {
       view.forEach(function (r) { var a = S[r.st]; if (a) { a[0]++; a[1] += r.total; a[2] += r.paid; } if (!r.orphan) { tF += r.total; tU += r.paid; nF++; if (r.st === 'DICEK') dcDiff += r.total - r.paid; } });
 
       var COLS = [['Tanggal', 10, 'c'], ['No. Faktur', 17, 'c'], ['Produk', 11, 'c'], ['Total Faktur', 13, 'r'], ['Sales', 9, 'c'], ['Customer', 25, 'l'], ['Alamat', 22, 'l'],
-        ['Tanggal', 10, 'c'], ['No. Faktur UM', 17, 'c'], ['Toko (UM)', 25, 'l'], ['Minyak', 11, 'r'], ['Rupa-Rupa', 11, 'r'], ['Total UM', 12, 'r'], ['Status UM', 11, 'c'], ['Selisih', 11, 'r'], ['Keterangan', 42, 'l']];
+        ['Tanggal', 10, 'c'], ['No. Faktur UM', 17, 'c'], ['Toko (UM)', 25, 'l'], ['Minyak', 11, 'r'], ['Rupa2', 11, 'r'], ['Total UM', 12, 'r'], ['Status UM', 11, 'c'], ['Selisih', 11, 'r'], ['Keterangan', 42, 'l']];
       var N = COLS.length, NP = 7, H1 = 6, H2 = 7, AL = { c: 'center', l: 'left', r: 'right' }, NUM = { 4: 1, 11: 1, 12: 1, 13: 1, 15: 1 };
       ws.columns = COLS.map(function (c) { return { width: c[1] }; });
       var thin = function (a) { return { style: 'thin', color: { argb: a } }; }, fill = function (a) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: a } }; };
@@ -809,9 +812,9 @@ async function ccLoadAll() {
       /* isi */
       view.forEach(function (r) {
         var dF = xDate(dateKey(r.tgl)), dU = xDate(r.uTgl);
-        var prod = r.kat === 'MINYAK' ? 'FITRI' : r.kat === 'CAMPUR' ? 'CAMPUR' : 'RUPA-RUPA';
-        var row = ws.addRow([dF || r.tgl || '', r.no || '', prod, r.orphan ? '' : r.total, r.sales || '', r.cust || '', r.alamat || '',
-          dU || r.uTgl || '', r.uNo || '', r.uToko || '', r.minyak || '', r.rupa || '', r.paid || '', r.uKet || '', (r.u && !r.orphan) ? r.diff : '', r.ket || '']);
+        var prod = r.kat === 'MINYAK' ? 'FITRI' : r.kat === 'CAMPUR' ? 'CAMPUR' : 'RUPA2';
+        var row = ws.addRow((r.orphan ? ['', '', '', '', '', '', ''] : [dF || r.tgl || '', r.no || '', prod, r.total, r.sales || '', r.cust || '', r.alamat || '']).concat([
+          dU || r.uTgl || '', r.uNo || '', r.uToko || '', r.minyak || '', r.rupa || '', r.paid || '', r.uKet || '', (r.u && !r.orphan) ? r.diff : '', r.ket || '']));
         for (var c = 1; c <= N; c++) {
           var cell = row.getCell(c);
           cell.font = { size: 10 }; cell.border = BD('FF999999');
@@ -824,7 +827,7 @@ async function ccLoadAll() {
         else if (r.st === 'DICEK') { kc.fill = fill('FFC8E6C9'); kc.font = { size: 10, bold: true, color: { argb: 'FF14532D' } }; }
         else if (r.st === 'BELUM') { kc.fill = fill('FFFFE0B2'); kc.font = { size: 10, bold: true, color: { argb: 'FF92400E' } }; }
         else { kc.fill = fill('FFFFCC80'); sc.fill = fill('FFFFCC80'); kc.font = { size: 10, bold: true, color: { argb: 'FFB91C1C' } }; }
-        if (r.orphan) row.getCell(2).fill = fill('FFF8BBD0');
+        if (r.orphan) for (var oc = 1; oc <= NP; oc++) row.getCell(oc).fill = fill('FFF8BBD0');   /* tidak ada di Penjualan: sisi Penjualan kosong, merah muda */
       });
       /* total */
       var tr = ws.addRow(['TOTAL ' + nF.toLocaleString('id-ID') + ' FAKTUR', '', '', tF, '', '', '', '', '', 'Total Uang Masuk:', '', '', tU, '', tF - tU - dcDiff, 'BELUM MASUK / SELISIH ←']);
