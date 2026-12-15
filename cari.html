@@ -331,6 +331,8 @@
       .msel-pop { max-width: 86vw; }
       .toast { left: 10px; right: 10px; bottom: 14px; max-width: none; }
     }
+  
+    #bodyUM tr[data-fk] { cursor: pointer; }
   </style>
   <script>
     (function () {
@@ -1330,7 +1332,7 @@
           src += r.rCash || 0; srt += r.rTf || 0;
           if (i >= limUM) return '';
           const sec = r.section === 'PIUTANG' ? 'Piutang' : (r.section === 'DROPPING' ? 'Dropping' : (r.section || '—'));
-          return `<tr data-fk="${esc(String(r.faktur || '').trim().toUpperCase())}" data-toko="${esc(r.toko || '')}" data-sec="${esc(r.section || '')}">
+          return `<tr data-fk="${esc(String(r.faktur || '').trim().toUpperCase())}" data-toko="${esc(r.toko || '')}" data-sec="${esc(r.section || '')}" data-tgl="${esc(r.tgl || '')}" data-mk="${esc(r.mk || monthKeyFromDate(r.tgl) || '')}" data-tag="${Number(r.tagihan) || 0}" title="Klik untuk buka di UM → Rincian Harian">
             <td class="center" data-label="Tgl">${esc(r.tgl)}</td>
             <td class="center" data-label="Tgl Faktur">${esc(r.tglFaktur) || '—'}</td>
             <td class="center" data-label="No. Faktur">${esc(r.faktur) || '—'}</td>
@@ -1387,6 +1389,19 @@
       const c = e.target.closest('td.pcell'); if (!c) return;
       openFaktur(c.parentElement.dataset.ik);
     });
+    /* klik baris Uang Masuk -> buka tab UM, sub tab Rincian Harian, langsung ke baris yang sama */
+    document.getElementById('bodyUM').addEventListener('click', e => {
+      if (e.target.closest('a, button, input, select')) return;
+      const tr = e.target.closest('tr[data-fk]'); if (!tr) return;
+      const o = { faktur: tr.dataset.fk || '', toko: tr.dataset.toko || '', sec: tr.dataset.sec || '', tgl: tr.dataset.tgl || '',
+                  mk: tr.dataset.mk || '', tag: Number(tr.dataset.tag) || 0, q: tr.dataset.fk || tr.dataset.toko || '', ts: Date.now() };
+      try { localStorage.setItem('um_goto', JSON.stringify(o)); } catch (x) {}
+      try {
+        if (window.parent && window.parent !== window) window.parent.location.hash = '#um';   // index.html pindah ke tab UM
+        else window.open('UM.html', '_blank');
+      } catch (x) { window.open('UM.html', '_blank'); }
+    });
+
     document.getElementById('pjModalX').addEventListener('click', closeFaktur);
     document.getElementById('pjModal').addEventListener('click', e => { if (e.target.id === 'pjModal') closeFaktur(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeFaktur(); });

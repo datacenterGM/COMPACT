@@ -468,6 +468,7 @@
 
     .rin-row { cursor: pointer; }
     .rin-row:hover td { background: var(--card2); }
+    .rin-row.rin-hit td { background: rgba(59,130,246,.35) !important; box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
     .kor-mark { color: var(--accent); font-size: 0.8rem; margin-left: 4px; }
     .kor-box { max-width: 680px !important; max-height: 92vh; overflow: auto; }
     .kor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-bottom: 12px; }
@@ -4999,20 +5000,70 @@ function toggleMenu(e) {
     });
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape') closeKoreksi(); });
 
-    // Dari PJvsUM: "Buka di UM & cari ..." → pindah ke Rincian Harian dan isi kolom cari
-    function umGoto(q) {
-      q = String(q || '').trim(); if (!q) return;
-      switchTab('rincian');
+    // Dari PJvsUM / CARI: buka Rincian Harian. Dari CARI (klik baris Uang Masuk) → langsung ke baris yang sama & disorot.
+    function umGoto(arg) {
+      if (document.documentElement.classList.contains('titip-only')) return;   // frame TITIP bukan tujuan
+      const o = (arg && typeof arg === 'object') ? arg : { q: String(arg || '').trim() };
+      if (!o.faktur && !o.toko && !o.q) return;
+      if (o.faktur || o.toko) return umGotoRow(o);
+      return umGotoSearch(o.q);
+    }
+    async function umGotoSearch(q) {
+      await switchTab('rincian');
       const el = document.getElementById('searchRincian'); if (!el) return;
       el.value = q; pagState.rincian.page = 1; renderRincianTab();
     }
+    async function umGotoRow(o) {
+      const U = s => String(s || '').trim().toUpperCase();
+      const mk = o.mk && store[o.mk] ? o.mk : '';
+      if (!mk) return umGotoSearch(o.faktur || o.q || o.toko);   // bulan tidak dikenal → cari biasa
+      await switchTab('rincian');
+      try {
+        const sel = document.getElementById('rincianMonth');
+        await ensureMonthLoaded(mk);
+        sel.value = mk; rinSyncFromSelect();
+        document.getElementById('rincianSection').value = 'all';
+        document.getElementById('searchRincian').value = '';
+        document.querySelectorAll('#rincianKetGroup .filter-btn').forEach(b => b.classList.toggle('active', b.dataset.val === 'all'));
+        if (_selectsState.dateMonth) _selectsState.dateMonth.rincian = null;
+        populateRincianDates();
+        const dSel = document.getElementById('rincianDate');
+        dSel.value = [...dSel.options].some(op => op.value === o.tgl) ? o.tgl : 'all';
+
+        // cocokkan baris: paling persis dulu, lalu makin longgar
+        const tests = [
+          x => U(x.faktur) === U(o.faktur) && U(x.toko) === U(o.toko) && (!o.sec || x.section === o.sec) && x.tgl === o.tgl && (!o.tag || (Number(x.tagihan) || 0) === o.tag),
+          x => U(x.faktur) === U(o.faktur) && U(x.toko) === U(o.toko) && (!o.sec || x.section === o.sec) && x.tgl === o.tgl,
+          x => U(x.faktur) === U(o.faktur) && U(x.toko) === U(o.toko) && x.tgl === o.tgl,
+          x => o.faktur && U(x.faktur) === U(o.faktur) && x.tgl === o.tgl
+        ];
+        let idx = -1;
+        for (let pass = 0; pass < 2 && idx < 0; pass++) {
+          if (pass === 1) { dSel.value = 'all'; }          // tanggal tidak ada di pilihan → coba seluruh bulan
+          pagState.rincian.page = 1; renderRincianTab();
+          for (const t of tests) { idx = _rinRows.findIndex(t); if (idx >= 0) break; }
+        }
+        if (idx < 0) { toast('Baris tidak ditemukan di Rincian Harian, ditampilkan hasil pencarian faktur', 'error'); return umGotoSearch(o.faktur || o.toko); }
+
+        pagState.rincian.page = Math.floor(idx / pagState.rincian.size) + 1;
+        renderRincianTab();
+        const tr = document.querySelector('#rincianTabBody tr[data-ri="' + idx + '"]');
+        if (tr) {
+          tr.classList.add('rin-hit');
+          tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => tr.classList.remove('rin-hit'), 4000);
+        }
+      } catch (e) { console.error('umGotoRow', e); umGotoSearch(o.faktur || o.q || o.toko); }
+    }
     window.addEventListener('storage', ev => {
       if (ev.key !== 'um_goto' || !ev.newValue) return;
-      try { umGoto(JSON.parse(ev.newValue).q); } catch (e) {}
+      try { const o = JSON.parse(ev.newValue); if (o && Date.now() - (o.ts || Date.now()) < 30000) umGoto(o.faktur || o.toko ? o : o.q); } catch (e) {}
     });
     try {
-      const o = JSON.parse(localStorage.getItem('um_goto') || 'null');
-      if (o && o.q && Date.now() - (o.ts || 0) < 30000) { localStorage.removeItem('um_goto'); setTimeout(() => umGoto(o.q), 800); }
+      if (!document.documentElement.classList.contains('titip-only')) {
+        const o = JSON.parse(localStorage.getItem('um_goto') || 'null');
+        if (o && (o.q || o.faktur) && Date.now() - (o.ts || 0) < 30000) { localStorage.removeItem('um_goto'); setTimeout(() => umGoto(o.faktur || o.toko ? o : o.q), 800); }
+      }
     } catch (e) {}
 
     // ===================== EVENT LISTENERS (debounced search) =====================
