@@ -124,6 +124,10 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 /* Baris judul ringkasan disembunyikan agar tabel mendapat ruang lebih */
 .dash>.dash-head{display:none}
 .dash{margin-top:0}
+/* Kolom Pembayaran (Nominal, Sisa) dan Ket dilebarkan; geser ke kanan bila tidak muat */
+#ptBody thead tr:nth-child(2) th:nth-child(3n+2),#ptBody thead tr:nth-child(2) th:nth-child(3n){width:78px;min-width:78px}
+#ptBody td.kt{width:240px;min-width:240px;max-width:240px}
+#ptBody{overflow-x:scroll}
 </style>
 </head>
 <body>
