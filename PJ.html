@@ -1569,12 +1569,12 @@
         '<th>TOTAL FAKTUR</th>' +
         '<th>Sales</th>' +
         '<th>Customer</th>' +
-        '<th>Kd Customer</th>' +
         '<th>Alamat</th>' +
         '<th>Pembayaran</th>' +
         (full ? '<th>Margin</th><th>% Margin</th>' : '') +
         '<th>Harga Beli</th>' +
         (full ? '<th>Harga Jual Setelah Disc</th>' : '') +
+        '<th>Kd Customer</th>' +
         '</tr></thead><tbody>';
 
       pageData.forEach((r, i) => {
@@ -1602,7 +1602,6 @@
         html += '<td class="num' + (show ? ' total-faktur-cell' : '') + '">' + totTxt + '</td>';
         html += '<td class="center">' + (show ? (r.Sales || '') : '') + '</td>';
         html += '<td class="col-customer">' + (show ? (r.Customer || '') : '') + '</td>';
-        html += '<td class="center">' + (show ? (r['Kd Customer'] || '') : '') + '</td>';
         html += '<td class="col-alamat">' + (show ? (r.Alamat || '') : '') + '</td>';
         html += '<td class="center">' + (show ? (r.Pembayaran || '') + (r._payOrig !== undefined ? '<span class="bd bd-ubah" title="Diubah manual (asal di Excel: ' + pe(r._payOrig) + ')">DIUBAH</span>' : '') : '') + '</td>';
         const mg = (batalMap[fk] || r._pair) ? '' : formatNum((Number(r.Total) || 0) - (Number(r['Harga Beli']) || 0) * (Number(r.Jumlah) || 0));
@@ -1613,6 +1612,7 @@
         if (full) html += '<td class="num' + (mgLow ? ' mg-low' : '') + '">' + pm + '</td>';
         html += (r._hbOrig !== undefined ? '<td class="num hb-mod" title="Harga beli diubah (asal: ' + formatNum(r._hbOrig) + ')">' : '<td class="num">') + formatNum(r['Harga Beli']) + '</td>';
         if (full) html += '<td class="num">' + ((Number(r.Discount) || 0) ? formatNum((Number(r['Harga Jual']) || 0) - (Number(r.Discount) || 0)) : '') + '</td>';
+        html += '<td class="center">' + (show ? (r['Kd Customer'] || '') : '') + '</td>';
         html += '</tr>';
       });
       html += '</tbody>';
@@ -1634,7 +1634,7 @@
           '<td class="center">' + (noJml ? '' : [...sU.values()].map(v => formatNum(v)).join('<br>')) + '</td>' +
           '<td class="center">' + (noJml ? '' : [...sU.keys()].map(u => pe(u)).join('<br>')) + '</td><td colspan="2"></td>' +
           '<td class="num">' + formatNum(sT) + '</td><td class="num">' + formatNum(sF) + '</td>' +
-          '<td colspan="5"></td>' + (full ? '<td class="num">' + formatNum(sM) + '</td><td class="num">' + sP + '</td>' : '') + '<td colspan="' + (full ? 2 : 1) + '"></td></tr></tfoot>';
+          '<td colspan="4"></td>' + (full ? '<td class="num">' + formatNum(sM) + '</td><td class="num">' + sP + '</td>' : '') + '<td colspan="' + (full ? 3 : 2) + '"></td></tr></tfoot>';
       }
       html += '</table>';
       container.innerHTML = html;
