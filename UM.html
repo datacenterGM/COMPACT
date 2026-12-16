@@ -2389,7 +2389,7 @@ function toggleMenu(e) {
       if (!_titipDefaultSet && keys.length) {           // pertama kali: default = bulan terkini
         _titipDefaultSet = true;
         sel.value = keys[keys.length - 1];
-        cekSel = new Set([keys[keys.length - 1]]);
+        cekSel = new Set(keys.slice(-3));   // Cek TITIP: awal dibuka = 3 bulan terakhir
       } else if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
       else sel.value = 'all';
 
