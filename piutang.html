@@ -128,6 +128,9 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 #ptBody thead tr:nth-child(2) th:nth-child(3n+2),#ptBody thead tr:nth-child(2) th:nth-child(3n){width:78px;min-width:78px}
 #ptBody td.kt{width:240px;min-width:240px;max-width:240px}
 #ptBody{overflow-x:scroll}
+/* 5 kartu ringkasan */
+.kpi.teal{--accent:#0d9488}
+@media(min-width:1001px){.kpi-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -146,6 +149,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
     <div class="kpi green"><div class="kl">Belum Jatuh Tempo</div><div class="kv">—</div><div class="ks">Masih dalam batas waktu</div></div>
     <div class="kpi amber"><div class="kl">Terlambat · OD &lt; 30 hari</div><div class="kv">—</div><div class="ks">Perlu ditindaklanjuti</div></div>
     <div class="kpi red"><div class="kl">Piutang Kritis · OD ≥ 30 hari</div><div class="kv">—</div><div class="ks">Prioritas penagihan</div></div>
+    <div class="kpi teal"><div class="kl">Data Lunas</div><div class="kv">—</div><div class="ks">Sudah dibayar penuh</div></div>
   </div>
 </section>
 <div class="bar">
@@ -339,8 +343,8 @@ function syncMon() {
   $('ptMonBtn').title = MON.length ? MON.slice().sort().reverse().map(monLabel).join(', ') : '';
 }
 
-function filtered(tanpaUmur) {
-  var q = $('ptQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ptSales').value, ag = tanpaUmur ? '' : $('ptAge').value, kt = $('ptKat').value, st = $('ptSt').value;
+function filtered(tanpaUmur, tanpaStatus) {
+  var q = $('ptQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ptSales').value, ag = tanpaUmur ? '' : $('ptAge').value, kt = $('ptKat').value, st = tanpaStatus ? '' : $('ptSt').value;
   var rows = S.recs.filter(function (r) {
     if (sl && r.sales.toUpperCase() !== sl) return false;
     if (MON.length && MON.indexOf(r.mk) < 0) return false;
@@ -377,9 +381,12 @@ function renderDashboard() {
   var ages = ['', '0', '3', '2'], cls = ['blue','green','amber','red'], ag = $('ptAge').value;
   var f = document.activeElement, fokus = f && f.classList.contains('kpi') ? f.getAttribute('data-age') : null;
   $('ptKpis').innerHTML = sum.map(function (v, i) {
-    var on = ag === ages[i];
+    var on = ag === ages[i] && $('ptSt').value !== 'LUNAS';
     return '<button type="button" class="kpi ' + cls[i] + (on ? ' active' : '') + '" data-age="' + ages[i] + '" aria-pressed="' + on + '" title="Klik untuk menampilkan datanya (Rp ' + rp(v) + ')"><span class="kl">' + names[i] + '</span><span class="kv">' + moneyShort(v) + '</span><span class="ks">' + n[i].toLocaleString('id-ID') + ' faktur belum lunas</span></button>';
   }).join('');
+  /* Kartu Lunas: tidak ikut filter Status/Umur, supaya angkanya tetap tampil saat filter lain dipilih */
+  var lns = filtered(true, true).filter(function (r) { return r.lunas; }), tl = lns.reduce(function (a, r) { return a + r.awal; }, 0), onL = $('ptSt').value === 'LUNAS';
+  $('ptKpis').innerHTML += '<button type="button" class="kpi teal' + (onL ? ' active' : '') + '" data-age="lunas" aria-pressed="' + onL + '" title="Klik untuk menampilkan faktur lunas (Rp ' + rp(tl) + ')"><span class="kl">Data Lunas</span><span class="kv">' + moneyShort(tl) + '</span><span class="ks">' + lns.length.toLocaleString('id-ID') + ' faktur lunas</span></button>';
   if (fokus !== null) $('ptKpis').querySelector('[data-age="' + fokus + '"]').focus();
   $('dashScope').textContent = (rows.length === S.recs.length ? 'Seluruh data' : 'Mengikuti filter') + ' · klik kartu untuk melihat datanya';
 }
@@ -580,8 +587,11 @@ $('ptXls').addEventListener('click', exportXls);
 /* Klik kartu = tampilkan faktur yang masih punya sisa pada kelompok umur tersebut */
 $('ptKpis').addEventListener('click', function (e) {
   var k = e.target.closest('.kpi[data-age]'); if (!k) return;
-  $('ptAge').value = k.getAttribute('data-age');
-  if ($('ptSt').value === '' || $('ptSt').value === 'LUNAS') $('ptSt').value = 'BELUM+TITIP';
+  if (k.getAttribute('data-age') === 'lunas') { $('ptAge').value = ''; $('ptSt').value = 'LUNAS'; }
+  else {
+    $('ptAge').value = k.getAttribute('data-age');
+    if ($('ptSt').value === '' || $('ptSt').value === 'LUNAS') $('ptSt').value = 'BELUM+TITIP';
+  }
   lim = LIM; render(); $('ptBody').scrollTop = 0;
 });
 $('btnRefresh').addEventListener('click', refresh);
