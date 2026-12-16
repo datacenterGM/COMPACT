@@ -121,8 +121,9 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 @media(max-width:768px){.kpi[data-age]{display:block}.kpi[data-age] .kv{text-align:left;margin-top:3px}}
 @media(max-width:1000px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:768px){body{height:auto;min-height:100vh;overflow:auto;display:block}.card{display:block}.scroll{height:65vh;min-height:260px}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-/* Judul "Ringkasan Piutang" selalu tampil, dengan jarak seperti desain acuan */
-html body .dash>.dash-head{display:flex!important;visibility:visible!important;height:auto!important;min-height:18px;margin-top:2px}
+/* Baris judul ringkasan disembunyikan agar tabel mendapat ruang lebih */
+.dash>.dash-head{display:none}
+.dash{margin-top:0}
 </style>
 </head>
 <body>
