@@ -4,7 +4,7 @@
 <script src="theme.js"></script>
 <script>
   /* Mode tab TITIP mandiri (dibuka dari index.html lewat ?view=titip) */
-  try { if (new URLSearchParams(location.search).get('view') === 'titip') document.documentElement.classList.add('titip-only'); } catch (e) {}
+  try { if (new URLSearchParams(location.search).get('view') === 'titip') document.documentElement.classList.add('titip-only', 'cek-active'); } catch (e) {}
 </script>
   
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -273,6 +273,10 @@
     .titip-only .tabs-row { justify-content: space-between; flex-wrap: nowrap; }
     .titip-only .tabs-row .titip-subtabs { margin: 0; }
     .titip-subtabs .filter-btn { padding: 5px 16px; font-size: 0.8rem; }
+    /* dua tombol sub tab dipisah agar jelas */
+    .filter-group.titip-subtabs { display: flex; gap: 12px; background: transparent; border: 0; padding: 0; box-shadow: none; }
+    .titip-subtabs .filter-btn { border: 1px solid var(--border); border-radius: 8px; }
+    .titip-subtabs .filter-btn.active { border-color: var(--accent); }
     /* Cek TITIP (mode tab TITIP): filter ikut satu baris dengan sub tab, tombol Excel pindah ke menu */
     .titip-only .tabs-row { flex-wrap: wrap; }
     .cek-bar { display: none; flex: 1 1 auto; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
@@ -897,10 +901,10 @@
 
     <div id="tab-titip" style="display:none">
       <div class="filter-group titip-subtabs" id="titipSubGroup" aria-label="Sub tab TITIP">
-        <button type="button" class="filter-btn active" data-val="list" onclick="switchTitipSub('list')">Daftar TITIP</button>
-        <button type="button" class="filter-btn" data-val="cek" onclick="switchTitipSub('cek')">Cek TITIP</button>
+        <button type="button" class="filter-btn" data-val="list" onclick="switchTitipSub('list')">Daftar TITIP</button>
+        <button type="button" class="filter-btn active" data-val="cek" onclick="switchTitipSub('cek')">Cek TITIP</button>
       </div>
-      <div id="titipSubList">
+      <div id="titipSubList" style="display:none">
       <div class="toolbar">
         <div class="toolbar-left">
           <select id="titipMonth" onchange="loadAndRenderTitip()" aria-label="Filter bulan titip">
@@ -947,7 +951,7 @@
       <div class="pagination" id="titipPagination"></div>
       </div>
 
-      <div id="titipSubCek" style="display:none">
+      <div id="titipSubCek">
         <div class="toolbar">
           <div class="toolbar-left">
             <div class="msel" id="cekMonthBox"><button type="button" class="msel-btn" id="cekMonthBtn" onclick="cekTogglePanel(event)" aria-label="Filter bulan TITIP (bisa pilih beberapa)">Semua Bulan TITIP ▾</button><div class="msel-panel" id="cekMonthPanel" style="display:none"></div></div>
@@ -2738,7 +2742,7 @@ function toggleMenu(e) {
     }
 
     // ===================== SUB TAB: CEK TITIP =====================
-    let _titipSub = 'list';
+    let _titipSub = 'cek';   // tab TITIP langsung membuka Cek TITIP
     let _cekView = [];
     const _BLN_PENDEK = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
     function cekShortMonth(k) {
