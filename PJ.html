@@ -376,7 +376,7 @@
 
     /* === Pelacak faktur batal === */
     td.mg-low { background:#fbcfe8 !important; color:#831843 !important; }
-    tr.row-batal td, tr.row-pair td:nth-child(n+3):nth-child(-n+10) { text-decoration: line-through; text-decoration-color:#9ca3af; color:#9ca3af; }
+    tr.row-batal td, tr.row-pair td:nth-child(n+3):nth-child(-n+8) { text-decoration: line-through; text-decoration-color:#9ca3af; color:#9ca3af; }
     tr.row-batal td { background:#f3f4f6; }
     tr.row-batal td.total-faktur-cell { background:#f3f4f6 !important; }
     .bd { display:inline-block; margin-left:5px; padding:0 6px; border-radius:4px; font-size:.64rem; font-weight:700; text-decoration:none; vertical-align:middle; }
@@ -512,7 +512,7 @@
     #table-batal td.wrap { white-space:normal; min-width:260px; }
     #pbToast { position:fixed; bottom:16px; right:16px; background:#1e293b; color:#fff; padding:9px 14px; border-radius:8px; font-size:.82rem; opacity:0; transition:opacity .2s; pointer-events:none; z-index:300; }
     #pbToast.show { opacity:1; }
-    :root[data-theme="dark"] tr.row-batal td, :root[data-theme="dark"] tr.row-pair td:nth-child(n+3):nth-child(-n+10) { color:#6b7280; }
+    :root[data-theme="dark"] tr.row-batal td, :root[data-theme="dark"] tr.row-pair td:nth-child(n+3):nth-child(-n+8) { color:#6b7280; }
     :root[data-theme="dark"] tr.row-batal td, :root[data-theme="dark"] tr.row-batal td.total-faktur-cell { background:#12161c !important; }
     :root[data-theme="dark"] .pb-bar select, :root[data-theme="dark"] .pb-btn { background:#161b22; color:var(--text); border-color:var(--border); }
     :root[data-theme="dark"] .pb-btn:hover:not(:disabled) { background:#21262d; }
@@ -1563,10 +1563,8 @@
         '<th>Produk</th>' +
         '<th>Jumlah</th>' +
         '<th>Satuan</th>' +
-        '<th>Harga Beli</th>' +
         '<th>Discount</th>' +
         '<th>Harga Jual</th>' +
-        (full ? '<th>Harga Jual Setelah Disc</th>' : '') +
         '<th>Total</th>' +
         '<th>TOTAL FAKTUR</th>' +
         '<th>Sales</th>' +
@@ -1575,6 +1573,8 @@
         '<th>Alamat</th>' +
         '<th>Pembayaran</th>' +
         (full ? '<th>Margin</th><th>% Margin</th>' : '') +
+        '<th>Harga Beli</th>' +
+        (full ? '<th>Harga Jual Setelah Disc</th>' : '') +
         '</tr></thead><tbody>';
 
       pageData.forEach((r, i) => {
@@ -1588,10 +1588,8 @@
         html += '<td class="col-produk">' + (r.Produk || '') + (r._edit ? '<span class="bd bd-edit" title="Pengurangan manual: ' + pe(r._editNote || '') + '">KURANG</span>' : '') + '</td>'; 
         html += '<td class="center">' + formatNum(r.Jumlah) + '</td>';
         html += '<td class="center">' + (r.Satuan || '') + '</td>';
-        html += (r._hbOrig !== undefined ? '<td class="num hb-mod" title="Harga beli diubah (asal: ' + formatNum(r._hbOrig) + ')">' : '<td class="num">') + formatNum(r['Harga Beli']) + '</td>';
         html += '<td class="center">' + ((Number(r.Discount) || 0) ? formatNum(r.Discount) : '') + '</td>';
         html += '<td class="num">' + formatNum(r['Harga Jual']) + '</td>';
-        if (full) html += '<td class="num">' + ((Number(r.Discount) || 0) ? formatNum((Number(r['Harga Jual']) || 0) - (Number(r.Discount) || 0)) : '') + '</td>';
         html += '<td class="num">' + formatNum(r.Total) + '</td>';
         let totTxt = '';
         if (show) {
@@ -1613,6 +1611,8 @@
         if (full) html += '<td class="num' + (mgLow ? ' mg-low' : '') + '">' + mg + '</td>';
         const pm = ((batalMap[fk] || r._pair || !tt) ? '' : (((tt - (Number(r['Harga Beli']) || 0) * (Number(r.Jumlah) || 0)) / tt) * 100).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%');
         if (full) html += '<td class="num' + (mgLow ? ' mg-low' : '') + '">' + pm + '</td>';
+        html += (r._hbOrig !== undefined ? '<td class="num hb-mod" title="Harga beli diubah (asal: ' + formatNum(r._hbOrig) + ')">' : '<td class="num">') + formatNum(r['Harga Beli']) + '</td>';
+        if (full) html += '<td class="num">' + ((Number(r.Discount) || 0) ? formatNum((Number(r['Harga Jual']) || 0) - (Number(r.Discount) || 0)) : '') + '</td>';
         html += '</tr>';
       });
       html += '</tbody>';
@@ -1632,9 +1632,9 @@
         const sP = sT ? ((sM / sT) * 100).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '';
         html += '<tfoot><tr class="tfoot-total"><td colspan="3" style="text-align:left">TOTAL (' + sN.toLocaleString('id-ID') + ' baris item, semua halaman)</td>' +
           '<td class="center">' + (noJml ? '' : [...sU.values()].map(v => formatNum(v)).join('<br>')) + '</td>' +
-          '<td class="center">' + (noJml ? '' : [...sU.keys()].map(u => pe(u)).join('<br>')) + '</td><td colspan="' + (full ? 4 : 3) + '"></td>' +
+          '<td class="center">' + (noJml ? '' : [...sU.keys()].map(u => pe(u)).join('<br>')) + '</td><td colspan="2"></td>' +
           '<td class="num">' + formatNum(sT) + '</td><td class="num">' + formatNum(sF) + '</td>' +
-          '<td colspan="5"></td>' + (full ? '<td class="num">' + formatNum(sM) + '</td><td class="num">' + sP + '</td>' : '') + '</tr></tfoot>';
+          '<td colspan="5"></td>' + (full ? '<td class="num">' + formatNum(sM) + '</td><td class="num">' + sP + '</td>' : '') + '<td colspan="' + (full ? 2 : 1) + '"></td></tr></tfoot>';
       }
       html += '</table>';
       container.innerHTML = html;
