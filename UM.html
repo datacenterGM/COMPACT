@@ -589,6 +589,16 @@
       th, td { padding: 8px 6px; }
       .filter-group { flex-wrap: wrap; }
     }
+  
+    /* Detail Harian: kartu ringkasan tersusun atas-bawah (label, nilai, keterangan), nilai tipis. Dikunci dengan id agar tidak tertimpa theme.js */
+    #detailSummary .card { display: block !important; }
+    #detailSummary .card-label, #detailSummary .card-value, #detailSummary .card-sub {
+      display: block !important; grid-area: auto !important; justify-self: start !important; align-self: auto !important;
+      width: auto !important; text-align: left !important; float: none !important; position: static !important;
+    }
+    #detailSummary .card-label { margin: 0 0 4px !important; }
+    #detailSummary .card-value { margin: 0 !important; font-size: 1.05rem !important; font-weight: 400 !important; letter-spacing: -0.01em; }
+    #detailSummary .card-sub { margin: 3px 0 0 !important; }
   </style>
   <script>
     (function () {
