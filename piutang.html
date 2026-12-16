@@ -135,6 +135,48 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 #ptBody thead tr:first-child th:nth-child(5),#ptBody thead tr:first-child th:nth-child(8),#ptBody tr.rw td:nth-child(5),#ptBody tr.rw td:nth-child(8){position:sticky;left:0;z-index:2}
 #ptBody thead tr:first-child th:nth-child(8),#ptBody tr.rw td:nth-child(8){left:var(--w-faktur,120px);box-shadow:2px 0 0 var(--line),4px 0 6px -2px rgba(15,23,42,.18)}
 #ptBody thead tr:first-child th:nth-child(5),#ptBody thead tr:first-child th:nth-child(8){z-index:4}
+
+/* ===== Tampilan HP: kartu per faktur, kontrol besar, tanpa scroll bersarang ===== */
+.cards{display:none}
+.cd{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cd:active{background:var(--hover)}
+.cd.oy{border-left-color:#e59a17}.cd.or{border-left-color:#dc4444}
+.cd .r1{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.cd .cn{font-size:.92rem;font-weight:700;line-height:1.25;word-break:break-word}
+.cd .r2{font-size:.74rem;color:var(--mute);margin-top:3px;line-height:1.35}
+.cd .r3{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;margin-top:8px}
+.cd .lb{display:block;font-size:.6rem;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.cd .am{font-size:.9rem;font-weight:600;font-variant-numeric:tabular-nums}
+.cd .sisa{text-align:right}.cd .sisa .am{font-size:1.02rem;font-weight:800}
+.cd .r4{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.cd .od{display:inline-block;padding:1px 7px;border-radius:5px;font-size:.68rem;font-weight:700;background:var(--head);color:var(--mute)}
+.cd .od.oy{background:#fff0a8;color:#854d0e}.cd .od.or{background:#fca5a5;color:#7f1d1d}
+:root[data-theme="dark"] .cd .od.oy{background:#4d3f0a;color:#fde68a}:root[data-theme="dark"] .cd .od.or{background:#7f1d1d;color:#fecaca}
+.cd .kt3{font-size:.72rem;color:var(--mute);margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cards .mw{text-align:center;padding:6px 0 12px}
+@media(max-width:768px){
+  body{padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+  .tbl{display:none}.cards{display:block;padding:8px}
+  .card{overflow:visible;border:0;background:none}
+  .scroll{height:auto!important;min-height:0;overflow:visible!important;border-top:0}
+  #ptBody{overflow:visible}
+  .top{gap:8px}.top h1{flex:1 1 100%;font-size:.95rem}.top .st{flex:1 1 100%}
+  .btn{height:38px;padding:0 12px;font-size:.82rem}
+  .bar{gap:8px;align-items:stretch}
+  .f{flex:1 1 calc(50% - 4px);font-size:.62rem}
+  .grow{flex:1 1 100%;min-width:0}
+  .f input,.f select,.msbtn{height:40px;font-size:16px;width:100%;max-width:none;min-width:0}
+  .msw{flex:1 1 calc(50% - 4px)}
+  .mspanel{max-width:calc(100vw - 24px)}
+  .mspanel label{padding:11px 10px;font-size:.95rem}
+  #ptQx{font-size:1.2rem;padding:8px 10px}
+  .kpi .kv{white-space:normal;overflow:visible;font-size:.9rem;word-break:break-word}
+  .kpi{padding:9px 10px}
+  .foot{position:sticky;bottom:0;z-index:5;border:1px solid var(--line);border-radius:10px;margin-top:4px;gap:2px 14px;font-size:.74rem;padding:8px 12px}
+  .foot .fs{margin-left:0;flex:1 1 100%}
+  #dtAct button{height:44px}
+  #dtOv{padding:10px}
+}
 </style>
 </head>
 <body>
@@ -420,10 +462,22 @@ function render() {
       '<td class="c"><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + r.st + '</span></td>' +
       '<td class="kt" title="' + pe(r.ket + (r.detail ? ' | Pembayaran: ' + r.detail : '')) + '">' + pe(r.ket) + '</td><td class="c">' + pe(r.kd) + '</td></tr>';
   });
-  if (rows.length > lim) h += '<tr><td colspan="21" class="c"><button type="button" class="more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button></td></tr>';
+  var more = rows.length > lim ? '<button type="button" class="more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button>' : '';
+  if (more) h += '<tr><td colspan="21" class="c">' + more + '</td></tr>';
   h += '</tbody></table>';
+  var cs = '';
+  rows.slice(0, lim).forEach(function (r, ri) {
+    var j = jtCls(r), oc = j.od.trim();
+    cs += '<div class="cd rw ' + oc + '" data-i="' + ri + '"><div class="r1"><div class="cn">' + pe(r.cust) + '</div><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + pe(r.st) + '</span></div>' +
+      '<div class="r2">' + pe(r.no) + ' · ' + pe(r.tgl) + (r.sales ? ' · ' + pe(r.sales) : '') + '</div>' +
+      '<div class="r3"><div><span class="lb">Total Faktur</span><span class="am">' + rp(r.awal) + '</span></div><div class="sisa"><span class="lb">Sisa</span><span class="am">' + rp(r.sisa) + '</span></div></div>' +
+      '<div class="r4"><span class="od ' + oc + '">OD ' + pe(r.od) + ' hr</span><span class="r2" style="margin:0">JT ' + pe(r.tempo) + '</span><span class="kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + pe(r.kat) + '</span></div>' +
+      (r.ket ? '<div class="kt3">' + pe(r.ket) + '</div>' : '') + '</div>';
+  });
+  if (more) cs += '<div class="mw">' + more + '</div>';
+  var tbl = '<div class="tbl">' + h + '</div><div class="cards">' + cs + '</div>';
   $('ptFoot').innerHTML = '<span>TOTAL <b>' + rows.length + '</b> FAKTUR</span><span>Total Faktur: <b>' + rp(totF) + '</b></span><span title="Jumlah seluruh nominal pembayaran (untuk cross-check dengan tab Uang Masuk)">TOTAL NOMINAL BAYAR: <b>' + rp(totP) + '</b></span><span class="fs">SISA PIUTANG: <b>' + rp(tot) + '</b></span>';
-  bar.innerHTML = h; bar.scrollTop = keep;
+  bar.innerHTML = tbl; bar.scrollTop = keep;
   bekukan();
 }
 
@@ -615,7 +669,7 @@ $('ptKpis').addEventListener('click', function (e) {
 $('btnRefresh').addEventListener('click', refresh);
 $('ptBody').addEventListener('click', function (e) {
   if (e.target.closest('.more')) { lim += LIM; render(); return; }
-  var tr = e.target.closest('tr.rw'); if (tr && S.view[+tr.dataset.i]) showDetail(S.view[+tr.dataset.i]);
+  var tr = e.target.closest('tr.rw,.cd.rw'); if (tr && S.view[+tr.dataset.i]) showDetail(S.view[+tr.dataset.i]);
 });
 
 /* ===== Rincian satu faktur (modal, enak di-screenshot untuk dikirim ke bagian tagihan) ===== */
