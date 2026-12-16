@@ -450,7 +450,7 @@ async function exportXls() {
   var btn = $('ptXls'), old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
   try {
     await loadExcelJS();
-    var rows = S.view, HR = 7;
+    var rows = S.view, HR = 4;
     /* kolom Pembayaran hanya ikut diunduh bila ada pembayaran; jumlah blok = pembayaran terbanyak pada data yang tampil (maks. 3) */
     var nb = 0; rows.forEach(function (r) { nb = Math.max(nb, r.p3 ? 3 : (r.p2 ? 2 : (r.p1 ? 1 : 0))); });
     var HH = nb ? 2 : 1, PS = 10, ST = PS + 3 * nb, KT = ST + 1, KD = ST + 2, N = KD;
@@ -479,11 +479,16 @@ async function exportXls() {
       c.font = { bold: !!bold, size: size || 10, color: { argb: color || 'FF000000' } }; c.alignment = { horizontal: 'left', vertical: 'middle' };
     };
     line(1, judul, true, 14); ws.getRow(1).height = 22;
-    line(2, 'Periode faktur: ' + bulan + '   |   Posisi per: ' + now.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }));
-    line(3, 'Filter: ' + (fl.length ? fl.join(', ') : 'Semua data') + '   |   Faktur: ' + rows.length.toLocaleString('id-ID') + '   |   Dicetak: ' + cetak);
-    line(4, 'Total piutang: Rp ' + rp(tot) + '   |   Total nominal bayar: Rp ' + rp(totP) + '   |   Belum jatuh tempo: Rp ' + rp(T[0]) + '   |   Lewat JT, OD < 1 bulan: Rp ' + rp(T[1]) + '   |   OD ≥ 1 bulan: Rp ' + rp(T[2]), true, 10);
-    line(5, 'Sumber: PJvsUM (pencocokan Penjualan Tempo ↔ Uang Masuk).   OD = hari sejak tgl faktur.  Merah = OD ≥ 1 bulan  |  Kuning = lewat jatuh tempo, OD < 1 bulan  |  Biru = titip (sudah dibayar sebagian)  |  Hijau = lunas.', false, 9, 'FF555555');
-    ws.getRow(6).height = 6;
+    /* keterangan dibuat ringkas: umur data + tanggal ambil (filter lain hanya ditulis bila dipakai) */
+    var umur = { '0': 'DATA BELUM JATUH TEMPO', '1': 'DATA SUDAH JATUH TEMPO', '2': 'DATA OD ≥ 30 hari', '3': 'DATA LEWAT JATUH TEMPO, OD < 30 hari' }[$('ptAge').value] || 'SEMUA DATA';
+    var ket = [umur];
+    if (selTxt('ptSales')) ket.push('Sales: ' + selTxt('ptSales'));
+    if (selTxt('ptKat')) ket.push('Produk: ' + selTxt('ptKat'));
+    if (MON.length) ket.push('Bulan: ' + bulan);
+    if (q) ket.push('Cari: "' + q + '"');
+    ket.push('data diambil tgl ' + now.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }));
+    line(2, ket.join('   |   '));
+    ws.getRow(3).height = 6;
 
     var H1 = ['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat'];
     var H2 = ['', '', '', '', '', '', '', '', ''];
