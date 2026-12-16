@@ -609,11 +609,7 @@
         <button class="tab" data-tab="dashboard" onclick="switchTab('dashboard')">Dashboard</button>
         <button class="tab active" data-tab="detail" onclick="switchTab('detail')">Detail Harian</button>
         <button class="tab" data-tab="rincian" onclick="switchTab('rincian')">Rincian Harian</button>
-        <button class="tab" data-tab="minyak" onclick="switchTab('minyak')">Minyak</button>
-        <button class="tab" data-tab="rupa" onclick="switchTab('rupa')">Rupa-rupa</button>
         <button class="tab" data-tab="titip" onclick="switchTab('titip')">🤝 TITIP</button>
-        <button class="tab" data-tab="piutang" onclick="switchTab('piutang')">Piutang Tempo</button>
-        <button class="tab" data-tab="dropping" onclick="switchTab('dropping')">Cash Dropping</button>
         <button class="tab" data-tab="laporan" onclick="switchTab('laporan')">📋 Laporan Harian</button>
         <!-- Tombol tab manage disembunyikan lewat CSS, tapi tetap ada di HTML untuk logic -->
         <button class="tab" data-tab="manage" onclick="switchTab('manage')">Kelola Bulan</button>
@@ -807,98 +803,6 @@
     </div>
 
 
-    <div id="tab-minyak" style="display: none;">
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <select id="minyakMonth" onchange="(async()=>{await ensureMonthLoaded(this.value); pagState.minyak.page=1; renderProdukTab('minyak')})()"><option value="">—</option></select>
-          <select id="minyakDate" onchange="pagState.minyak.page=1; renderProdukTab('minyak')"><option value="all">Semua Tanggal</option></select>
-          <input type="search" id="searchMinyak" placeholder="Cari toko, faktur, sales..." style="min-width:180px">
-        </div>
-        <div class="toolbar-right">
-          <select id="minyakSection" onchange="pagState.minyak.page=1; renderProdukTab('minyak')">
-            <option value="all">Semua Section</option>
-            <option value="PIUTANG">Piutang Tempo</option>
-            <option value="DROPPING">Cash Dropping</option>
-          </select>
-          <div class="filter-group" id="minyakKetGroup">
-            <button class="filter-btn active" data-val="all" onclick="setFilterStatus('minyak', 'all')">Semua</button>
-            <button class="filter-btn" data-val="LUNAS" onclick="setFilterStatus('minyak', 'LUNAS')">Lunas</button>
-            <button class="filter-btn" data-val="TITIP" onclick="setFilterStatus('minyak', 'TITIP')">Titip</button>
-            <button class="filter-btn" data-val="TF" onclick="setFilterStatus('minyak', 'TF')">TF/BG</button>
-          </div>
-        </div>
-      </div>
-      <div id="minyakSummary" class="cards" style="margin-bottom:14px"></div>
-      <div class="table-wrap" data-fit style="min-height: 240px;">
-        <table>
-          <thead>
-            <tr>
-              <th class="center">No</th>
-              <th class="text-left">Tgl</th>
-              <th class="text-left">Ket</th>
-              <th class="text-left">Sales</th>
-              <th class="text-left">No Faktur</th>
-              <th class="text-left">Nama Toko</th>
-              <th class="text-left">Alamat</th>
-              <th>Tagihan</th>
-              <th>Minyak Cash</th>
-              <th>Minyak TF</th>
-              <th>Total Minyak</th>
-              <th class="text-left">Section</th>
-            </tr>
-          </thead>
-          <tbody id="minyakBody"></tbody>
-        </table>
-      </div>
-      <div class="pagination" id="minyakPagination"></div>
-    </div>
-
-    <div id="tab-rupa" style="display: none;">
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <select id="rupaMonth" onchange="(async()=>{await ensureMonthLoaded(this.value); pagState.rupa.page=1; renderProdukTab('rupa')})()"><option value="">—</option></select>
-          <select id="rupaDate" onchange="pagState.rupa.page=1; renderProdukTab('rupa')"><option value="all">Semua Tanggal</option></select>
-          <input type="search" id="searchRupa" placeholder="Cari toko, faktur, sales..." style="min-width:180px">
-        </div>
-        <div class="toolbar-right">
-          <select id="rupaSection" onchange="pagState.rupa.page=1; renderProdukTab('rupa')">
-            <option value="all">Semua Section</option>
-            <option value="PIUTANG">Piutang Tempo</option>
-            <option value="DROPPING">Cash Dropping</option>
-          </select>
-          <div class="filter-group" id="rupaKetGroup">
-            <button class="filter-btn active" data-val="all" onclick="setFilterStatus('rupa', 'all')">Semua</button>
-            <button class="filter-btn" data-val="LUNAS" onclick="setFilterStatus('rupa', 'LUNAS')">Lunas</button>
-            <button class="filter-btn" data-val="TITIP" onclick="setFilterStatus('rupa', 'TITIP')">Titip</button>
-            <button class="filter-btn" data-val="TF" onclick="setFilterStatus('rupa', 'TF')">TF/BG</button>
-          </div>
-        </div>
-      </div>
-      <div id="rupaSummary" class="cards" style="margin-bottom:14px"></div>
-      <div class="table-wrap" data-fit style="min-height: 240px;">
-        <table>
-          <thead>
-            <tr>
-              <th class="center">No</th>
-              <th class="text-left">Tgl</th>
-              <th class="text-left">Ket</th>
-              <th class="text-left">Sales</th>
-              <th class="text-left">No Faktur</th>
-              <th class="text-left">Nama Toko</th>
-              <th class="text-left">Alamat</th>
-              <th>Tagihan</th>
-              <th>Rupa Cash</th>
-              <th>Rupa TF</th>
-              <th>Total Rupa</th>
-              <th class="text-left">Section</th>
-            </tr>
-          </thead>
-          <tbody id="rupaBody"></tbody>
-        </table>
-      </div>
-      <div class="pagination" id="rupaPagination"></div>
-    </div>
-
     <div id="tab-titip" style="display:none">
       <div class="filter-group titip-subtabs" id="titipSubGroup" aria-label="Sub tab TITIP">
         <button type="button" class="filter-btn" data-val="list" onclick="switchTitipSub('list')">Daftar TITIP</button>
@@ -975,104 +879,6 @@
         </div>
         <div class="pagination" id="cekPagination"></div>
       </div>
-    </div>
-
-    <div id="tab-piutang" style="display:none">
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <select id="piutangMonth" onchange="(async()=>{await ensureMonthLoaded(this.value); pagState.piutang.page=1; renderPiutangTab()})()"><option value="">—</option></select>
-          <select id="piutangDate" onchange="pagState.piutang.page=1; renderPiutangTab()"><option value="all">Semua Tanggal</option></select>
-          <input type="search" id="searchPiutang" placeholder="Cari toko, faktur, sales..." style="min-width:160px">
-        </div>
-        <div class="toolbar-right">
-          <div class="filter-group" id="piutangProdukGroup">
-            <button class="filter-btn active" data-val="all" onclick="setFilterProduk('piutang', 'all')">Semua Produk</button>
-            <button class="filter-btn" data-val="minyak" onclick="setFilterProduk('piutang', 'minyak')">Minyak</button>
-            <button class="filter-btn" data-val="rupa" onclick="setFilterProduk('piutang', 'rupa')">Rupa-rupa</button>
-          </div>
-          <div class="filter-group" id="piutangKetGroup">
-            <button class="filter-btn active" data-val="all" onclick="setFilterStatus('piutang', 'all')">Semua</button>
-            <button class="filter-btn" data-val="LUNAS" onclick="setFilterStatus('piutang', 'LUNAS')">Lunas</button>
-            <button class="filter-btn" data-val="TITIP" onclick="setFilterStatus('piutang', 'TITIP')">Titip</button>
-            <button class="filter-btn" data-val="TF" onclick="setFilterStatus('piutang', 'TF')">TF/BG</button>
-          </div>
-        </div>
-      </div>
-      <div id="piutangSummary" class="cards" style="margin-bottom:14px"></div>
-      <div class="table-wrap" data-fit style="min-height: 240px;">
-        <table>
-          <thead>
-            <tr>
-              <th class="center">No</th>
-              <th class="text-left">Tgl</th>
-              <th class="text-left">Ket</th>
-              <th class="text-left">Sales</th>
-              <th class="text-left">No Faktur</th>
-              <th class="text-left">Nama Toko</th>
-              <th class="text-left">Alamat</th>
-              <th class="text-left">Tgl Faktur</th>
-              <th class="text-left">JT</th>
-              <th>Tagihan</th>
-              <th>Minyak Cash</th>
-              <th>Minyak TF/BG</th>
-              <th>Rupa Cash</th>
-              <th>Rupa TF/BG</th>
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody id="piutangBody"></tbody>
-        </table>
-      </div>
-      <div class="pagination" id="piutangPagination"></div>
-    </div>
-
-    <div id="tab-dropping" style="display:none">
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <select id="droppingMonth" onchange="(async()=>{await ensureMonthLoaded(this.value); pagState.dropping.page=1; renderDroppingTab()})()"><option value="">—</option></select>
-          <select id="droppingDate" onchange="pagState.dropping.page=1; renderDroppingTab()"><option value="all">Semua Tanggal</option></select>
-          <input type="search" id="searchDropping" placeholder="Cari toko, faktur, sales..." style="min-width:160px">
-        </div>
-        <div class="toolbar-right">
-          <div class="filter-group" id="droppingProdukGroup">
-            <button class="filter-btn active" data-val="all" onclick="setFilterProduk('dropping', 'all')">Semua Produk</button>
-            <button class="filter-btn" data-val="minyak" onclick="setFilterProduk('dropping', 'minyak')">Minyak</button>
-            <button class="filter-btn" data-val="rupa" onclick="setFilterProduk('dropping', 'rupa')">Rupa-rupa</button>
-          </div>
-          <div class="filter-group" id="droppingKetGroup">
-            <button class="filter-btn active" data-val="all" onclick="setFilterStatus('dropping', 'all')">Semua</button>
-            <button class="filter-btn" data-val="LUNAS" onclick="setFilterStatus('dropping', 'LUNAS')">Lunas</button>
-            <button class="filter-btn" data-val="TITIP" onclick="setFilterStatus('dropping', 'TITIP')">Titip</button>
-            <button class="filter-btn" data-val="TF" onclick="setFilterStatus('dropping', 'TF')">TF/BG</button>
-          </div>
-        </div>
-      </div>
-      <div id="droppingSummary" class="cards" style="margin-bottom:14px"></div>
-      <div class="table-wrap" data-fit style="min-height: 240px;">
-        <table>
-          <thead>
-            <tr>
-              <th class="center">No</th>
-              <th class="text-left">Tgl</th>
-              <th class="text-left">Ket</th>
-              <th class="text-left">Dropping/Sales</th>
-              <th class="text-left">No Faktur</th>
-              <th class="text-left">Nama Toko</th>
-              <th class="text-left">Alamat</th>
-              <th class="text-left">Tgl Faktur</th>
-              <th class="text-left">JT</th>
-              <th>Nominal Faktur</th>
-              <th>Minyak Cash</th>
-              <th>Minyak TF</th>
-              <th>Rupa Cash</th>
-              <th>Rupa TF</th>
-              <th>Total</th>
-            </tr>
-          </thead>
-          <tbody id="droppingBody"></tbody>
-        </table>
-      </div>
-      <div class="pagination" id="droppingPagination"></div>
     </div>
 
     <div id="tab-laporan" style="display:none">
@@ -1166,12 +972,8 @@
 
     const pagState = {
       rincian: { page: 1, size: PAGE_SIZE },
-      minyak: { page: 1, size: PAGE_SIZE },
-      rupa: { page: 1, size: PAGE_SIZE },
       titip: { page: 1, size: PAGE_SIZE },
       cekTitip: { page: 1, size: PAGE_SIZE },
-      piutang: { page: 1, size: PAGE_SIZE },
-      dropping: { page: 1, size: PAGE_SIZE },
     };
 
     // ===== Versi & cache (perbaikan #2, #3) =====
@@ -1853,15 +1655,14 @@ function toggleMenu(e) {
     async function switchTab(name) {
       if (document.documentElement.classList.contains('titip-only') && name !== 'titip') name = 'titip';
       document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
-      ['dashboard','detail','rincian','minyak','rupa','titip','piutang','dropping','manage'].forEach(t => {
+      ['dashboard','detail','rincian','titip','manage'].forEach(t => {
         const el = document.getElementById('tab-' + t);
         if (el) el.style.display = t === name ? 'block' : 'none';
       });
       // P1: lazy-load txns saat tab yang butuh rincian dibuka
-      if (['rincian','minyak','rupa','piutang','dropping','detail'].includes(name)) {
+      if (['rincian','detail'].includes(name)) {
         const map = {
-          detail: 'detailMonth', rincian: 'rincianMonth', minyak: 'minyakMonth',
-          rupa: 'rupaMonth', piutang: 'piutangMonth', dropping: 'droppingMonth'
+          detail: 'detailMonth', rincian: 'rincianMonth'
         };
         const id = map[name];
         let ym = id ? document.getElementById(id)?.value : '';
@@ -1877,11 +1678,7 @@ function toggleMenu(e) {
       if (name === 'dashboard') renderAll();
       else if (name === 'detail') renderDetail();
       else if (name === 'rincian') renderRincianTab();
-      else if (name === 'minyak') renderProdukTab('minyak');
-      else if (name === 'rupa') renderProdukTab('rupa');
       else if (name === 'titip') await loadAndRenderTitip();
-      else if (name === 'piutang') renderPiutangTab();
-      else if (name === 'dropping') renderDroppingTab();
       else if (name === 'manage') renderManage();
       fitTables();
       requestAnimationFrame(fitTables);
@@ -1933,9 +1730,6 @@ function toggleMenu(e) {
     function setPage(prefix, page) {
       pagState[prefix].page = page;
       if (prefix === 'rincian') renderRincianTab();
-      else if (prefix === 'piutang') renderPiutangTab();
-      else if (prefix === 'dropping') renderDroppingTab();
-      else if (prefix === 'minyak' || prefix === 'rupa') renderProdukTab(prefix);
       else if (prefix === 'titip') renderTitipTab();
       else if (prefix === 'cekTitip') renderCekTitip();
     }
@@ -2121,18 +1915,6 @@ function toggleMenu(e) {
         populateRincianDates();
       }
 
-      ['piutangMonth', 'droppingMonth', 'minyakMonth', 'rupaMonth'].forEach(id => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        const prev = el.value;
-        el.innerHTML = opts || '<option value="">—</option>';
-        if ([...el.options].some(o => o.value === prev)) el.value = prev;
-        else if (latest) el.value = latest;
-      });
-      populateSectionDates('piutang');
-      populateSectionDates('dropping');
-      populateSectionDates('minyak');
-      populateSectionDates('rupa');
     }
 
     // ===== Gating selects (perbaikan #3) =====
@@ -2142,10 +1924,6 @@ function toggleMenu(e) {
       _selectsState.version = _storeVersion;
       _selectsState.dateMonth = {
         rincian:  { version: _storeVersion, month: document.getElementById('rincianMonth')?.value },
-        piutang:  { version: _storeVersion, month: document.getElementById('piutangMonth')?.value },
-        dropping: { version: _storeVersion, month: document.getElementById('droppingMonth')?.value },
-        minyak:   { version: _storeVersion, month: document.getElementById('minyakMonth')?.value },
-        rupa:     { version: _storeVersion, month: document.getElementById('rupaMonth')?.value },
       };
     }
 
@@ -2154,23 +1932,7 @@ function toggleMenu(e) {
       const last = _selectsState.dateMonth[prefix];
       if (last && last.version === _storeVersion && last.month === curMonth) return;
       if (prefix === 'rincian') populateRincianDates();
-      else populateSectionDates(prefix);
       _selectsState.dateMonth[prefix] = { version: _storeVersion, month: curMonth };
-    }
-
-    function populateSectionDates(prefix) {
-      const key = document.getElementById(prefix + 'Month')?.value;
-      const sel = document.getElementById(prefix + 'Date');
-      if (!sel) return;
-      const prev = sel.value;
-      if (!key || !store[key]) {
-        sel.innerHTML = '<option value="all">Semua Tanggal</option>';
-        return;
-      }
-      const days = store[key].days || [];
-      sel.innerHTML = '<option value="all">Semua Tanggal</option>' +
-        days.map(d => `<option value="${esc(d.tgl)}">${esc(d.tgl)}</option>`).join('');
-      if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
     }
 
     function populateRincianDates() {
@@ -2355,26 +2117,13 @@ function toggleMenu(e) {
     }
 
     // ===================== FILTER =====================
-    function setFilterProduk(prefix, val) {
-      const group = document.getElementById(prefix + 'ProdukGroup');
-      if (!group) return;
-      group.querySelectorAll('.filter-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.val === val);
-      });
-      if (prefix === 'piutang') { pagState.piutang.page = 1; renderPiutangTab(); }
-      if (prefix === 'dropping') { pagState.dropping.page = 1; renderDroppingTab(); }
-    }
-
     function setFilterStatus(prefix, val) {
       const group = document.getElementById(prefix + 'KetGroup');
       if (!group) return;
       group.querySelectorAll('.filter-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.val === val);
       });
-      if (prefix === 'piutang') { pagState.piutang.page = 1; renderPiutangTab(); }
-      if (prefix === 'dropping') { pagState.dropping.page = 1; renderDroppingTab(); }
       if (prefix === 'rincian') { pagState.rincian.page = 1; renderRincianTab(); }
-      if (prefix === 'minyak' || prefix === 'rupa') { pagState[prefix].page = 1; renderProdukTab(prefix); }
     }
 
     // ===================== TAB TITIP =====================
@@ -3492,121 +3241,6 @@ function toggleMenu(e) {
       renderPagination('rincianPagination', 'rincian', total);
     }
 
-    // ===================== PIUTANG / DROPPING =====================
-    function collectSectionRows(section, monthKey, tglFilter, ketF, q, produkF) {
-      if (!monthKey || !store[monthKey]) return [];
-      // Perbaikan #2: pakai cache flat
-      let rows = getFlatTxns(monthKey).filter(r => r.section === section);
-      if (tglFilter !== 'all') rows = rows.filter(r => r.tgl === tglFilter);
-      rows = applyKetFilter(rows, ketF);
-      if (produkF && produkF !== 'all') {
-        rows = rows.filter(r => {
-          const mTotal = (r.mCash || 0) + (r.mTf || 0);
-          const rTotal = (r.rCash || 0) + (r.rTf || 0);
-          if (produkF === 'minyak') return mTotal > 0;
-          if (produkF === 'rupa') return rTotal > 0;
-          return true;
-        });
-      }
-      if (q) {
-        rows = rows.filter(r => {
-          if (r._search) return r._search.includes(q) || (r.tgl || '').toLowerCase().includes(q);
-          const blob = [r.tgl, r.sales, r.faktur, r.toko, r.alamat, r.ket, r.tglFaktur, r.jt].join(' ').toLowerCase();
-          return blob.includes(q);
-        });
-      }
-      return rows;
-    }
-
-    function renderSectionTab(section, prefix) {
-      populateMonthSelectsIfNeeded();        // perbaikan #3
-      populateDateSelectIfNeeded(prefix);    // perbaikan #2/#3
-
-      const key = document.getElementById(prefix + 'Month')?.value;
-      const tglFilter = document.getElementById(prefix + 'Date')?.value || 'all';
-      const activeKetBtn = document.querySelector('#' + prefix + 'KetGroup .filter-btn.active');
-      const ketF = activeKetBtn ? activeKetBtn.dataset.val : 'all';
-      const activeProdBtn = document.querySelector('#' + prefix + 'ProdukGroup .filter-btn.active');
-      const produkF = activeProdBtn ? activeProdBtn.dataset.val : 'all';
-      const q = (document.getElementById('search' + (prefix === 'piutang' ? 'Piutang' : 'Dropping'))?.value || '').toLowerCase();
-      const tbody = document.getElementById(prefix + 'Body');
-      const summary = document.getElementById(prefix + 'Summary');
-      if (!tbody) return;
-
-      // P2: cache filter+sum per tab (hemat CPU saat pagination)
-      const sig = [prefix, key, tglFilter, ketF, produkF, q].join('|');
-      let rows, sum;
-      const _fc = _fcGet(sig);
-      if (_fc) {
-        rows = _fc.rows;
-        sum = _fc.sum;
-      } else {
-        rows = collectSectionRows(section, key, tglFilter, ketF, q, produkF);
-        sum = rows.reduce((a,x)=>({
-          mc: a.mc+(x.mCash||0), mt: a.mt+(x.mTf||0),
-          rc: a.rc+(x.rCash||0), rt: a.rt+(x.rTf||0),
-          tag: a.tag+(x.tagihan||0), n: a.n+1
-        }), {mc:0,mt:0,rc:0,rt:0,tag:0,n:0});
-        _fcSet(sig, rows, sum);
-      }
-      const totalM = sum.mc+sum.mt, totalR = sum.rc+sum.rt;
-
-      if (summary) {
-        summary.innerHTML = `
-          <div class="card minyak"><div class="card-label">Minyak</div><div class="card-value">Rp ${fmt(totalM)}</div>
-            <div class="card-sub">Cash ${fmt(sum.mc)} · TF ${fmt(sum.mt)}</div></div>
-          <div class="card rupa"><div class="card-label">Rupa-rupa</div><div class="card-value">Rp ${fmt(totalR)}</div>
-            <div class="card-sub">Cash ${fmt(sum.rc)} · TF ${fmt(sum.rt)}</div></div>
-          <div class="card cash"><div class="card-label">Jumlah Faktur</div><div class="card-value">${sum.n}</div>
-            <div class="card-sub">Tagihan Rp ${fmt(sum.tag)}</div></div>
-          <div class="card total"><div class="card-label">Grand Total Bayar</div><div class="card-value">Rp ${fmt(totalM+totalR)}</div>
-            <div class="card-sub">${section === 'PIUTANG' ? 'Piutang Tempo' : 'Cash Dropping'}</div></div>`;
-      }
-
-      if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="15" class="empty-rincian">Tidak ada data ${section === 'PIUTANG' ? 'Piutang Tempo' : 'Cash Dropping'}.<br/>Coba ubah filter atau upload ulang Excel.</td></tr>`;
-        renderPagination(prefix + 'Pagination', prefix, 0);
-        return;
-      }
-
-      const total = rows.length;
-      clampPage(prefix, total);
-      const start = (pagState[prefix].page - 1) * pagState[prefix].size;
-      const pageRows = rows.slice(start, start + pagState[prefix].size);
-
-      let html = pageRows.map((x,i) => {
-        const rowTotal = (x.mCash||0)+(x.mTf||0)+(x.rCash||0)+(x.rTf||0);
-        return `<tr>
-          <td class="center">${start + i + 1}</td>
-          <td class="text-left">${esc(x.tgl)}</td>
-          <td class="text-left">${ketBadge(getDisplayKet(x))}</td>
-          <td class="text-left">${esc(x.sales) || '—'}</td>
-          <td class="text-left">${esc(x.faktur)}</td>
-          <td class="text-left">${esc(x.toko)}</td>
-          <td class="text-left">${esc(x.alamat)}</td>
-          <td class="text-left">${esc(x.tglFaktur)}</td>
-          <td class="text-left">${esc(x.jt)}</td>
-          <td>${fmtCell(x.tagihan)}</td>
-          <td>${fmtCell(x.mCash)}</td><td>${fmtCell(x.mTf)}</td>
-          <td>${fmtCell(x.rCash)}</td><td>${fmtCell(x.rTf)}</td>
-          <td><strong>${fmtCell(rowTotal)}</strong></td>
-        </tr>`;
-      }).join('');
-
-      html += `<tr class="total-row">
-        <td></td><td class="text-left" colspan="8">TOTAL (${fmt(total)} faktur)</td>
-        <td>${fmtCell(sum.tag)}</td>
-        <td>${fmtCell(sum.mc)}</td><td>${fmtCell(sum.mt)}</td>
-        <td>${fmtCell(sum.rc)}</td><td>${fmtCell(sum.rt)}</td>
-        <td>${fmtCell(totalM+totalR)}</td>
-      </tr>`;
-      tbody.innerHTML = html;
-      renderPagination(prefix + 'Pagination', prefix, total);
-    }
-
-    function renderPiutangTab() { renderSectionTab('PIUTANG', 'piutang'); }
-    function renderDroppingTab() { renderSectionTab('DROPPING', 'dropping'); }
-
     // ===================== MANAGE =====================
     function renderManage() {
       const grid = document.getElementById('monthGrid');
@@ -3795,11 +3429,7 @@ function toggleMenu(e) {
       if (active === 'dashboard') renderAll();
       else if (active === 'detail') renderDetail();
       else if (active === 'rincian') renderRincianTab();
-      else if (active === 'minyak') renderProdukTab('minyak');
-      else if (active === 'rupa') renderProdukTab('rupa');
       else if (active === 'titip') loadAndRenderTitip();
-      else if (active === 'piutang') renderPiutangTab();
-      else if (active === 'dropping') renderDroppingTab();
       else if (active === 'manage') renderManage();
     }
 
@@ -4354,159 +3984,6 @@ function toggleMenu(e) {
     }
 
 
-    // ===================== PRODUK TAB (Minyak / Rupa) =====================
-    function renderProdukTab(produk) {
-      // produk = 'minyak' | 'rupa'
-      populateMonthSelectsIfNeeded();
-      populateDateSelectIfNeeded(produk);
-
-      const key = document.getElementById(produk + 'Month')?.value;
-      const tglFilter = document.getElementById(produk + 'Date')?.value || 'all';
-      const sectionF = document.getElementById(produk + 'Section')?.value || 'all';
-      const activeKetBtn = document.querySelector('#' + produk + 'KetGroup .filter-btn.active');
-      const ketF = activeKetBtn ? activeKetBtn.dataset.val : 'all';
-      const q = (document.getElementById('search' + (produk === 'minyak' ? 'Minyak' : 'Rupa'))?.value || '').toLowerCase();
-      const tbody = document.getElementById(produk + 'Body');
-      const summary = document.getElementById(produk + 'Summary');
-      if (!tbody) return;
-
-      if (!key || !store[key]) {
-        tbody.innerHTML = '';
-        if (summary) summary.innerHTML = '';
-        renderPagination(produk + 'Pagination', produk, 0);
-        return;
-      }
-
-      // P2: cache filter+sum
-      const sig = [produk, key, tglFilter, sectionF, ketF, q].join('|');
-      let rows, sum;
-      const _fc = _fcGet(sig);
-      if (_fc) {
-        rows = _fc.rows;
-        sum = _fc.sum;
-      } else {
-        rows = getFlatTxns(key);
-        if (tglFilter !== 'all') rows = rows.filter(r => r.tgl === tglFilter);
-        if (sectionF !== 'all') rows = rows.filter(r => r.section === sectionF);
-        rows = applyKetFilter(rows, ketF);
-        if (produk === 'minyak') {
-          rows = rows.filter(r => ((r.mCash || 0) + (r.mTf || 0)) > 0);
-        } else {
-          rows = rows.filter(r => ((r.rCash || 0) + (r.rTf || 0)) > 0);
-        }
-        if (q) {
-          rows = rows.filter(r => {
-            if (r._search) return r._search.includes(q) || (r.tgl || '').toLowerCase().includes(q) || (r.section || '').toLowerCase().includes(q);
-            const blob = [r.tgl, r.sales, r.faktur, r.toko, r.alamat, r.ket, r.section].join(' ').toLowerCase();
-            return blob.includes(q);
-          });
-        }
-        sum = rows.reduce((a, x) => ({
-          mc: a.mc + (x.mCash || 0), mt: a.mt + (x.mTf || 0),
-          rc: a.rc + (x.rCash || 0), rt: a.rt + (x.rTf || 0),
-          tag: a.tag + (x.tagihan || 0), n: a.n + 1
-        }), { mc: 0, mt: 0, rc: 0, rt: 0, tag: 0, n: 0 });
-        _fcSet(sig, rows, sum);
-      }
-
-      if (summary) {
-        if (produk === 'minyak') {
-          const totalM = sum.mc + sum.mt;
-          summary.innerHTML = `
-            <div class="card minyak"><div class="card-label">Total Minyak</div><div class="card-value">Rp ${fmt(totalM)}</div>
-              <div class="card-sub">Cash ${fmt(sum.mc)} · TF ${fmt(sum.mt)}</div></div>
-            <div class="card cash"><div class="card-label">Jumlah Faktur</div><div class="card-value">${sum.n}</div>
-              <div class="card-sub">Tagihan Rp ${fmt(sum.tag)}</div></div>
-            <div class="card minyak"><div class="card-label">Minyak Cash</div><div class="card-value">Rp ${fmt(sum.mc)}</div>
-              <div class="card-sub">Tunai</div></div>
-            <div class="card total"><div class="card-label">Minyak TF/BG</div><div class="card-value">Rp ${fmt(sum.mt)}</div>
-              <div class="card-sub">Transfer / BG</div></div>`;
-        } else {
-          const totalR = sum.rc + sum.rt;
-          summary.innerHTML = `
-            <div class="card rupa"><div class="card-label">Total Rupa-rupa</div><div class="card-value">Rp ${fmt(totalR)}</div>
-              <div class="card-sub">Cash ${fmt(sum.rc)} · TF ${fmt(sum.rt)}</div></div>
-            <div class="card cash"><div class="card-label">Jumlah Faktur</div><div class="card-value">${sum.n}</div>
-              <div class="card-sub">Tagihan Rp ${fmt(sum.tag)}</div></div>
-            <div class="card rupa"><div class="card-label">Rupa Cash</div><div class="card-value">Rp ${fmt(sum.rc)}</div>
-              <div class="card-sub">Tunai</div></div>
-            <div class="card total"><div class="card-label">Rupa TF/BG</div><div class="card-value">Rp ${fmt(sum.rt)}</div>
-              <div class="card-sub">Transfer / BG</div></div>`;
-        }
-      }
-
-      if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="12" class="empty-rincian">
-          Tidak ada data ${produk === 'minyak' ? 'Minyak' : 'Rupa-rupa'}.<br/>
-          Coba ubah filter tanggal / section / status.
-        </td></tr>`;
-        renderPagination(produk + 'Pagination', produk, 0);
-        return;
-      }
-
-      const total = rows.length;
-      clampPage(produk, total);
-      const start = (pagState[produk].page - 1) * pagState[produk].size;
-      const pageRows = rows.slice(start, start + pagState[produk].size);
-
-      let html = '';
-      if (produk === 'minyak') {
-        html = pageRows.map((x, i) => {
-          const tot = (x.mCash || 0) + (x.mTf || 0);
-          return `<tr>
-            <td class="center">${start + i + 1}</td>
-            <td class="text-left">${esc(x.tgl)}</td>
-            <td class="text-left">${ketBadge(getDisplayKet(x))}</td>
-            <td class="text-left">${esc(x.sales) || '—'}</td>
-            <td class="text-left">${esc(x.faktur)}</td>
-            <td class="text-left">${esc(x.toko)}</td>
-            <td class="text-left">${esc(x.alamat)}</td>
-            <td>${fmtCell(x.tagihan)}</td>
-            <td>${fmtCell(x.mCash)}</td>
-            <td>${fmtCell(x.mTf)}</td>
-            <td><strong>${fmtCell(tot)}</strong></td>
-            <td class="text-left">${x.section === 'PIUTANG' ? 'Piutang' : 'Dropping'}</td>
-          </tr>`;
-        }).join('');
-        const totalM = sum.mc + sum.mt;
-        html += `<tr class="total-row">
-          <td></td><td class="text-left" colspan="6">TOTAL (${fmt(total)} faktur)</td>
-          <td>${fmtCell(sum.tag)}</td>
-          <td>${fmtCell(sum.mc)}</td><td>${fmtCell(sum.mt)}</td>
-          <td><strong>${fmtCell(totalM)}</strong></td>
-          <td></td>
-        </tr>`;
-      } else {
-        html = pageRows.map((x, i) => {
-          const tot = (x.rCash || 0) + (x.rTf || 0);
-          return `<tr>
-            <td class="center">${start + i + 1}</td>
-            <td class="text-left">${esc(x.tgl)}</td>
-            <td class="text-left">${ketBadge(getDisplayKet(x))}</td>
-            <td class="text-left">${esc(x.sales) || '—'}</td>
-            <td class="text-left">${esc(x.faktur)}</td>
-            <td class="text-left">${esc(x.toko)}</td>
-            <td class="text-left">${esc(x.alamat)}</td>
-            <td>${fmtCell(x.tagihan)}</td>
-            <td>${fmtCell(x.rCash)}</td>
-            <td>${fmtCell(x.rTf)}</td>
-            <td><strong>${fmtCell(tot)}</strong></td>
-            <td class="text-left">${x.section === 'PIUTANG' ? 'Piutang' : 'Dropping'}</td>
-          </tr>`;
-        }).join('');
-        const totalR = sum.rc + sum.rt;
-        html += `<tr class="total-row">
-          <td></td><td class="text-left" colspan="6">TOTAL (${fmt(total)} faktur)</td>
-          <td>${fmtCell(sum.tag)}</td>
-          <td>${fmtCell(sum.rc)}</td><td>${fmtCell(sum.rt)}</td>
-          <td><strong>${fmtCell(totalR)}</strong></td>
-          <td></td>
-        </tr>`;
-      }
-      tbody.innerHTML = html;
-      renderPagination(produk + 'Pagination', produk, total);
-    }
-
     // ===================== EXPORT EXCEL =====================
     function getActiveMonthKey() {
       const active = document.querySelector('.tab.active')?.dataset.tab || 'dashboard';
@@ -4514,11 +3991,7 @@ function toggleMenu(e) {
         dashboard: 'filterMonth',
         detail: 'detailMonth',
         rincian: 'rincianMonth',
-        minyak: 'minyakMonth',
-        rupa: 'rupaMonth',
         titip: 'titipMonth',
-        piutang: 'piutangMonth',
-        dropping: 'droppingMonth',
         manage: 'filterMonth'
       };
       const id = map[active] || 'filterMonth';
@@ -4547,8 +4020,7 @@ function toggleMenu(e) {
       }
       // Filter "Semua Bulan" aktif tapi export hanya mendukung satu bulan → minta konfirmasi
       {
-        const selIds = { dashboard:'filterMonth', detail:'detailMonth', rincian:'rincianMonth', minyak:'minyakMonth',
-          rupa:'rupaMonth', piutang:'piutangMonth', dropping:'droppingMonth', manage:'filterMonth' };
+        const selIds = { dashboard:'filterMonth', detail:'detailMonth', rincian:'rincianMonth', manage:'filterMonth' };
         const selVal = document.getElementById(selIds[activeTab] || 'filterMonth')?.value;
         if ((selVal === 'all' || selVal === 'multi') && monthKeys().length > 1) {
           const ok = confirm(`Filter "Semua Bulan / Beberapa Bulan" sedang aktif, tetapi export Excel hanya mendukung satu bulan.\nYang akan diekspor: ${store[key].label || key} (bulan terakhir).\n\nLanjutkan?`);
@@ -5073,19 +4545,11 @@ function toggleMenu(e) {
     // ===================== EVENT LISTENERS (debounced search) =====================
     const debouncedDetailSearch = debounce(() => { closeRincian(); renderDetail(); }, 250);
     const debouncedRincianSearch = debounce(() => { pagState.rincian.page = 1; renderRincianTab(); }, 250);
-    const debouncedPiutangSearch = debounce(() => { pagState.piutang.page = 1; renderPiutangTab(); }, 250);
-    const debouncedDroppingSearch = debounce(() => { pagState.dropping.page = 1; renderDroppingTab(); }, 250);
 
     document.getElementById('searchDetail').addEventListener('input', debouncedDetailSearch);
     document.getElementById('searchRincian').addEventListener('input', debouncedRincianSearch);
     document.getElementById('searchTitip')?.addEventListener('input', debounce(() => { pagState.titip.page=1; renderTitipTab(); }, 250));
     document.getElementById('searchCek')?.addEventListener('input', debounce(() => { pagState.cekTitip.page=1; renderCekTitip(); }, 250));
-    document.getElementById('searchPiutang').addEventListener('input', debouncedPiutangSearch);
-    document.getElementById('searchDropping').addEventListener('input', debouncedDroppingSearch);
-    const debouncedMinyakSearch = debounce(() => { pagState.minyak.page = 1; renderProdukTab('minyak'); }, 250);
-    const debouncedRupaSearch = debounce(() => { pagState.rupa.page = 1; renderProdukTab('rupa'); }, 250);
-    document.getElementById('searchMinyak')?.addEventListener('input', debouncedMinyakSearch);
-    document.getElementById('searchRupa')?.addEventListener('input', debouncedRupaSearch);
 
     // ===================== INIT =====================
     (async function init() {
