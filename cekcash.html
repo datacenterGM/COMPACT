@@ -524,9 +524,13 @@ async function ccLoadAll() {
         uKet: u ? u.ket : '', st: st, stAsli: stAsli, diffAsli: diffAsli, rvNote: dicek ? (dicek.note || '') : '', ket: ketTxt });
     });
     /* Uang Masuk yang no fakturnya TIDAK ADA di Data Penjualan: tetap ditampilkan (no faktur diberi warna merah muda) */
+    /* bulan yang ada di tab UM (bulan uang diterima) */
+    var bulanUM = new Set(UM_ROWS.map(function (r) { return String(r.tanggal_laporan_str || '').slice(0, 7); }).filter(Boolean));
     um.forEach(function (u, fk) {
       if (byFk.has(fk) || !u.n) return;
       var last = u.rows[u.rows.length - 1], paid = u.minyak + u.rupa, tg = last.tglFk || '';
+      /* faktur dari bulan yang tidak ada di UM (mis. faktur Juni yang dibayar Juli) tidak ditampilkan */
+      if (!bulanUM.has(monthKey(tg) || String(u.tgl).slice(0, 7))) return;
       out.push({ fk: fk, orphan: true, uAll: u, nFor: 0, no: u.no, tgl: tg, dk: dateKey(tg) || String(u.tgl), mk: monthKey(tg) || String(u.tgl).slice(0, 7),
         kat: u.minyak >= u.rupa ? 'MINYAK' : 'RUPA2', total: 0, sales: String(last.sales || '').trim(), cust: '', kd: '', alamat: '', od: null,
         u: u, uTgl: u.tgl, uNo: u.no, uToko: u.toko, minyak: u.minyak, rupa: u.rupa, paid: paid, diff: paid, uKet: u.ket, st: 'TANPA',
