@@ -94,6 +94,23 @@
     border:0; background:var(--bg); display:none;
   }
   iframe.show { display:block; }
+
+  /* ===== HP: PIUTANG & CEK CASH didahulukan, tombol lebih besar, ⚙ dan 🌙 selalu terlihat ===== */
+  body { padding-bottom:env(safe-area-inset-bottom,0px); }
+  .tab, .menu-btn, .theme { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  @media (max-width:768px) {
+    .tabbar { gap:5px; padding:6px 8px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+    .tabbar::-webkit-scrollbar { display:none; }
+    .tab { height:40px; min-width:48px; padding:0 11px; font-size:.76rem; }
+    .tab[data-tab="piutang"] { order:-2; }
+    .tab[data-tab="cekcash"] { order:-1; }
+    .menu-btn, .theme { height:40px; background:var(--bg); position:sticky; z-index:2; }
+    .theme { width:38px; right:0; }
+    .menu-btn { min-width:38px; right:43px; }
+    .mi { padding:13px 12px; }
+    .mi b { font-size:.9rem; }
+    .mi small { font-size:.76rem; }
+  }
 </style>
 <script>
   /* Kembali ke landing page bila tidak ada aktivitas. Atur lamanya di sini (menit); isi 0 untuk mematikan. */
@@ -249,6 +266,9 @@
     menuBtn.classList.toggle('active', !!mi);
     menuBtn.textContent = mi ? '⚙ ' + mi.querySelector('b').textContent.replace('✅', '').trim() : '⚙';
     current = key;
+    var ab = document.querySelector('#tabbar .tab.active');      /* tab aktif selalu terlihat di baris tab yang bisa digeser */
+    if (ab) { var tb = document.getElementById('tabbar'), L = ab.offsetLeft - 8, R = ab.offsetLeft + ab.offsetWidth + 90;
+      if (L < tb.scrollLeft) tb.scrollLeft = Math.max(0, L); else if (R > tb.scrollLeft + tb.clientWidth) tb.scrollLeft = R - tb.clientWidth; }
     if (location.hash !== '#' + key) history.replaceState(null, '', '#' + key);
   }
 
