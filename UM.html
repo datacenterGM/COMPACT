@@ -331,6 +331,9 @@
       background: var(--total-row); font-weight: 700; text-align: left;
       border-top: 2px solid var(--accent); white-space: normal;
     }
+    #titipSubCek table.cek-month-table { width: 100%; margin-bottom: 22px; }
+    #titipSubCek table.cek-month-table:last-child { margin-bottom: 0; }
+    #titipSubCek thead tr.cek-month-row td { background: linear-gradient(var(--total-row), var(--total-row)), var(--card, var(--bg)); }
     .cek-na { color: var(--muted); opacity: 0.45; }
     .cek-pay { color: #38bdf8; font-weight: 600; }
     html[data-theme="light"] .cek-pay { color: #0369a1; }
@@ -882,10 +885,7 @@
           </div>
         </div>
         <div class="table-wrap" data-fit style="min-height: 240px;">
-          <table>
-            <thead id="cekHead"></thead>
-            <tbody id="cekBody"></tbody>
-          </table>
+          <div id="cekTables"></div>
         </div>
         <div class="pagination" id="cekPagination"></div>
       </div>
@@ -2610,25 +2610,15 @@ function toggleMenu(e) {
       return { keys, rows, scanCols, rec, monthSel, statusF, q };
     }
     function renderCekTitip() {
-      const body = document.getElementById('cekBody');
-      const head = document.getElementById('cekHead');
-      if (!body || !head) return;
+      const wrap = document.getElementById('cekTables');
+      if (!wrap) return;
 
       const { keys, rows, scanCols, rec } = collectCekTitip();
       _cekView = rows;
 
-      // ---- Tabel rincian ----
-      const ncols = 11 + scanCols.length;
-      head.innerHTML = `<tr>
-        <th class="center">No</th><th class="text-left">Tgl Faktur</th><th class="text-left">No Faktur</th>
-        <th class="text-left">Tgl Titip</th><th class="text-left">Nama Toko</th><th class="text-left">Alamat</th><th class="text-left">Sales</th>
-        <th>Tagihan</th><th>Bayar Awal</th>
-        ${scanCols.map(m => `<th class="cek-mth">${esc(cekShortMonth(m))}</th>`).join('')}
-        <th>Sisa TITIP</th><th class="text-left">Status</th>
-      </tr>`;
-
+      // ---- Satu tabel per bulan TITIP ----
       if (!rows.length) {
-        body.innerHTML = `<tr><td colspan="${ncols}" class="empty-rincian">${keys.length ? 'Tidak ada faktur TITIP pada filter ini.' : 'Belum ada data bulan. Upload data bulanan terlebih dahulu.'}</td></tr>`;
+        wrap.innerHTML = `<table><tbody><tr><td class="empty-rincian">${keys.length ? 'Tidak ada faktur TITIP pada filter ini.' : 'Belum ada data bulan. Upload data bulanan terlebih dahulu.'}</td></tr></tbody></table>`;
         renderPagination('cekPagination', 'cekTitip', 0);
         return;
       }
@@ -2636,19 +2626,24 @@ function toggleMenu(e) {
       clampPage('cekTitip', rows.length);
       const start = (pagState.cekTitip.page - 1) * pagState.cekTitip.size;
       const pageRows = rows.slice(start, start + pagState.cekTitip.size);
-      let curMonth = null;
-      const out = [];
+      // kelompokkan baris halaman ini per bulan; indeks asli disimpan untuk modal detail
+      const groups = new Map();
       pageRows.forEach((r, i) => {
-        if (r._monthKey !== curMonth) {
-          curMonth = r._monthKey;
-          const g = rec.get(curMonth);
-          const scanned = keys.filter(x => x >= curMonth);
-          out.push(`<tr class="cek-month-row"><td colspan="${ncols}">Data TITIP ${esc(r._monthLabel || curMonth)} — dicek ke ${esc(cekMonthNames(scanned))} · ${g.n} faktur · sisa Rp ${fmt(g.sisa)}</td></tr>`);
-        }
+        if (!groups.has(r._monthKey)) groups.set(r._monthKey, []);
+        groups.get(r._monthKey).push({ r, idx: start + i });
+      });
+      const html = [];
+      for (const [month, list] of groups) {
+        const g = rec.get(month);
+        const cols = keys.filter(k => k >= month);   // hanya kolom bulan yang dipindai tabel ini
+        const firstNo = rows.findIndex(x => x._monthKey === month);
+        const label = list[0].r._monthLabel || month;
+        const out = [];
+        list.forEach(({ r, idx }) => {
         const st = r._status;
         const badge = st === 'LUNAS' ? 'badge badge-lunas' : (st === 'DIBAYAR SEBAGIAN' ? 'badge badge-sebagian' : 'badge badge-titip');
-        out.push(`<tr class="cek-row" tabindex="0" title="Klik untuk lihat detail" onclick="openCekDetail(${start + i})" onkeydown="if(event.key==='Enter')openCekDetail(${start + i})">
-          <td class="center">${start + i + 1}</td>
+        out.push(`<tr class="cek-row" tabindex="0" title="Klik untuk lihat detail" onclick="openCekDetail(${idx})" onkeydown="if(event.key==='Enter')openCekDetail(${idx})">
+          <td class="center">${idx - firstNo + 1}</td>
           <td class="text-left">${esc(r.tglFaktur) || '—'}</td>
           <td class="text-left">${esc(r.faktur)}${r._chainN > 1 ? `<span class="cek-chain" title="Faktur ini sudah titip ${r._chainN} kali (tagihan awal Rp ${fmt(r._firstTagihan)}). Yang dihitung titip terakhir.">×${r._chainN}</span>` : ''}</td>
           <td class="text-left">${esc(r.tgl)}</td>
@@ -2657,13 +2652,33 @@ function toggleMenu(e) {
           <td class="text-left">${esc(r.sales) || '—'}</td>
           <td>${fmtCell(r.tagihan)}</td>
           <td>${fmtCell(r._ownPaid)}</td>
-          ${scanCols.map(m => m < r._monthKey ? '<td><span class="cek-na">·</span></td>'
-              : (r._susByMonth[m] ? `<td><span class="cek-pay">${fmt(r._susByMonth[m])}</span></td>` : `<td>${fmtCell(0)}</td>`)).join('')}
+          ${cols.map(m => (r._susByMonth[m] ? `<td><span class="cek-pay">${fmt(r._susByMonth[m])}</span></td>` : `<td>${fmtCell(0)}</td>`)).join('')}
           <td><b>${fmt(r._sisa)}</b></td>
           <td class="text-left"><span class="${badge}">${esc(st)}</span>${r._manual ? `<span class="kor-mark" title="Dilunasi manual (selisih Rp ${fmt(r._manual.sisaAsli)})">✎</span>` : ''}${r._anom && r._anom.length ? `<span class="kor-mark" title="${esc(r._anom.join(' • '))}">⚠</span>` : ''}</td>
         </tr>`);
       });
-      body.innerHTML = out.join('');
+        html.push(`<table class="cek-month-table">
+          <thead>
+            <tr class="cek-month-row"><td colspan="${11 + cols.length}">Data TITIP Bulan ${esc(label)} — dicek ke ${esc(cekMonthNames(cols))} · ${g.n} faktur · sisa Rp ${fmt(g.sisa)}</td></tr>
+            <tr>
+              <th class="center">No</th><th class="text-left">Tgl Faktur</th><th class="text-left">No Faktur</th>
+              <th class="text-left">Tgl Titip</th><th class="text-left">Nama Toko</th><th class="text-left">Alamat</th><th class="text-left">Sales</th>
+              <th>Tagihan</th><th>Bayar Awal</th>
+              ${cols.map(m => `<th class="cek-mth">${esc(cekShortMonth(m))}</th>`).join('')}
+              <th>Sisa TITIP</th><th class="text-left">Status</th>
+            </tr>
+          </thead>
+          <tbody>${out.join('')}
+            <tr class="total-row">
+              <td></td><td class="text-left" colspan="6">TOTAL ${esc(label)}</td>
+              <td>${fmtCell(g.tag)}</td><td>${fmtCell(g.own)}</td>
+              ${cols.map(m => `<td>${fmtCell(g.byM[m] || 0)}</td>`).join('')}
+              <td><b>${fmt(g.sisa)}</b></td><td></td>
+            </tr>
+          </tbody>
+        </table>`);
+      }
+      wrap.innerHTML = html.join('');
       renderPagination('cekPagination', 'cekTitip', rows.length);
     }
 
