@@ -199,6 +199,10 @@
 #tab-cekcash #ccSum > span { position: relative; }
 #tab-cekcash #ccSum > span::after { content: "KLIK UNTUK DETAIL"; position: absolute; left: 50%; top: calc(100% + 7px); transform: translate(-50%, -4px); z-index: 30; padding: 5px 10px; border-radius: 6px; background: #1e3a8a; color: #fff; font-size: .68rem; font-weight: 700; letter-spacing: .06em; white-space: nowrap; box-shadow: 0 6px 16px rgba(30,58,138,.35); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, transform .15s, visibility .15s; }
 #tab-cekcash #ccSum > span:hover::after, #tab-cekcash #ccSum > span:focus-visible::after { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+/* baris anomali: merah muda di sisi Penjualan dan Uang Masuk */
+#tab-cekcash .cc-tbl tbody tr.cc-kurang td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-lebih td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-belum td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-cek td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-tanpa td:not(.cc-orph) { background: #ffdbe4 !important; }
+#tab-cekcash .cc-tbl tbody tr.cc-kurang:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-lebih:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-belum:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-cek:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-tanpa:hover td:not(.cc-orph) { background: #ffc9d6 !important; }
+:root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-kurang td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-lebih td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-belum td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-cek td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-tanpa td:not(.cc-orph) { background: #4a1d2a !important; }
 #tab-cekcash .cc-note.bad { border-color: #f59e0b; background: rgba(245,158,11,.10); }
 #tab-cekcash .cc-note.ok { border-color: #22c55e; background: rgba(34,197,94,.10); }
 #tab-cekcash .cc-hint { font-size: .72rem; color: var(--cr-mute); }
