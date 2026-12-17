@@ -337,6 +337,8 @@
     #cekTotal { margin-left: auto; align-self: center; white-space: nowrap; font-size: 0.78rem; color: var(--muted); }
     #cekTotal b { color: var(--text); font-size: 0.86rem; }
     #cekTotal + .msel { margin-left: 0; }
+    .cek-xl { margin-left: 12px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 2px 10px; font-size: 0.75rem; cursor: pointer; vertical-align: middle; }
+    .cek-xl:hover { border-color: var(--accent); }
     .cek-na { color: var(--muted); opacity: 0.45; }
     .cek-pay { color: #38bdf8; font-weight: 600; }
     html[data-theme="light"] .cek-pay { color: #0369a1; }
@@ -2687,7 +2689,7 @@ function toggleMenu(e) {
       });
         html.push(`<table class="cek-month-table">
           <thead>
-            <tr class="cek-month-row"><td colspan="${11 + cols.length}">Data TITIP Faktur ${esc(label)} — dicek ke ${esc(cekMonthNames(cols))} · ${g.n} faktur · sisa Rp ${fmt(g.sisa)}</td></tr>
+            <tr class="cek-month-row"><td colspan="${11 + cols.length}">Data TITIP Faktur ${esc(label)} — dicek ke ${esc(cekMonthNames(cols))} · ${g.n} faktur · sisa Rp ${fmt(g.sisa)}<button type="button" class="cek-xl" onclick="exportCekTitipExcel('${esc(month)}')" title="Simpan tabel ini ke Excel">📊 Excel</button></td></tr>
             <tr>
               <th class="center">No</th><th class="text-left">Tgl Faktur</th><th class="text-left">No Faktur</th>
               <th class="text-left">Tgl Titip</th><th class="text-left">Nama Toko</th><th class="text-left">Alamat</th><th class="text-left">Sales</th>
@@ -2996,7 +2998,7 @@ function toggleMenu(e) {
       return await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
     }
 
-    async function exportCekTitipExcel() {
+    async function exportCekTitipExcel(fakturMonth) {   // tanpa argumen = semua tabel
       await loadMonthsConcurrent(monthKeys());
       let XL;
       try { XL = await ensureXLSXStyle(); }
@@ -3004,6 +3006,22 @@ function toggleMenu(e) {
 
       const d = collectCekTitip();
       if (!d.rows.length) { toast('Tidak ada data Cek TITIP pada filter ini untuk diekspor.', 'error'); return; }
+
+      let label = '';
+      if (fakturMonth) {   // hanya satu tabel (bulan faktur)
+        label = CEK_BULAN[Number(fakturMonth.slice(5)) - 1] + ' ' + fakturMonth.slice(0, 4);
+        const g = { n: 0, tag: 0, own: 0, sisa: 0, byM: {} };
+        d.rows = d.rows.filter(r => cekFakturMonth(r).key === fakturMonth)
+          .sort((a, b) => cekFakturMonth(a).day - cekFakturMonth(b).day || String(a.toko).localeCompare(String(b.toko)))
+          .map(r => {
+            g.n++; g.tag += Number(r.tagihan) || 0; g.own += r._ownPaid; g.sisa += r._sisa;
+            for (const m in r._susByMonth) g.byM[m] = (g.byM[m] || 0) + r._susByMonth[m];
+            return { ...r, _monthKey: fakturMonth, _monthLabel: 'Faktur ' + label };
+          });
+        if (!d.rows.length) { toast('Tidak ada data pada tabel ini.', 'error'); return; }
+        d.rec = new Map([[fakturMonth, g]]);
+        d.scanCols = d.keys.filter(k => k >= fakturMonth);
+      }
 
       const now = new Date();
       const tglCetak = String(now.getDate()).padStart(2, '0') + '/' + String(now.getMonth() + 1).padStart(2, '0') + '/' + now.getFullYear()
@@ -3019,7 +3037,7 @@ function toggleMenu(e) {
 
       const monthFile = d.monthSel.length ? d.monthSel.map(k => cekShortMonth(k).replace(/\s+/g, '')).join('_') : 'SemuaBulan';
       const statusFile = d.statusF === 'OPEN' ? 'BelumLunas' : (d.statusF === 'all' ? 'SemuaStatus' : d.statusF.replace(/\s+/g, '_'));
-      const fname = `CekTITIP_${monthFile}_${statusFile}.xlsx`;
+      const fname = `CekTITIP_${label ? 'Faktur_' + label.replace(/\s+/g, '_') : monthFile}_${statusFile}.xlsx`;
 
       let bytes = XL.write(wb, { bookType: 'xlsx', type: 'array' });
       let printOk = true;
