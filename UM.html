@@ -593,15 +593,17 @@
       .filter-group { flex-wrap: wrap; }
     }
   
-    /* Detail Harian: kartu ringkasan tersusun atas-bawah (label, nilai, keterangan), nilai tipis. Dikunci dengan id agar tidak tertimpa theme.js */
-    #detailSummary .card { display: block !important; }
-    #detailSummary .card-label, #detailSummary .card-value, #detailSummary .card-sub {
-      display: block !important; grid-area: auto !important; justify-self: start !important; align-self: auto !important;
-      width: auto !important; text-align: left !important; float: none !important; position: static !important;
-    }
-    #detailSummary .card-label { margin: 0 0 4px !important; }
-    #detailSummary .card-value { margin: 0 !important; font-size: 1.05rem !important; font-weight: 400 !important; letter-spacing: -0.01em; }
-    #detailSummary .card-sub { margin: 3px 0 0 !important; }
+    /* Kartu ringkasan tipis (Dashboard & Detail Harian) */
+    #summaryCards, #detailSummary { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; margin-bottom: 12px !important; }
+    .kcard { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; min-width: 0; }
+    .kc-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; column-gap: 10px; }
+    .kc-label { font-size: 0.7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kc-value { font-family: ui-monospace, Consolas, monospace; font-size: 1rem; margin-left: auto; white-space: nowrap; }
+    .kc-sub { font-size: 0.74rem; color: var(--muted); }
+    .kc-sub > i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+    .kc-sub b { font-weight: 500; color: var(--text); }
+    .kc-bar { width: 86px; height: 4px; border-radius: 4px; background: #22c55e; overflow: hidden; margin-left: auto; }
+    .kc-bar > i { display: block; height: 100%; background: #3b82f6; }
   </style>
   <script>
     (function () {
@@ -1012,6 +1014,17 @@
     };
 
     const _flatLRU = [];
+    // Kartu ringkasan tipis: baris 1 judul + nilai, baris 2 rincian + bar proporsi
+    function kartuTipis(judul, total, warna, l1, v1, l2, v2, persen) {
+      const p = total > 0 ? Math.max(0, Math.min(100, v1 / total * 100)) : 0;
+      const isi = v => persen ? (total ? (v / total * 100).toFixed(1) : 0) + '%' : fmt(v);
+      return `<div class="kcard">
+        <div class="kc-row"><span class="kc-label">${esc(judul)}</span><span class="kc-value">Rp ${fmt(total)}</span></div>
+        <div class="kc-row"><span class="kc-sub"><i style="background:${warna}"></i>${l1} <b>${isi(v1)}</b> · ${l2} <b>${isi(v2)}</b></span>
+          <span class="kc-bar"${total > 0 ? '' : ' style="visibility:hidden"'}><i style="width:${p}%"></i></span></div>
+      </div>`;
+    }
+
     function getFlatTxns(monthKey) {
       if (!store[monthKey]) return [];
       if (_flatTxnsCache[monthKey]) return _flatTxnsCache[monthKey];
@@ -1774,28 +1787,11 @@ function toggleMenu(e) {
 
       document.getElementById('dayCount').textContent = days.length + ' hari aktif';
 
-      document.getElementById('summaryCards').innerHTML = `
-        <div class="card minyak">
-          <div class="card-label">Total Minyak</div>
-          <div class="card-value">Rp ${fmt(totalMinyak)}</div>
-          <div class="card-sub">Cash ${fmt(s.mc)} · TF ${fmt(s.mt)}</div>
-        </div>
-        <div class="card rupa">
-          <div class="card-label">Total Rupa-rupa</div>
-          <div class="card-value">Rp ${fmt(totalRupa)}</div>
-          <div class="card-sub">Cash ${fmt(s.rc)} · TF ${fmt(s.rt)}</div>
-        </div>
-        <div class="card cash">
-          <div class="card-label">Total Cash</div>
-          <div class="card-value">Rp ${fmt(totalCash)}</div>
-          <div class="card-sub">Minyak + Rupa (tunai)</div>
-        </div>
-        <div class="card total">
-          <div class="card-label">Grand Total</div>
-          <div class="card-value">Rp ${fmt(grand)}</div>
-          <div class="card-sub">Minyak ${grand ? (totalMinyak/grand*100).toFixed(1) : 0}% · Rupa ${grand ? (totalRupa/grand*100).toFixed(1) : 0}%</div>
-        </div>
-      `;
+      document.getElementById('summaryCards').innerHTML =
+        kartuTipis('Total Minyak', totalMinyak, 'var(--minyak)', 'Cash', s.mc, 'TF', s.mt)
+        + kartuTipis('Total Rupa-rupa', totalRupa, 'var(--rupa)', 'Cash', s.rc, 'TF', s.rt)
+        + kartuTipis('Total Cash', totalCash, 'var(--orange)', 'Minyak', s.mc, 'Rupa', s.rc)
+        + kartuTipis('Grand Total', grand, '#6366f1', 'Minyak', totalMinyak, 'Rupa', totalRupa, true);
 
       const tbody = document.getElementById('monthSummaryBody');
       let html = keys.map(k => {
@@ -1981,13 +1977,10 @@ function toggleMenu(e) {
       const allDays = store[key].days || [];
       if (sumBox) {
         const ss = sumDays(allDays), sm = ss.mc + ss.mt, sr = ss.rc + ss.rt, sg = sm + sr;
-        sumBox.innerHTML = `
-          <div class="card minyak"><div class="card-label">Total Minyak</div><div class="card-value">Rp ${fmt(sm)}</div>
-            <div class="card-sub">Cash ${fmt(ss.mc)} · TF ${fmt(ss.mt)}</div></div>
-          <div class="card rupa"><div class="card-label">Total Rupa-rupa</div><div class="card-value">Rp ${fmt(sr)}</div>
-            <div class="card-sub">Cash ${fmt(ss.rc)} · TF ${fmt(ss.rt)}</div></div>
-          <div class="card total"><div class="card-label">Grand Total ${esc(store[key].label || '')}</div><div class="card-value">Rp ${fmt(sg)}</div>
-            <div class="card-sub">Minyak ${sg ? (sm/sg*100).toFixed(1) : 0}% · Rupa ${sg ? (sr/sg*100).toFixed(1) : 0}%</div></div>`;
+        sumBox.innerHTML =
+          kartuTipis('Total Minyak', sm, 'var(--minyak)', 'Cash', ss.mc, 'TF', ss.mt)
+          + kartuTipis('Total Rupa-rupa', sr, 'var(--rupa)', 'Cash', ss.rc, 'TF', ss.rt)
+          + kartuTipis('Grand Total ' + (store[key].label || ''), sg, '#6366f1', 'Minyak', sm, 'Rupa', sr, true);
       }
       let days = allDays;
       if (q) days = days.filter(d => d.tgl.toLowerCase().includes(q));
@@ -2609,12 +2602,35 @@ function toggleMenu(e) {
       }
       return { keys, rows, scanCols, rec, monthSel, statusF, q };
     }
+    const CEK_BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    // Bulan dari tanggal faktur (DD/MM/YYYY). Bila kosong/tidak terbaca/melewati bulan titip, pakai bulan titip.
+    function cekFakturMonth(r) {
+      const m = String(r.tglFaktur || '').trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})$/);
+      if (m && +m[2] >= 1 && +m[2] <= 12) {
+        const key = (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2].padStart(2, '0');
+        if (key <= r._monthKey) return { key, day: +m[1] };
+      }
+      return { key: r._monthKey, day: 99 };
+    }
     function renderCekTitip() {
       const wrap = document.getElementById('cekTables');
       if (!wrap) return;
 
-      const { keys, rows, scanCols, rec } = collectCekTitip();
+      const data = collectCekTitip();
+      const keys = data.keys;
+      // urut & rekap menurut bulan TANGGAL FAKTUR
+      const rows = data.rows.map(r => ({ r, fk: cekFakturMonth(r) }))
+        .sort((a, b) => a.fk.key.localeCompare(b.fk.key) || a.fk.day - b.fk.day || String(a.r.toko).localeCompare(String(b.r.toko)))
+        .map(x => x.r);
       _cekView = rows;
+      const rec = new Map();
+      for (const r of rows) {
+        const k = cekFakturMonth(r).key;
+        let g = rec.get(k);
+        if (!g) rec.set(k, g = { n: 0, tag: 0, own: 0, sisa: 0, byM: {} });
+        g.n++; g.tag += Number(r.tagihan) || 0; g.own += r._ownPaid; g.sisa += r._sisa;
+        for (const m in r._susByMonth) g.byM[m] = (g.byM[m] || 0) + r._susByMonth[m];
+      }
 
       // ---- Satu tabel per bulan TITIP ----
       if (!rows.length) {
@@ -2629,15 +2645,16 @@ function toggleMenu(e) {
       // kelompokkan baris halaman ini per bulan; indeks asli disimpan untuk modal detail
       const groups = new Map();
       pageRows.forEach((r, i) => {
-        if (!groups.has(r._monthKey)) groups.set(r._monthKey, []);
-        groups.get(r._monthKey).push({ r, idx: start + i });
+        const k = cekFakturMonth(r).key;
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push({ r, idx: start + i });
       });
       const html = [];
       for (const [month, list] of groups) {
         const g = rec.get(month);
         const cols = keys.filter(k => k >= month);   // hanya kolom bulan yang dipindai tabel ini
-        const firstNo = rows.findIndex(x => x._monthKey === month);
-        const label = list[0].r._monthLabel || month;
+        const firstNo = rows.findIndex(x => cekFakturMonth(x).key === month);
+        const label = CEK_BULAN[Number(month.slice(5)) - 1] + ' ' + month.slice(0, 4);
         const out = [];
         list.forEach(({ r, idx }) => {
         const st = r._status;
@@ -2652,14 +2669,14 @@ function toggleMenu(e) {
           <td class="text-left">${esc(r.sales) || '—'}</td>
           <td>${fmtCell(r.tagihan)}</td>
           <td>${fmtCell(r._ownPaid)}</td>
-          ${cols.map(m => (r._susByMonth[m] ? `<td><span class="cek-pay">${fmt(r._susByMonth[m])}</span></td>` : `<td>${fmtCell(0)}</td>`)).join('')}
+          ${cols.map(m => m < r._monthKey ? '<td><span class="cek-na">·</span></td>' : (r._susByMonth[m] ? `<td><span class="cek-pay">${fmt(r._susByMonth[m])}</span></td>` : `<td>${fmtCell(0)}</td>`)).join('')}
           <td><b>${fmt(r._sisa)}</b></td>
           <td class="text-left"><span class="${badge}">${esc(st)}</span>${r._manual ? `<span class="kor-mark" title="Dilunasi manual (selisih Rp ${fmt(r._manual.sisaAsli)})">✎</span>` : ''}${r._anom && r._anom.length ? `<span class="kor-mark" title="${esc(r._anom.join(' • '))}">⚠</span>` : ''}</td>
         </tr>`);
       });
         html.push(`<table class="cek-month-table">
           <thead>
-            <tr class="cek-month-row"><td colspan="${11 + cols.length}">Data TITIP Bulan ${esc(label)} — dicek ke ${esc(cekMonthNames(cols))} · ${g.n} faktur · sisa Rp ${fmt(g.sisa)}</td></tr>
+            <tr class="cek-month-row"><td colspan="${11 + cols.length}">Data TITIP Faktur ${esc(label)} — dicek ke ${esc(cekMonthNames(cols))} · ${g.n} faktur · sisa Rp ${fmt(g.sisa)}</td></tr>
             <tr>
               <th class="center">No</th><th class="text-left">Tgl Faktur</th><th class="text-left">No Faktur</th>
               <th class="text-left">Tgl Titip</th><th class="text-left">Nama Toko</th><th class="text-left">Alamat</th><th class="text-left">Sales</th>
