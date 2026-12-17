@@ -83,9 +83,6 @@ td.kp{padding:4px 3px;width:1%}
 .ket.l{background:#dcfce7;border-color:#86efac;color:#166534}
 .ket.t{background:#fef3c7;border-color:#fcd34d;color:#92400e}
 .ket.x{background:var(--head);border-color:var(--line);color:var(--mute)}
-.an{display:inline-block;margin-left:4px;padding:0 5px;border-radius:5px;border:1px solid #fb923c;background:#ffedd5;color:#9a3412;font-size:.62rem;font-weight:800;cursor:help}
-.anbox{margin:8px 0;padding:8px 10px;border-radius:8px;border:1px solid #fb923c;background:#fff7ed;color:#9a3412;font-size:.78rem}
-.anbox b{display:block;margin-bottom:2px}
 td.jy{background:#fffef5}td.jr{background:#fff6f6}
 td.oy{background:#fff0a8;color:#854d0e;font-weight:700}
 td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
@@ -207,7 +204,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   </label>
   <label class="f">SALES<select id="ptSales"><option value="">Semua Sales</option></select></label>
   <label class="f">K PRODUK<select id="ptKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA2">Rupa2</option><option value="CAMPUR">Campur</option></select></label>
-  <label class="f">STATUS<select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="BELUM+TITIP">Belum Bayar + Titip</option><option value="LUNAS">Lunas</option><option value="ANOMALI">⚠ Anomali</option></select></label>
+  <label class="f">STATUS<select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="BELUM+TITIP">Belum Bayar + Titip</option><option value="LUNAS">Lunas</option></select></label>
   <label class="f">UMUR<select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="3">Lewat JT, OD &lt; 30 hari</option><option value="2">OD ≥ 1 bulan (30+ hari)</option></select></label>
   <div class="f msw" id="ptMonW">BULAN FAKTUR<button type="button" class="msbtn" id="ptMonBtn">Semua Bulan</button><div class="mspanel" id="ptMon" hidden></div></div>
   <button class="btn" id="ptReset">✕ Reset</button>
@@ -363,24 +360,8 @@ function compute() {
       lunas: lunas, kat: kat, pl: (function () { var r2 = awal; return pays.map(function (q, i) { r2 = Math.max(0, r2 - q.bayar); return { tgl: q.tgl, bayar: q.bayar, s: i === pays.length - 1 ? sisa : r2 }; }); })(), p1: pb[0] || null, p2: pb[1] || null, p3: pb[2] || null, np: pays.length, ket: (!lunas && !pays.length) ? 'DATA UANG MASUK TIDAK DITEMUKAN DI APLIKASI' : (e.ket || ''), detail: e.detail || '', flag: e.flag, mk: monthKey(e.tgl) || '',
       st: lunas ? 'LUNAS' : (paid > 0 ? 'TITIP' : 'BELUM BAYAR') });
   });
-  out.forEach(function (r) { r.an = anomaliOf(r); });
   S.recs = out;
 }
-
-/* ===== Deteksi ANOMALI: satu fungsi, mengembalikan daftar alasan (kosong = normal) ===== */
-var AN_SISA_KECIL = 5000;   /* sisa di bawah angka ini dianggap kemungkinan pembulatan */
-function anomaliOf(r) {
-  var a = [], k = String(r.ket || '');
-  if (/LUNAS.{0,6}TAPI NOMINAL KURANG/i.test(k)) a.push('UM menandai lunas, tapi nominal kurang (sisa Rp ' + rp(r.sisa) + ')');
-  else if (!r.lunas && r.sisa > 0 && r.sisa < AN_SISA_KECIL) a.push('Sisa sangat kecil (Rp ' + rp(r.sisa) + '), kemungkinan pembulatan');
-  if (/SALES UM/i.test(k)) a.push('Sales berbeda dengan data UM');
-  else if (/⚠/.test(k)) a.push('Ada catatan peringatan di Keterangan');
-  if (r.paid > r.awal + 1) a.push('Pembayaran (Rp ' + rp(r.paid) + ') melebihi total faktur (Rp ' + rp(r.awal) + ')');
-  else if (!r.lunas && Math.abs((r.awal - r.paid) - r.sisa) > 1) a.push('Hitungan tidak nyambung: total − bayar ≠ sisa');
-  if (!r.lunas && !r.sales) a.push('Sales kosong');
-  return a;
-}
-function anBadge(r) { return r.an && r.an.length ? '<span class="an" title="' + pe(r.an.join(' • ')) + '">⚠</span>' : ''; }
 
 function fillSelects() {
   var s = $('ptSales'), cs = s.value, m = new Map();
@@ -415,7 +396,6 @@ function filtered(tanpaUmur, tanpaStatus) {
     if (MON.length && MON.indexOf(r.mk) < 0) return false;
     if (kt && r.kat !== kt) return false;
     if (st === 'BELUM+TITIP') { if (r.lunas) return false; }   /* semua yang masih punya sisa tagihan: Belum Bayar (sisa = total faktur) + Titip (sisa = total − yang sudah dibayar) */
-    else if (st === 'ANOMALI') { if (!r.an.length) return false; }
     else if (st && r.st !== st) return false;
     if (ag === '0' && r.b !== 0) return false;
     if (ag === '1' && r.b === 0) return false;
@@ -461,11 +441,9 @@ function render() {
   var rows = S.view = filtered(), T = [0, 0, 0], tot = 0, totF = 0, totP = 0, bar = $('ptBody'), keep = bar.scrollTop;
   rows.forEach(function (r) { T[r.b] += r.sisa; tot += r.sisa; totF += r.awal; totP += r.paid; });
   renderDashboard();
-  var nAn = S.recs.filter(function (r) { return r.an.length; }).length, oAn = $('ptSt').querySelector('option[value="ANOMALI"]');
-  if (oAn) oAn.textContent = '⚠ Anomali (' + nAn + ')';
   var hasL = rows.some(function (r) { return r.lunas; });
   var stv = $('ptSt').value;
-  $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'BELUM+TITIP': ' — BELUM BAYAR + TITIP', 'LUNAS': ' — LUNAS', 'ANOMALI': ' — ANOMALI' }[stv] || '');
+  $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'BELUM+TITIP': ' — BELUM BAYAR + TITIP', 'LUNAS': ' — LUNAS' }[stv] || '');
   $('ptQx').style.display = $('ptQ').value ? 'block' : 'none';
   $('ptCnt').textContent = rows.length + ' faktur' + (hasL ? ' (termasuk lunas)' : '');
   if (!rows.length) { bar.innerHTML = '<div class="empty">' + (!S.snap.nSales ? 'Data penjualan belum ada. Buka tab <b>PJ</b> dan upload file Excel penjualan, lalu klik <b>⟳ Muat ulang data</b>.' : !S.snap.hasUM ? 'Data Uang Masuk belum terbaca. Buka tab <b>UM</b> dan upload Excel Uang Masuk, lalu klik <b>⟳ Muat ulang data</b>.' : 'Tidak ada piutang Tempo yang cocok.') + '</div>'; $('ptFoot').innerHTML = ''; return; }
@@ -481,7 +459,7 @@ function render() {
       '<td class="r">' + rp(r.awal) + '</td><td class="cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>' +
       [r.p1, r.p2, r.p3].map(function (q, i) { var t = i === 2 ? t3 : '';
         return '<td class="c"' + t + '>' + (q ? pe(dmy(q.tgl).replace(/\/\d{2}(\d{2})$/, '/$1')) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.bayar) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.s) : '') + '</td>'; }).join('') +
-      '<td class="c"><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + r.st + '</span>' + anBadge(r) + '</td>' +
+      '<td class="c"><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + r.st + '</span></td>' +
       '<td class="kt" title="' + pe(r.ket + (r.detail ? ' | Pembayaran: ' + r.detail : '')) + '">' + pe(r.ket) + '</td><td class="c">' + pe(r.kd) + '</td></tr>';
   });
   var more = rows.length > lim ? '<button type="button" class="more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button>' : '';
@@ -490,7 +468,7 @@ function render() {
   var cs = '';
   rows.slice(0, lim).forEach(function (r, ri) {
     var j = jtCls(r), oc = j.od.trim();
-    cs += '<div class="cd rw ' + oc + '" data-i="' + ri + '"><div class="r1"><div class="cn">' + pe(r.cust) + '</div><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + pe(r.st) + '</span>' + anBadge(r) + '</div>' +
+    cs += '<div class="cd rw ' + oc + '" data-i="' + ri + '"><div class="r1"><div class="cn">' + pe(r.cust) + '</div><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + pe(r.st) + '</span></div>' +
       '<div class="r2">' + pe(r.no) + ' · ' + pe(r.tgl) + (r.sales ? ' · ' + pe(r.sales) : '') + '</div>' +
       '<div class="r3"><div><span class="lb">Total Faktur</span><span class="am">' + rp(r.awal) + '</span></div><div class="sisa"><span class="lb">Sisa</span><span class="am">' + rp(r.sisa) + '</span></div></div>' +
       '<div class="r4"><span class="od ' + oc + '">OD ' + pe(r.od) + ' hr</span><span class="r2" style="margin:0">JT ' + pe(r.tempo) + '</span><span class="kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + pe(r.kat) + '</span></div>' +
@@ -593,7 +571,7 @@ async function exportXls() {
     rows.forEach(function (r) {
       var vals = [r.tgl, r.tempo, r.od, r.sales, r.no, r.kat, r.awal, r.cust, r.alamat];
       [r.p1, r.p2, r.p3].slice(0, nb).forEach(function (q) { vals.push(q ? dmy(q.tgl) : '', q ? q.bayar : '', q ? q.s : ''); });
-      vals.push(r.st, r.ket + (r.np > 3 && r.detail ? ' → ' + r.detail : '') + (r.an.length ? ' ⚠ ANOMALI: ' + r.an.join('; ') : ''), r.kd);
+      vals.push(r.st, r.ket + (r.np > 3 && r.detail ? ' → ' + r.detail : ''), r.kd);
       var row = ws.addRow(vals);
       for (var c = 1; c <= N; c++) {
         var cell = row.getCell(c);
@@ -714,7 +692,6 @@ function showDetail(r) {
     '</div>' +
     '<div style="font-size:.72rem;font-weight:800;letter-spacing:.05em;color:var(--mute)">RIWAYAT PEMBAYARAN</div>' + pay +
     '<div class="sis"><span>' + (r.lunas ? 'STATUS' : 'SISA PIUTANG') + '</span><b>' + (r.lunas ? 'LUNAS' : 'Rp ' + rp(r.sisa)) + '</b></div>' +
-    (r.an && r.an.length ? '<div class="anbox"><b>⚠ ANOMALI</b>' + r.an.map(pe).join('<br>') + '</div>' : '') +
     '<div class="kt2">' + pe(r.ket) + '</div>' +
     '<div class="ft">Posisi per ' + nowStr() + '</div>';
   $('dtOv').classList.add('on');
