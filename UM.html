@@ -2148,7 +2148,7 @@ function toggleMenu(e) {
       if (!_titipDefaultSet && keys.length) {           // pertama kali: default = bulan terkini
         _titipDefaultSet = true;
         sel.value = keys[keys.length - 1];
-        cekSel = new Set(keys.slice(-3));   // Cek TITIP: awal dibuka = 3 bulan terakhir
+        cekSel = new Set();   // Cek TITIP: awal dibuka = semua bulan, agar tunggakan lama tidak tersembunyi
       } else if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
       else sel.value = 'all';
 
