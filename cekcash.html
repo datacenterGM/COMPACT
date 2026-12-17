@@ -512,7 +512,31 @@ async function ccLoadAll() {
       } catch (e) { ok(null); }
     });
   }
-  async function loadUM() { pjSnap = await readSnap('cash'); umAll = []; loaded = true; }
+  /* Sama seperti piutang.html: baca hasil yang sudah diterbitkan; bila belum ada (mis. perangkat / browser lain) atau diminta ulang -> PJvsUM.html dimuat tersembunyi sebagai mesin */
+  var hub = null, hubFresh = false, snapErr = '';
+  function getHub() {
+    if (hub) return Promise.resolve(hub);
+    return new Promise(function (ok, no) {
+      var f = document.createElement('iframe');
+      f.src = 'PJvsUM.html'; f.title = 'sumber data PJvsUM'; f.setAttribute('aria-hidden', 'true');
+      f.style.cssText = 'position:absolute;width:0;height:0;border:0;visibility:hidden';
+      document.body.appendChild(f);
+      var t0 = Date.now(), iv = setInterval(function () {
+        try { var w = f.contentWindow; if (w && typeof w.getCashSnapshot === 'function' && w.getCashSnapshot()) { clearInterval(iv); hub = f; hubFresh = true; ok(f); return; } } catch (e) {}
+        if (Date.now() - t0 > 40000) { clearInterval(iv); f.remove(); no(new Error('PJvsUM.html tidak merespons (pastikan PJvsUM.html versi terbaru ada di folder yang sama)')); }
+      }, 200);
+    });
+  }
+  async function loadUM(force) {
+    umAll = []; loaded = true; snapErr = '';
+    try {
+      if (!force) { var rec = await readSnap('cash'); if (rec && rec.snap && Array.isArray(rec.snap.rows)) { pjSnap = rec; return; } }
+      var f = await getHub(), w = f.contentWindow;
+      if (!hubFresh) await w.reloadAll();
+      hubFresh = false;
+      pjSnap = { at: Date.now(), snap: JSON.parse(JSON.stringify(w.getCashSnapshot())) };
+    } catch (e) { snapErr = (e && e.message) || String(e); console.warn('Cek Cash: gagal mengambil hasil PJvsUM', e); }
+  }
 
   /* Catatan faktur yang pernah berstatus Cash (disimpan di perangkat), supaya bila nanti berubah jadi Tempo tetap terdeteksi */
   function snapCash() {
@@ -616,7 +640,7 @@ async function ccLoadAll() {
     var mv = $('ccMon').value;
     $('ccTitle').textContent = 'CEK PENJUALAN CASH vs UANG MASUK' + (mv ? ' — ' + monLabel(mv).toUpperCase() : '') + ($('ccTgl').value ? ' — TGL ' + dmy($('ccTgl').value) : '');
     $('ccCnt').textContent = 'per ' + ds + '  ·  ' + rows.length + ' faktur';   /* tanggal posisi data di baris judul, sebelah jumlah faktur */
-    if (!rows.length && !(pjSnap && pjSnap.snap)) { bar.innerHTML = '<div class="cr-empty">Belum ada hasil dari PJvsUM. Buka tab PJvsUM sekali supaya hasil hitungnya diterbitkan ke sini.</div>'; $('ccFoot').innerHTML = ''; return; }
+    if (!rows.length && !(pjSnap && pjSnap.snap)) { bar.innerHTML = '<div class="cr-empty">' + (snapErr ? 'Gagal mengambil data dari PJvsUM: ' + pe(snapErr) : 'Mengambil data dari PJvsUM…') + '</div>'; $('ccFoot').innerHTML = ''; return; }
     if (!loaded && !rows.length) { bar.innerHTML = '<div class="cr-empty">Menghitung…</div>'; $('ccFoot').innerHTML = ''; return; }
     if (!rows.length) { bar.innerHTML = '<div class="cr-empty">Tidak ada faktur Cash yang cocok dengan filter.</div>'; $('ccFoot').innerHTML = ''; return; }
     var h = '<table class="pt-tbl cc-tbl"><thead><tr><th colspan="7" class="cc-gj">DATA PENJUALAN (CASH)</th><th colspan="8" class="cc-gu">DATA UANG MASUK</th></tr>' +
@@ -935,7 +959,12 @@ async function ccLoadAll() {
     else { try { compute(); fillSelects(); render(); } catch (e) { console.warn('Cek Cash gagal dihitung', e); } }
     loadUM().then(function () { compute(); fillSelects(); render(); }).catch(function () {});
   };
-  try { var _pb; new BroadcastChannel('pjum-snap').onmessage = function () { clearTimeout(_pb); _pb = setTimeout(function () { loadUM().then(function () { compute(); fillSelects(); render(); }); }, 400); }; } catch (e) {}
+  /* PJvsUM selesai menghitung -> baca hasil barunya. Data PJ/UM berubah tapi PJvsUM tidak terbuka (tak ada kabar 4 dtk) -> minta mesin menghitung ulang. */
+  try {
+    var _pb, _ps, again = function (force) { loadUM(force).then(function () { compute(); fillSelects(); render(); }); };
+    new BroadcastChannel('pjum-snap').onmessage = function () { clearTimeout(_ps); clearTimeout(_pb); _pb = setTimeout(function () { again(false); }, 500); };
+    new BroadcastChannel('laporan-data').onmessage = function (ev) { var d = ev && ev.data; if (d === 'penjualan' || d === 'uangmasuk') { clearTimeout(_ps); _ps = setTimeout(function () { again(true); }, 4000); } };
+  } catch (e) {}
   new MutationObserver(function () { document.body.classList.toggle('cc-on', tabEl.classList.contains('active')); })
     .observe(tabEl, { attributes: true, attributeFilter: ['class'] });
 })();
