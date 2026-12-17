@@ -1586,7 +1586,8 @@ function publishSnapshot(delay) {
     try {
       const sn = window.getPiutangSnapshot && window.getPiutangSnapshot(); if (!sn) return;
       await idbPutSnap('piutang', { at: Date.now(), snap: sn });
-      try { const bc = new BroadcastChannel('laporan-data'); bc.postMessage('pjum-snap'); bc.close(); } catch (e2) {}   // kabari tab Piutang
+      /* saluran TERPISAH: tab lain (CEK, UM, PJ…) memuat ulang pada SETIAP pesan di 'laporan-data', jadi jangan dipakai untuk kabar ini */
+      try { const bc = new BroadcastChannel('pjum-snap'); bc.postMessage('ready'); bc.close(); } catch (e2) {}   // kabari tab Piutang
     } catch (err) { console.warn('Snapshot Piutang gagal diterbitkan:', err); }
   }, delay == null ? 300 : delay);
 }

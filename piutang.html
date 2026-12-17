@@ -754,11 +754,13 @@ $('dtCopy').addEventListener('click', function () {
 /* Otomatis ikut berubah bila aplikasi utama menyimpan data baru */
 /* PJvsUM selesai menghitung → baca hasil barunya. Bila data PJ/UM berubah tapi PJvsUM tidak sedang terbuka (tak ada kabar dalam 4 dtk) → minta mesin menghitung ulang. */
 try {
-  var bc = new BroadcastChannel('laporan-data'), _bt, _st;
-  bc.onmessage = function (ev) {
+  var _bt, _st;
+  /* saluran khusus: PJvsUM selesai menghitung */
+  new BroadcastChannel('pjum-snap').onmessage = function () { clearTimeout(_st); clearTimeout(_bt); _bt = setTimeout(function () { refresh(false); }, 500); };
+  /* saluran umum: data PJ / UM berubah */
+  new BroadcastChannel('laporan-data').onmessage = function (ev) {
     var d = ev && ev.data;
-    if (d === 'pjum-snap') { clearTimeout(_st); clearTimeout(_bt); _bt = setTimeout(function () { refresh(false); }, 500); }
-    else if (d === 'penjualan' || d === 'uangmasuk') { clearTimeout(_st); _st = setTimeout(function () { refresh(true); }, 4000); }
+    if (d === 'penjualan' || d === 'uangmasuk') { clearTimeout(_st); _st = setTimeout(function () { refresh(true); }, 4000); }
   };
 } catch (e) {}
 document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(false); });
