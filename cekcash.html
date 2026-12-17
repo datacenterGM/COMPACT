@@ -647,6 +647,8 @@ async function ccLoadAll() {
       '<span><i class="cc-dot" style="background:#3b82f6"></i>Perlu dicek: <b>' + S.CEK[0] + '</b> · Rp ' + rp(S.CEK[1]) + '</span>' +
       '<span><i class="cc-dot" style="background:#ef4444"></i>Belum ada uang masuk: <b>' + S.BELUM[0] + '</b> · Rp ' + rp(S.BELUM[1]) + '</span>' +
       '<span><i class="cc-dot" style="background:#ec4899"></i>No faktur tidak ada di Penjualan: <b>' + S.TANPA[0] + '</b> · Rp ' + rp(S.TANPA[2]) + '</span>';
+    /* kartu bernilai 0 disembunyikan (kartu pertama, Faktur Cash, selalu tampil) */
+    Array.prototype.forEach.call($('ccSum').children, function (el, i) { el.style.display = i && el.querySelector('b').textContent === '0' ? 'none' : ''; });
     $('ccQx').style.display = $('ccQ').value ? 'block' : 'none';
     var mv = $('ccMon').value;
     $('ccTitle').textContent = 'CEK PENJUALAN CASH vs UANG MASUK' + (mv ? ' — ' + monLabel(mv).toUpperCase() : '') + ($('ccTgl').value ? ' — TGL ' + dmy($('ccTgl').value) : '');
