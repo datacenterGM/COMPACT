@@ -188,7 +188,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 <div class="top">
   <h1>💳 Piutang (AR) — Tempo per Faktur</h1>
   <span class="st" id="stat">Memuat data…</span>
-  <button class="btn" id="btnRefresh" title="Ambil ulang data dari PJvsUM">⟳ Muat ulang data</button>
+  <button class="btn" id="btnRefresh" title="Minta PJvsUM menghitung ulang dari data PJ & UM terbaru">⟳ Muat ulang data</button>
   <button class="btn active" id="btnDashToggle" title="Tampilkan / sembunyikan ringkasan">📊 Ringkasan</button>
   <button class="btn" id="btnTheme" title="Terang / gelap">🌓</button>
 </div>
@@ -323,6 +323,26 @@ function loadXLSX() {
 var S = { snap: { rows: [], nSales: 0, hasUM: false, last: '', moved: 0 }, recs: [], view: [] };
 var hub = null, hubFresh = false;
 
+/* Baca hasil hitung yang diterbitkan PJvsUM (IndexedDB 'pjum-snap-v1'); null bila belum ada */
+function idbGetSnap() {
+  return new Promise(function (ok) {
+    if (typeof indexedDB === 'undefined') return ok(null);
+    var created = false, req;
+    try { req = indexedDB.open('pjum-snap-v1'); } catch (e) { return ok(null); }
+    req.onupgradeneeded = function () { created = true; };
+    req.onerror = function () { ok(null); };
+    req.onsuccess = function () {
+      var db = req.result; db.onversionchange = function () { db.close(); };
+      if (created || !db.objectStoreNames.contains('snap')) { db.close(); if (created) { try { indexedDB.deleteDatabase('pjum-snap-v1'); } catch (e) {} } return ok(null); }
+      try {
+        var g = db.transaction('snap', 'readonly').objectStore('snap').get('piutang');
+        g.onsuccess = function () { db.close(); ok(g.result || null); };
+        g.onerror = function () { db.close(); ok(null); };
+      } catch (e) { db.close(); ok(null); }
+    };
+  });
+}
+
 function getHub() {
   if (hub) return Promise.resolve(hub);
   return new Promise(function (ok, no) {
@@ -340,11 +360,17 @@ function getHub() {
   });
 }
 
-async function loadAll() {
+async function loadAll(force) {
+  /* Normal: cukup BACA hasil yang diterbitkan PJvsUM (cepat). "Muat ulang data" / snapshot belum ada: minta mesin PJvsUM menghitung ulang. */
+  if (!force) {
+    var rec = await idbGetSnap();
+    if (rec && rec.snap && Array.isArray(rec.snap.rows)) { S.snap = rec.snap; S.snapAt = rec.at || 0; return; }
+  }
   var f = await getHub(), w = f.contentWindow;
   if (!hubFresh) await w.reloadAll();            /* data PJ / UM mungkin berubah sejak dimuat */
   hubFresh = false;
   S.snap = JSON.parse(JSON.stringify(w.getPiutangSnapshot()));
+  S.snapAt = Date.now();
 }
 
 /* ===== Satu baris = satu faktur Tempo, angkanya sama dengan PJvsUM (sisa, titip, lunas, ket) ===== */
@@ -621,24 +647,25 @@ async function exportXls() {
   finally { btn.disabled = false; btn.textContent = old; }
 }
 
-var busy = false, again = false;
-async function refresh() {
-  if (busy) { again = true; return; }
+var busy = false, again = false, againForce = false;
+async function refresh(force) {
+  force = force === true;
+  if (busy) { again = true; againForce = againForce || force; return; }
   busy = true;
   $('stat').textContent = 'Mengambil data dari PJvsUM…'; $('err').style.display = 'none';
   try {
-    await loadAll();
+    await loadAll(force);
     compute(); fillSelects(); lim = LIM; render();
     var t = new Date(), sn = S.snap;
     $('stat').textContent = S.recs.length.toLocaleString('id-ID') + ' faktur Tempo · sumber: PJvsUM' + (sn.last ? ' · laporan UM terakhir ' + dmy(String(sn.last).slice(0, 10)) : '') +
-      ' · diperbarui ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+      ' · dihitung PJvsUM ' + ((S.snapAt && new Date(S.snapAt).toDateString() !== t.toDateString()) ? dmy(new Date(S.snapAt).toISOString().slice(0, 10)) + ' ' : '') + String(new Date(S.snapAt || t).getHours()).padStart(2, '0') + ':' + String(new Date(S.snapAt || t).getMinutes()).padStart(2, '0');
   } catch (e) {
     console.error(e);
     $('stat').textContent = 'Gagal memuat';
     var b = $('err'); b.style.display = 'block'; b.textContent = 'Gagal mengambil data dari PJvsUM: ' + (e && e.message || e) + '. Pastikan piutang.html dan PJvsUM.html berada di folder/alamat yang sama (bukan dibuka lewat file://).';
   } finally {
     busy = false;
-    if (again) { again = false; refresh(); }
+    if (again) { var af = againForce; again = false; againForce = false; refresh(af); }
   }
 }
 
@@ -671,7 +698,7 @@ $('ptKpis').addEventListener('click', function (e) {
   }
   lim = LIM; render(); $('ptBody').scrollTop = 0;
 });
-$('btnRefresh').addEventListener('click', refresh);
+$('btnRefresh').addEventListener('click', function () { refresh(true); });
 $('ptBody').addEventListener('click', function (e) {
   if (e.target.closest('.more')) { lim += LIM; render(); return; }
   var tr = e.target.closest('tr.rw,.cd.rw'); if (tr && S.view[+tr.dataset.i]) showDetail(S.view[+tr.dataset.i]);
@@ -725,8 +752,16 @@ $('dtCopy').addEventListener('click', function () {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fb); else fb();
 });
 /* Otomatis ikut berubah bila aplikasi utama menyimpan data baru */
-try { var bc = new BroadcastChannel('laporan-data'), _bt; bc.onmessage = function () { clearTimeout(_bt); _bt = setTimeout(refresh, 1500); }; } catch (e) {}
-document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+/* PJvsUM selesai menghitung → baca hasil barunya. Bila data PJ/UM berubah tapi PJvsUM tidak sedang terbuka (tak ada kabar dalam 4 dtk) → minta mesin menghitung ulang. */
+try {
+  var bc = new BroadcastChannel('laporan-data'), _bt, _st;
+  bc.onmessage = function (ev) {
+    var d = ev && ev.data;
+    if (d === 'pjum-snap') { clearTimeout(_st); clearTimeout(_bt); _bt = setTimeout(function () { refresh(false); }, 500); }
+    else if (d === 'penjualan' || d === 'uangmasuk') { clearTimeout(_st); _st = setTimeout(function () { refresh(true); }, 4000); }
+  };
+} catch (e) {}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(false); });
 refresh();
 </script>
 </body>

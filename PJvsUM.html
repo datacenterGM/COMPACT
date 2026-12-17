@@ -672,6 +672,7 @@ async function reloadAll() {
   populateMonths();
   populateSales();
   render();
+  publishSnapshot();   // tab Piutang membaca hasil ini
 }
 
 /* ===================== FILTER ===================== */
@@ -1263,6 +1264,7 @@ function reviewAct(act) {
   try { const bc = new BroadcastChannel('laporan-data'); bc.postMessage('review'); bc.close(); } catch (e2) {}   // beri tahu backup.js (sinkron cloud) & tab Piutang; handler lain mengabaikan pesan ini
   closeDetail();
   const top = $('wrap').scrollTop; render(); $('wrap').scrollTop = top;
+  publishSnapshot();   // status dicek/lunas ikut berubah di tab Piutang
   toast(act === 'ok' ? 'Ditandai sudah dicek & lunas' : act === 'unmark' ? 'Tanda dicek dibatalkan' : 'Catatan disimpan');
 }
 $('mdl').addEventListener('input', ev => { if (ev.target.id === 'mNote' && ev.target.value.trim().length >= 3) ev.target.classList.remove('need'); });
@@ -1559,6 +1561,35 @@ function buildUMWorkbook(ExcelJS, c) {
     finally { btnUM.disabled = false; btnUM.textContent = old; }
   });
 })();
+
+/* ===== PJvsUM = MESIN. Hasil hitung diterbitkan ke IndexedDB 'pjum-snap-v1' supaya tab PIUTANG cukup membaca (tanpa memuat halaman ini) ===== */
+function idbPutSnap(key, val) {
+  return new Promise((ok, no) => {
+    if (typeof indexedDB === 'undefined') return no(new Error('IndexedDB tidak tersedia'));
+    const q = indexedDB.open('pjum-snap-v1', 1);
+    q.onupgradeneeded = () => { if (!q.result.objectStoreNames.contains('snap')) q.result.createObjectStore('snap'); };
+    q.onerror = () => no(q.error || new Error('gagal membuka pjum-snap-v1'));
+    q.onsuccess = () => {
+      const db = q.result; db.onversionchange = () => db.close();
+      try {
+        const tx = db.transaction('snap', 'readwrite'); tx.objectStore('snap').put(val, key);
+        tx.oncomplete = () => { db.close(); ok(); };
+        tx.onerror = tx.onabort = () => { db.close(); no(tx.error || new Error('gagal menyimpan snapshot')); };
+      } catch (e) { db.close(); no(e); }
+    };
+  });
+}
+let _snapT = 0;
+function publishSnapshot(delay) {
+  clearTimeout(_snapT);
+  _snapT = setTimeout(async () => {
+    try {
+      const sn = window.getPiutangSnapshot && window.getPiutangSnapshot(); if (!sn) return;
+      await idbPutSnap('piutang', { at: Date.now(), snap: sn });
+      try { const bc = new BroadcastChannel('laporan-data'); bc.postMessage('pjum-snap'); bc.close(); } catch (e2) {}   // kabari tab Piutang
+    } catch (err) { console.warn('Snapshot Piutang gagal diterbitkan:', err); }
+  }, delay == null ? 300 : delay);
+}
 
 /* ===== Jembatan untuk tab PIUTANG (piutang.html) =====
    Daftar SEMUA faktur Tempo + pembayarannya, memakai mesin pencocokan di atas (sama persis dengan tampilan Penjualan Tempo di sini),
