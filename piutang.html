@@ -48,6 +48,11 @@ td{padding:4px 5px;white-space:nowrap;border-bottom:1px solid var(--line);border
 td:last-child{border-right:0}
 tr:hover td{background:var(--hover)}
 tr.rw{cursor:pointer}
+/* sisa kecil (<= Rp 10.000): baris merah muda; sel OD/JT yang sudah berwarna tidak ditimpa */
+tr.rw.kcl td:not(.oy):not(.or):not(.jy):not(.jr){background:#fce7f3}
+.cd.kcl{background:#fce7f3}
+:root[data-theme="dark"] tr.rw.kcl td:not(.oy):not(.or):not(.jy):not(.jr){background:#3b1a2a}
+:root[data-theme="dark"] .cd.kcl{background:#3b1a2a}
 #dtOv{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(15,23,42,.55);overflow:auto}
 #dtOv.on{display:flex}
 #dtWrap{width:100%;max-width:460px;margin:auto}
@@ -407,6 +412,8 @@ function filtered(tanpaUmur, tanpaStatus) {
   rows.sort(function (a, b) { return (b.lewat == null ? -999 : b.lewat) - (a.lewat == null ? -999 : a.lewat) || a.cust.localeCompare(b.cust, 'id') || String(a.no).localeCompare(String(b.no)); });
   return rows;
 }
+var SISA_KECIL = 10000;   /* sisa di bawah / sama dengan angka ini: baris diberi warna merah muda */
+function kecil(r) { return !r.lunas && r.sisa > 0 && r.sisa <= SISA_KECIL; }
 function jtCls(r) {
   var k = r.lunas ? { cls: '', tip: '' } : tjKelas(r.tempo);
   if (k.cls) { var big = r.od !== '' && r.od >= TJ_LIMIT; k = { cls: big ? 'tj-merah' : 'tj-kuning', tip: (big ? 'OD ' + r.od + ' hari sejak faktur (≥ 1 bulan)' : 'OD ' + r.od + ' hari') + ' · lewat jatuh tempo ' + (r.lewat || 0) + ' hari' }; }
@@ -453,7 +460,7 @@ function render() {
   rows.slice(0, lim).forEach(function (r, ri) {
     var j = jtCls(r), od = r.od;
     var t3 = r.np > 3 ? ' title="' + r.np + ' kali bayar; bayar ke-3 dst dijumlah, tanggal = pembayaran terakhir, Sisa = sisa sekarang"' : '';
-    h += '<tr class="rw" data-i="' + ri + '" title="Klik untuk melihat rincian"><td class="c">' + pe(r.tgl) + '</td><td class="c' + j.jt + '"' + j.t + '>' + pe(r.tempo) + '</td><td class="c' + j.od + '"' + j.t + '>' + od + '</td>' +
+    h += '<tr class="rw' + (kecil(r) ? ' kcl' : '') + '" data-i="' + ri + '" title="' + (kecil(r) ? 'Sisa kecil (≤ Rp ' + rp(SISA_KECIL) + ') — cek kolom Ket. ' : '') + 'Klik untuk melihat rincian"><td class="c">' + pe(r.tgl) + '</td><td class="c' + j.jt + '"' + j.t + '>' + pe(r.tempo) + '</td><td class="c' + j.od + '"' + j.t + '>' + od + '</td>' +
       '<td>' + pe(r.sales) + '</td><td class="c">' + pe(r.no) + '</td>' +
       '<td class="c kp"><span class="kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + r.kat + '</span></td>' +
       '<td class="r">' + rp(r.awal) + '</td><td class="cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>' +
@@ -468,7 +475,7 @@ function render() {
   var cs = '';
   rows.slice(0, lim).forEach(function (r, ri) {
     var j = jtCls(r), oc = j.od.trim();
-    cs += '<div class="cd rw ' + oc + '" data-i="' + ri + '"><div class="r1"><div class="cn">' + pe(r.cust) + '</div><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + pe(r.st) + '</span></div>' +
+    cs += '<div class="cd rw ' + oc + (kecil(r) ? ' kcl' : '') + '" data-i="' + ri + '"><div class="r1"><div class="cn">' + pe(r.cust) + '</div><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + pe(r.st) + '</span></div>' +
       '<div class="r2">' + pe(r.no) + ' · ' + pe(r.tgl) + (r.sales ? ' · ' + pe(r.sales) : '') + '</div>' +
       '<div class="r3"><div><span class="lb">Total Faktur</span><span class="am">' + rp(r.awal) + '</span></div><div class="sisa"><span class="lb">Sisa</span><span class="am">' + rp(r.sisa) + '</span></div></div>' +
       '<div class="r4"><span class="od ' + oc + '">OD ' + pe(r.od) + ' hr</span><span class="r2" style="margin:0">JT ' + pe(r.tempo) + '</span><span class="kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + pe(r.kat) + '</span></div>' +
