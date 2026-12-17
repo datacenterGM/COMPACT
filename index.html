@@ -150,7 +150,7 @@
     <button class="tab" data-tab="piutang">💳 PIUTANG ( AR )</button>
     <button class="tab" data-tab="cekcash">💵 CEK CASH</button>
     <span class="spacer"></span>
-    <button class="menu-btn" id="menuBtn" title="Menu lainnya: PJvsUM, CEK, CROSSCHECK, REKON, AR" aria-haspopup="true" aria-expanded="false">⚙</button>
+    <button class="menu-btn" id="menuBtn" title="Menu lainnya: PJvsUM, CEK, CROSSCHECK, REKON, AR, DATA HARGA SISTER" aria-haspopup="true" aria-expanded="false">⚙</button>
     <button class="theme" id="themeBtn" title="Mode gelap / terang">🌙</button>
   </nav>
   <div class="menu" id="menu" role="menu" hidden>
@@ -160,12 +160,13 @@
     <button class="mi" data-tab="cross" role="menuitem"><b>✅ CROSSCHECK</b><small>Cocokkan total Uang Masuk (UM) dengan PJvsUM</small></button>
     <button class="mi" data-tab="rekon" role="menuitem"><b>REKON</b><small>Rekonsiliasi (memakai hasil CEK)</small></button>
     <button class="mi" data-tab="ar" role="menuitem"><b>AR</b><small>Account Receivable (piutang)</small></button>
+    <button class="mi" data-tab="harga" role="menuitem"><b>💲 DATA HARGA SISTER</b><small>Cek harga beli &amp; margin dari data Sister</small></button>
   </div>
   <div class="stage" id="stage"></div>
 
 <script>
 (function () {
-  var PAGES = { cari:'cari.html', pj:'PJ.html', um:'UM.html', titip:'UM.html', cek:'CEK.html', pjum:'PJvsUM.html', ar:'AR.html', piutang:'piutang.html', cekcash:'cekcash.html', cross:'crosscheck.html', rekon:'REKON.html' };
+  var PAGES = { cari:'cari.html', pj:'PJ.html', um:'UM.html', titip:'UM.html', cek:'CEK.html', pjum:'PJvsUM.html', ar:'AR.html', piutang:'piutang.html', cekcash:'cekcash.html', cross:'crosscheck.html', rekon:'REKON.html', harga:'Data-Harga-Sister.html' };
   var QUERY = { titip:'?view=titip' };   // TITIP = UM.html dalam mode khusus TITIP
   var frames = {};          // key -> iframe (dibuat saat tab pertama kali dibuka)
   var stale  = {};          // key -> true bila data PJ/UM mungkin berubah sejak dimuat
@@ -264,7 +265,7 @@
     });
     var mi = menu.querySelector('[data-tab="' + key + '"]');      // tab yang ada di menu gerigi → tombol ⚙ ikut menyala + tampilkan nama tab
     menuBtn.classList.toggle('active', !!mi);
-    menuBtn.textContent = mi ? '⚙ ' + mi.querySelector('b').textContent.replace('✅', '').trim() : '⚙';
+    menuBtn.textContent = mi ? '⚙ ' + mi.querySelector('b').textContent.replace('✅', '').replace('💲', '').trim() : '⚙';
     current = key;
     var ab = document.querySelector('#tabbar .tab.active');      /* tab aktif selalu terlihat di baris tab yang bisa digeser */
     if (ab) { var tb = document.getElementById('tabbar'), L = ab.offsetLeft - 8, R = ab.offsetLeft + ab.offsetWidth + 90;
@@ -276,7 +277,7 @@
     var b = e.target.closest('.tab'); if (b) show(b.dataset.tab);
   });
 
-  /* ===== menu gerigi: tab yang jarang dipakai (PJvsUM, CEK, CROSSCHECK, REKON, AR) ===== */
+  /* ===== menu gerigi: tab yang jarang dipakai (PJvsUM, CEK, CROSSCHECK, REKON, AR, DATA HARGA SISTER) ===== */
   function closeMenu() { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); }
   function openMenu() {
     var r = menuBtn.getBoundingClientRect();

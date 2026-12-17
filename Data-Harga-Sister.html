@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Harga Sister</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #eef2f9 0%, #e4ecf7 100%);
+    padding: 6px 10px 8px;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .container {
+    max-width: 1400px; width: 100%;
+    margin: 0 auto; flex: 1; min-height: 0;
+    display: flex; flex-direction: column;
+  }
+  .card {
+    background: #fff; border-radius: 12px;
+    box-shadow: 0 6px 24px rgba(47,85,151,.12);
+    overflow: hidden;
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column;
+  }
+  .card-header {
+    background: linear-gradient(135deg, #2F5597 0%, #3a6ab8 100%);
+    color: #fff; padding: 9px 20px;
+    flex-shrink: 0;
+  }
+  .card-header h1 { font-size: 11px; letter-spacing: .5px; }
+
+  #fileInput { display: none; }
+
+  /* ===== Popup Notifikasi + Tombol X ===== */
+  .file-info {
+    margin: 8px 20px 0; display: none;
+    align-items: center; justify-content: space-between; gap: 12px;
+    background: #eafaf0; border: 1px solid #b7e4c7; color: #1e7d46;
+    border-radius: 7px; padding: 7px 12px; font-size: 12.5px; font-weight: 600;
+    flex-shrink: 0;
+  }
+  .file-info.err { background: #fdecec; border-color: #f5b5b5; color: #c0392b; }
+  .file-info-text { flex: 1; }
+  .btn-close-info {
+    background: transparent; border: none; color: inherit;
+    font-size: 14px; font-weight: 700; cursor: pointer;
+    padding: 1px 5px; line-height: 1; border-radius: 4px;
+    opacity: .65; transition: .15s; flex-shrink: 0;
+  }
+  .btn-close-info:hover { opacity: 1; background: rgba(0,0,0,.08); }
+
+  /* ===== Toolbar tipis ===== */
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    align-items: center; padding: 7px 20px;
+    border-bottom: 1px solid #e6ecf5; background: #fbfdff;
+    flex-shrink: 0;
+  }
+  .search-box { flex: 1; min-width: 180px; position: relative; }
+  .search-box input {
+    width: 100%; height: 30px;
+    padding: 4px 28px 4px 32px;
+    border: 1.5px solid #d5dfee; border-radius: 6px;
+    font-size: 12.5px; outline: none; transition: .2s;
+  }
+  .search-box input:focus { border-color: #2F5597; box-shadow: 0 0 0 3px rgba(47,85,151,.12); }
+  .search-box::before {
+    content: "🔍"; position: absolute; left: 10px; top: 50%;
+    transform: translateY(-50%); font-size: 12px; pointer-events: none;
+  }
+  .clear-search {
+    position: absolute; right: 5px; top: 50%;
+    transform: translateY(-50%);
+    width: 20px; height: 20px;
+    border: none; background: #e8eef8; color: #52678a;
+    border-radius: 50%; cursor: pointer;
+    font-size: 11px; font-weight: 700;
+    display: none; align-items: center; justify-content: center;
+    transition: .15s;
+  }
+  .clear-search.show { display: flex; }
+  .clear-search:hover { background: #2F5597; color: #fff; }
+
+  /* ===== Filter Fitri / Rupa2 ===== */
+  .filter-group {
+    display: inline-flex; align-items: center;
+    background: #eef3fb; border-radius: 6px; padding: 2px; gap: 2px;
+    height: 30px; flex-shrink: 0;
+  }
+  .filter-btn {
+    border: none; background: transparent; color: #52678a;
+    font-size: 11.5px; font-weight: 600;
+    padding: 0 9px; height: 26px; border-radius: 5px;
+    cursor: pointer; transition: .15s; white-space: nowrap;
+  }
+  .filter-btn:hover { color: #2F5597; }
+  .filter-btn.active {
+    background: #2F5597; color: #fff;
+    box-shadow: 0 1px 4px rgba(47,85,151,.25);
+  }
+
+  .stat {
+    background: #eef3fb; color: #2F5597; font-size: 11.5px;
+    font-weight: 600; padding: 5px 10px; border-radius: 6px;
+    white-space: nowrap; line-height: 1.2;
+  }
+
+  /* ===== Dropdown Menu ===== */
+  .dropdown { position: relative; }
+  .btn-menu {
+    background: linear-gradient(135deg, #2F5597 0%, #3a6ab8 100%);
+    color: #fff; border: none; height: 30px; padding: 0 12px;
+    border-radius: 6px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    transition: .2s; white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(47,85,151,.25);
+  }
+  .btn-menu:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(47,85,151,.35); }
+  .dropdown-menu {
+    position: absolute; right: 0; top: calc(100% + 5px);
+    background: #fff; border: 1.5px solid #d5dfee;
+    border-radius: 9px; min-width: 220px;
+    box-shadow: 0 10px 28px rgba(47,85,151,.18);
+    padding: 5px; display: none; z-index: 50;
+  }
+  .dropdown-menu.show { display: block; }
+  .dropdown-item {
+    width: 100%; background: transparent; border: none;
+    padding: 8px 10px; border-radius: 6px;
+    font-size: 13px; font-weight: 600; color: #24344f;
+    text-align: left; cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    transition: .15s;
+  }
+  .dropdown-item:hover { background: #eef3fb; color: #2F5597; }
+  .dropdown-item.danger { color: #c0392b; }
+  .dropdown-item.danger:hover { background: #fdecec; color: #a93226; }
+  .dropdown-divider { height: 1px; background: #e6ecf5; margin: 4px 3px; }
+
+  /* ===== Tabel fit 100% tanpa scroll horizontal ===== */
+  .table-wrap {
+    flex: 1; min-height: 0;
+    overflow-y: auto;
+    overflow-x: auto; /* fallback jika layar sangat sempit */
+    background: #fff;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    table-layout: fixed;
+  }
+  thead th {
+    position: sticky; top: 0; z-index: 2;
+    background: #2F5597; color: #fff;
+    font-size: 11px; font-weight: 600;
+    padding: 6px 4px; text-align: center;
+    border: 1px solid #274b85;
+    white-space: normal;
+    word-break: break-word;
+    line-height: 1.15;
+    vertical-align: middle;
+  }
+  tbody td {
+    padding: 5px 5px; font-size: 12px;
+    border: 1px solid #e3e9f4;
+    vertical-align: middle;
+  }
+  tbody tr:nth-child(even) { background: #f4f7fd; }
+  tbody tr:hover { background: #e3ecf9; }
+  td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  td.center {
+    text-align: center;
+    white-space: nowrap;
+  }
+  td.txt {
+    text-align: left;
+    font-weight: 500;
+    color: #24344f;
+    white-space: normal;
+    word-break: break-word;
+    line-height: 1.2;
+  }
+  tfoot td {
+    padding: 7px; text-align: center; font-size: 11.5px;
+    color: #8a97ad; border-top: 2px solid #e6ecf5; background:#fbfdff;
+  }
+  .badge-zero { color: #b6c1d4; }
+
+  .empty-state {
+    text-align: center; padding: 34px 16px !important;
+    color: #8a97ad; font-size: 13.5px; font-weight: 500;
+  }
+
+  .spin { display: inline-block; animation: rot 1s linear infinite; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  @media (max-width: 640px) {
+    .card-header h1 { font-size: 9px; }
+    .toolbar { padding: 6px 12px; }
+    .file-info { margin-left: 12px; margin-right: 12px; }
+    thead th { font-size: 10px; }
+    tbody td { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <div class="card-header">
+      <h1>📋 DATA HARGA SISTER</h1>
+    </div>
+
+    <!-- Popup notifikasi dengan tombol X -->
+    <div class="file-info" id="fileInfo">
+      <span class="file-info-text" id="fileInfoText"></span>
+      <button class="btn-close-info" id="btnCloseInfo" title="Tutup notifikasi">✕</button>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-box">
+        <input type="text" id="search" placeholder="Cari nama produk / kode barang / barcode...">
+        <button class="clear-search" id="clearSearch" type="button" title="Kosongkan pencarian">✕</button>
+      </div>
+      <input type="file" id="fileInput" accept=".xls,.xlsx,.csv">
+
+      <div class="filter-group" id="filterGroup" title="Filter kategori produk">
+        <button class="filter-btn active" data-filter="all">Semua</button>
+        <button class="filter-btn" data-filter="fitri">Fitri</button>
+        <button class="filter-btn" data-filter="rupa2">Rupa2</button>
+      </div>
+
+      <div class="stat" id="statCount" title="Jumlah produk & tanggal upload terakhir"></div>
+
+      <div class="dropdown">
+        <button class="btn-menu" id="menuBtn">⋮ Menu ▾</button>
+        <div class="dropdown-menu" id="menuDrop">
+          <button class="dropdown-item" id="menuUpload">📤 Upload Excel</button>
+          <button class="dropdown-item" id="menuDownload">⬇️ Download Excel (.xlsx)</button>
+          <div class="dropdown-divider"></div>
+          <button class="dropdown-item danger" id="menuClear">🗑️ Hapus Semua Data</button>
+          <button class="dropdown-item" id="menuRestore">♻️ Muat Data Bawaan</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table id="tbl">
+        <colgroup id="colGroup"></colgroup>
+        <thead><tr id="headRow"></tr></thead>
+        <tbody id="tbody"></tbody>
+        <tfoot><tr><td id="footCell" colspan="15">— —</td></tr></tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT_DATA = [{"No": 1, "Kode Barang": "00300047", "Barcode": "00300047", "Nama Produk": "NS CRIPSY LEMON", "Harga Beli": 9124, "Margin 1 (%)": 4.84, "Harga Jual 1": 9566, "Margin 2 (%)": 0.0, "Harga Jual 2": 9124, "Margin 3 (%)": 0.0, "Harga Jual 3": 9124, "Margin 4 (%)": 0.0, "Harga Jual 4": 9124, "Margin 5 (%)": 0.0, "Harga Jual 5": 9124}, {"No": 2, "Kode Barang": "00300001", "Barcode": "00300001", "Nama Produk": "KECAP GUNA JRG", "Harga Beli": 85500, "Margin 1 (%)": 11.11, "Harga Jual 1": 95000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 3, "Kode Barang": "00300002", "Barcode": "00300002", "Nama Produk": "SAMBAL STICK 9 GR", "Harga Beli": 3240, "Margin 1 (%)": 11.11, "Harga Jual 1": 3600, "Margin 2 (%)": 8.89, "Harga Jual 2": 3528, "Margin 3 (%)": 7.78, "Harga Jual 3": 3492, "Margin 4 (%)": 6.67, "Harga Jual 4": 3456, "Margin 5 (%)": 5.56, "Harga Jual 5": 3420}, {"No": 4, "Kode Barang": "00300003", "Barcode": "00300003", "Nama Produk": "SAMBAL REFFIL 600ML", "Harga Beli": 39360, "Margin 1 (%)": 9.19, "Harga Jual 1": 43500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 5, "Kode Barang": "00300004", "Barcode": "00300004", "Nama Produk": "SAMBAL CABE 500GR", "Harga Beli": 2811, "Margin 1 (%)": 15.62, "Harga Jual 1": 3250, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 6, "Kode Barang": "00200001", "Barcode": "00200001", "Nama Produk": "SHZ KIREI 85GR", "Harga Beli": 4172, "Margin 1 (%)": 5.47, "Harga Jual 1": 4400, "Margin 2 (%)": 1.55, "Harga Jual 2": 4237, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 7, "Kode Barang": "00200002", "Barcode": "00200002", "Nama Produk": "SHZ CLASIC/MATSU 85GR", "Harga Beli": 4172, "Margin 1 (%)": 5.47, "Harga Jual 1": 4400, "Margin 2 (%)": 1.55, "Harga Jual 2": 4237, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 8, "Kode Barang": "00300005", "Barcode": "00300005", "Nama Produk": "KRUPUK B PUTIH PEDAS", "Harga Beli": 70798, "Margin 1 (%)": 20.06, "Harga Jual 1": 85000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 9, "Kode Barang": "00300006", "Barcode": "00300006", "Nama Produk": "BIHUN JAGUNG", "Harga Beli": 53360, "Margin 1 (%)": 18.55, "Harga Jual 1": 63260, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 10, "Kode Barang": "00200003", "Barcode": "00200003", "Nama Produk": "SHZ KENSHO 85GR", "Harga Beli": 4172, "Margin 1 (%)": 5.47, "Harga Jual 1": 4400, "Margin 2 (%)": 1.55, "Harga Jual 2": 4237, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 11, "Kode Barang": "00300007", "Barcode": "00300007", "Nama Produk": "SOUN BAKSO GAJAH 2 KP", "Harga Beli": 65090, "Margin 1 (%)": 12.64, "Harga Jual 1": 73316, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 12, "Kode Barang": "00300008", "Barcode": "00300008", "Nama Produk": "JELLYGAR HEMAT MELON", "Harga Beli": 17255, "Margin 1 (%)": 24.6, "Harga Jual 1": 21500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 13, "Kode Barang": "00200004", "Barcode": "00200004", "Nama Produk": "SHZ MYORI 85GR", "Harga Beli": 4172, "Margin 1 (%)": 5.47, "Harga Jual 1": 4400, "Margin 2 (%)": 1.55, "Harga Jual 2": 4237, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 14, "Kode Barang": "00200005", "Barcode": "00200005", "Nama Produk": "SHZ HANA 85GR", "Harga Beli": 4172, "Margin 1 (%)": 5.47, "Harga Jual 1": 4400, "Margin 2 (%)": 1.55, "Harga Jual 2": 4237, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 15, "Kode Barang": "00300009", "Barcode": "00300009", "Nama Produk": "KECAP BOTOL NAS 130ML", "Harga Beli": 4162, "Margin 1 (%)": 11.12, "Harga Jual 1": 4625, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 16, "Kode Barang": "00300010", "Barcode": "00300010", "Nama Produk": "SAMBAL BOTOL MEJA 130ML", "Harga Beli": 2622, "Margin 1 (%)": 33.49, "Harga Jual 1": 3500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 17, "Kode Barang": "00200006", "Barcode": "00200006", "Nama Produk": "ZEN SULPHUR", "Harga Beli": 2847, "Margin 1 (%)": 10.64, "Harga Jual 1": 3150, "Margin 2 (%)": 5.37, "Harga Jual 2": 3000, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 18, "Kode Barang": "00200007", "Barcode": "00200007", "Nama Produk": "ZEN ECHINACEA", "Harga Beli": 2847, "Margin 1 (%)": 10.64, "Harga Jual 1": 3150, "Margin 2 (%)": 5.37, "Harga Jual 2": 3000, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 19, "Kode Barang": "00200008", "Barcode": "00200008", "Nama Produk": "ZEN JUNIPERBERRIES", "Harga Beli": 2847, "Margin 1 (%)": 10.64, "Harga Jual 1": 3150, "Margin 2 (%)": 5.37, "Harga Jual 2": 3000, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 20, "Kode Barang": "00200009", "Barcode": "00200009", "Nama Produk": "ZEN SANDALWOOD", "Harga Beli": 2847, "Margin 1 (%)": 10.64, "Harga Jual 1": 3150, "Margin 2 (%)": 5.37, "Harga Jual 2": 3000, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 21, "Kode Barang": "00200010", "Barcode": "00200010", "Nama Produk": "ZEN SEALSALT", "Harga Beli": 2847, "Margin 1 (%)": 10.64, "Harga Jual 1": 3150, "Margin 2 (%)": 5.37, "Harga Jual 2": 3000, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 22, "Kode Barang": "00200011", "Barcode": "00200011", "Nama Produk": "ZEN TEATREE", "Harga Beli": 2847, "Margin 1 (%)": 10.64, "Harga Jual 1": 3150, "Margin 2 (%)": 5.37, "Harga Jual 2": 3000, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 23, "Kode Barang": "00300011", "Barcode": "00300011", "Nama Produk": "KECAP NAS REFF 520ML", "Harga Beli": 13800, "Margin 1 (%)": 11.23, "Harga Jual 1": 15350, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 24, "Kode Barang": "00300012", "Barcode": "00300012", "Nama Produk": "JELLYGAR STRAWBERRY", "Harga Beli": 17255, "Margin 1 (%)": 24.6, "Harga Jual 1": 21500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 25, "Kode Barang": "00300013", "Barcode": "00300013", "Nama Produk": "JELLYGAR LECI", "Harga Beli": 17255, "Margin 1 (%)": 24.6, "Harga Jual 1": 21500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 26, "Kode Barang": "00300014", "Barcode": "00300014", "Nama Produk": "JELLY ORANGE", "Harga Beli": 17255, "Margin 1 (%)": 24.6, "Harga Jual 1": 21500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 27, "Kode Barang": "00300015", "Barcode": "00300015", "Nama Produk": "JELLYGAR BLUEBERRY", "Harga Beli": 17500, "Margin 1 (%)": 22.86, "Harga Jual 1": 21500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 28, "Kode Barang": "00300016", "Barcode": "00300016", "Nama Produk": "JELLYGAR PLAIN", "Harga Beli": 16854, "Margin 1 (%)": 27.57, "Harga Jual 1": 21500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 29, "Kode Barang": "00300017", "Barcode": "00300017", "Nama Produk": "KERUPUK BWG BIBIR RJW", "Harga Beli": 65000, "Margin 1 (%)": 23.08, "Harga Jual 1": 80000, "Margin 2 (%)": 18.46, "Harga Jual 2": 77000, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 30, "Kode Barang": "00300018", "Barcode": "00300018", "Nama Produk": "KERUPUK BWG PUTIH RJW", "Harga Beli": 65000, "Margin 1 (%)": 23.08, "Harga Jual 1": 80000, "Margin 2 (%)": 18.46, "Harga Jual 2": 77000, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 31, "Kode Barang": "00300019", "Barcode": "00300019", "Nama Produk": "AGAR LUMBA HEMAT COKLAT", "Harga Beli": 23275, "Margin 1 (%)": 7.41, "Harga Jual 1": 25000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 32, "Kode Barang": "00200012", "Barcode": "00200012", "Nama Produk": "SHZ SAKURA 85GR", "Harga Beli": 4172, "Margin 1 (%)": 5.47, "Harga Jual 1": 4400, "Margin 2 (%)": 1.55, "Harga Jual 2": 4237, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 33, "Kode Barang": "00300020", "Barcode": "00300020", "Nama Produk": "AGAR LUMBA SUPER PUTIH", "Harga Beli": 32119, "Margin 1 (%)": 7.41, "Harga Jual 1": 34500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 34, "Kode Barang": "00300021", "Barcode": "00300021", "Nama Produk": "AGAR LUMBA SUPER MERAH", "Harga Beli": 32119, "Margin 1 (%)": 7.41, "Harga Jual 1": 34500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 35, "Kode Barang": "00300022", "Barcode": "00300022", "Nama Produk": "AGAR LUMBA SUPER HIJAU", "Harga Beli": 32119, "Margin 1 (%)": 7.41, "Harga Jual 1": 34500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 36, "Kode Barang": "00300023", "Barcode": "00300023", "Nama Produk": "MIE IKAT KECIL", "Harga Beli": 22050, "Margin 1 (%)": 21.2, "Harga Jual 1": 26725, "Margin 2 (%)": 20.75, "Harga Jual 2": 26625, "Margin 3 (%)": 16.67, "Harga Jual 3": 25725, "Margin 4 (%)": 15.76, "Harga Jual 4": 25525, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 37, "Kode Barang": "00200013", "Barcode": "00200013", "Nama Produk": "SHZ REFF MATSU 85ML", "Harga Beli": 3958, "Margin 1 (%)": 7.38, "Harga Jual 1": 4250, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 38, "Kode Barang": "00200014", "Barcode": "00200014", "Nama Produk": "SHZ REFF KIREI 85ML", "Harga Beli": 3958, "Margin 1 (%)": 7.38, "Harga Jual 1": 4250, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 39, "Kode Barang": "00300024", "Barcode": "00300024", "Nama Produk": "KERUPUK TERASI", "Harga Beli": 70798, "Margin 1 (%)": 20.06, "Harga Jual 1": 85000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 40, "Kode Barang": "00300025", "Barcode": "00300025", "Nama Produk": "KECAP REF 300ML", "Harga Beli": 5625, "Margin 1 (%)": 11.11, "Harga Jual 1": 6250, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 41, "Kode Barang": "00300026", "Barcode": "00300026", "Nama Produk": "KECAP JERIGEN 6KG", "Harga Beli": 99000, "Margin 1 (%)": 11.11, "Harga Jual 1": 110000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 42, "Kode Barang": "00300027", "Barcode": "00300027", "Nama Produk": "KECAP GUNA 520 REFF", "Harga Beli": 9900, "Margin 1 (%)": 21.21, "Harga Jual 1": 12000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 43, "Kode Barang": "00300028", "Barcode": "00300028", "Nama Produk": "KECAP PREMIUM 70ML", "Harga Beli": 1873, "Margin 1 (%)": 12.12, "Harga Jual 1": 2100, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 44, "Kode Barang": "00300029", "Barcode": "00300029", "Nama Produk": "KECAP CG ASIN BESAR 625ML", "Harga Beli": 5490, "Margin 1 (%)": 11.11, "Harga Jual 1": 6100, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 45, "Kode Barang": "00300030", "Barcode": "00300030", "Nama Produk": "SAMBAL GUNA 1 KG", "Harga Beli": 9450, "Margin 1 (%)": 11.11, "Harga Jual 1": 10500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 46, "Kode Barang": "00300031", "Barcode": "00300031", "Nama Produk": "COCOMAXI CAIR 65GR", "Harga Beli": 4141, "Margin 1 (%)": 8.67, "Harga Jual 1": 4500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 47, "Kode Barang": "00300032", "Barcode": "00300032", "Nama Produk": "AGAR LUMBA SUPER COKLAT", "Harga Beli": 32119, "Margin 1 (%)": 7.41, "Harga Jual 1": 34500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 48, "Kode Barang": "00300033", "Barcode": "00300033", "Nama Produk": "AGAR LUMBA HEMAT PUTIH", "Harga Beli": 23275, "Margin 1 (%)": 7.41, "Harga Jual 1": 25000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 49, "Kode Barang": "00300034", "Barcode": "00300034", "Nama Produk": "AGAR LUMBA HEMAT MERAH", "Harga Beli": 23275, "Margin 1 (%)": 7.41, "Harga Jual 1": 25000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 50, "Kode Barang": "00300041", "Barcode": "00300041", "Nama Produk": "AGAR LUMBA HEMAT HIJAU", "Harga Beli": 23275, "Margin 1 (%)": 7.41, "Harga Jual 1": 25000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 51, "Kode Barang": "00300035", "Barcode": "00300035", "Nama Produk": "PUDDING MANGGO", "Harga Beli": 39900, "Margin 1 (%)": 5.26, "Harga Jual 1": 42000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 52, "Kode Barang": "00300036", "Barcode": "00300036", "Nama Produk": "PUDDING VANILA", "Harga Beli": 39900, "Margin 1 (%)": 5.26, "Harga Jual 1": 42000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 53, "Kode Barang": "00300037", "Barcode": "00300037", "Nama Produk": "PUDDING COCOPANDAN", "Harga Beli": 39900, "Margin 1 (%)": 5.26, "Harga Jual 1": 42000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 54, "Kode Barang": "00300038", "Barcode": "00300038", "Nama Produk": "PUDDING MIXBERY", "Harga Beli": 39900, "Margin 1 (%)": 5.26, "Harga Jual 1": 42000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 55, "Kode Barang": "00300039", "Barcode": "00300039", "Nama Produk": "PUDDING CHOCOCREAM", "Harga Beli": 7703, "Margin 1 (%)": 36.31, "Harga Jual 1": 10500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 56, "Kode Barang": "00300040", "Barcode": "00300040", "Nama Produk": "TERASI RENCENG 5GR", "Harga Beli": 7000, "Margin 1 (%)": 14.29, "Harga Jual 1": 8000, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 57, "Kode Barang": "00300042", "Barcode": "00300042", "Nama Produk": "MIE 18 KP", "Harga Beli": 19773, "Margin 1 (%)": 25.29, "Harga Jual 1": 24773, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 58, "Kode Barang": "00300043", "Barcode": "00300043", "Nama Produk": "BOTOL 600ML", "Harga Beli": 16200, "Margin 1 (%)": 14.81, "Harga Jual 1": 18600, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 59, "Kode Barang": "00100002", "Barcode": "010506601", "Nama Produk": "FITRI BOTOL 1800ML", "Harga Beli": 204300, "Margin 1 (%)": 4.31, "Harga Jual 1": 213100, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 60, "Kode Barang": "00100003", "Barcode": "010506303", "Nama Produk": "FITRI  BOTOL 400ML", "Harga Beli": 110000, "Margin 1 (%)": 4.64, "Harga Jual 1": 115100, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 61, "Kode Barang": "00100004", "Barcode": "010506003", "Nama Produk": "FITRI BOTOL 800ML", "Harga Beli": 204900, "Margin 1 (%)": 3.51, "Harga Jual 1": 212100, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 62, "Kode Barang": "00100005", "Barcode": "010506000", "Nama Produk": "FITRI BOTOL 200ML", "Harga Beli": 112000, "Margin 1 (%)": 5.18, "Harga Jual 1": 117800, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 63, "Kode Barang": "00300045", "Barcode": "00300045", "Nama Produk": "KERUPUK UDANG RJW", "Harga Beli": 65000, "Margin 1 (%)": 23.08, "Harga Jual 1": 80000, "Margin 2 (%)": 18.46, "Harga Jual 2": 77000, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 64, "Kode Barang": "00200020", "Barcode": "00200020", "Nama Produk": "SHZ BAR KIREI 24X3X60", "Harga Beli": 3044, "Margin 1 (%)": 9.49, "Harga Jual 1": 3333, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 65, "Kode Barang": "00300046", "Barcode": "00300046", "Nama Produk": "NS CRIPSY CRACKERS", "Harga Beli": 9148, "Margin 1 (%)": 4.57, "Harga Jual 1": 9566, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 66, "Kode Barang": "00300044", "Barcode": "00300044", "Nama Produk": "MARGARINE FORVITA", "Harga Beli": 5301, "Margin 1 (%)": 7.77, "Harga Jual 1": 5713, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 67, "Kode Barang": "00200015", "Barcode": "00200015", "Nama Produk": "WOSHI2 GREAN TEA 72X75ML", "Harga Beli": 1535, "Margin 1 (%)": 7.49, "Harga Jual 1": 1650, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 68, "Kode Barang": "00200016", "Barcode": "00200016", "Nama Produk": "ZEN REFF SANDALWOOD", "Harga Beli": 3958, "Margin 1 (%)": 7.38, "Harga Jual 1": 4250, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 69, "Kode Barang": "00200018", "Barcode": "00200018", "Nama Produk": "ZEN REFF JUNIPERBERIS", "Harga Beli": 3958, "Margin 1 (%)": 7.38, "Harga Jual 1": 4250, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 70, "Kode Barang": "00200017", "Barcode": "00200017", "Nama Produk": "ZEN REFF SEASALT", "Harga Beli": 3958, "Margin 1 (%)": 7.38, "Harga Jual 1": 4250, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 71, "Kode Barang": "00200019", "Barcode": "00200019", "Nama Produk": "ZEN REFF TEATREE", "Harga Beli": 3958, "Margin 1 (%)": 7.38, "Harga Jual 1": 4250, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 72, "Kode Barang": "00300048", "Barcode": "00300048", "Nama Produk": "NS KUE KERING", "Harga Beli": 8665, "Margin 1 (%)": 5.02, "Harga Jual 1": 9100, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 73, "Kode Barang": "00300049", "Barcode": "00300049", "Nama Produk": "NS KG MARIE RAJA", "Harga Beli": 9020, "Margin 1 (%)": 5.54, "Harga Jual 1": 9520, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 74, "Kode Barang": "00300050", "Barcode": "00300050", "Nama Produk": "NS WALENS CHOC SOES", "Harga Beli": 15770, "Margin 1 (%)": 5.71, "Harga Jual 1": 16670, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 75, "Kode Barang": "00300051", "Barcode": "00300051", "Nama Produk": "NS WALENS BLUEBERRY SOES", "Harga Beli": 15770, "Margin 1 (%)": 5.71, "Harga Jual 1": 16670, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 76, "Kode Barang": "00300052", "Barcode": "00300052", "Nama Produk": "NS WALENS COKLAT SOES", "Harga Beli": 8330, "Margin 1 (%)": 5.34, "Harga Jual 1": 8775, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 77, "Kode Barang": "00300053", "Barcode": "00300053", "Nama Produk": "MD SR SNACK GOLD 50GR", "Harga Beli": 3625, "Margin 1 (%)": 6.48, "Harga Jual 1": 3860, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 78, "Kode Barang": "00300054", "Barcode": "00300054", "Nama Produk": "MD SR SNACK GOLD 25GR", "Harga Beli": 1763, "Margin 1 (%)": 7.77, "Harga Jual 1": 1900, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 79, "Kode Barang": "00300055", "Barcode": "00300055", "Nama Produk": "NS AYNAKO 10", "Harga Beli": 14209, "Margin 1 (%)": 5.95, "Harga Jual 1": 15054, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 80, "Kode Barang": "00100006", "Barcode": "00100006", "Nama Produk": "FITRI BOTOL 700ML", "Harga Beli": 177200, "Margin 1 (%)": 5.42, "Harga Jual 1": 186800, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 81, "Kode Barang": "00300056", "Barcode": "00300056", "Nama Produk": "NS CRIPSY 140GR", "Harga Beli": 5704, "Margin 1 (%)": 13.96, "Harga Jual 1": 6500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 82, "Kode Barang": "00300057", "Barcode": "00300057", "Nama Produk": "NS MADU 20", "Harga Beli": 8820, "Margin 1 (%)": 7.71, "Harga Jual 1": 9500, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 83, "Kode Barang": "00300058", "Barcode": "00300058", "Nama Produk": "KECAP NAS REFF 700 GR", "Harga Beli": 13800, "Margin 1 (%)": 11.23, "Harga Jual 1": 15350, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}, {"No": 84, "Kode Barang": "00100007", "Barcode": "00100007", "Nama Produk": "FITRI BOTOL 350ML", "Harga Beli": 97200, "Margin 1 (%)": 5.14, "Harga Jual 1": 102200, "Margin 2 (%)": 0.0, "Harga Jual 2": 0, "Margin 3 (%)": 0.0, "Harga Jual 3": 0, "Margin 4 (%)": 0.0, "Harga Jual 4": 0, "Margin 5 (%)": 0.0, "Harga Jual 5": 0}];
+const DEFAULT_COLS = ["No", "Kode Barang", "Barcode", "Nama Produk", "Harga Beli", "Margin 1 (%)", "Harga Jual 1", "Margin 2 (%)", "Harga Jual 2", "Margin 3 (%)", "Harga Jual 3", "Margin 4 (%)", "Harga Jual 4", "Margin 5 (%)", "Harga Jual 5"];
+
+let DATA = JSON.parse(JSON.stringify(DEFAULT_DATA));
+let COLS = [...DEFAULT_COLS];
+let srcName = 'data bawaan';
+let lastUploadDate = 'Data Bawaan';
+let currentFilter = 'all';
+
+const isPrice = c => c.startsWith('Harga');
+const isMargin = c => c.startsWith('Margin');
+
+function fmtNum(v) { return v == null ? '' : Math.round(v).toLocaleString('id-ID'); }
+function fmtMargin(v) { return v == null ? '' : Number(v).toFixed(2); }
+
+function getNowDateStr() {
+  const d = new Date();
+  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function isFitri(r) {
+  const name = String(r['Nama Produk'] || '').toLowerCase();
+  const code = String(r['Kode Barang'] || '');
+  return name.includes('fitri') || code.startsWith('001');
+}
+
+function getDateLabel() {
+  return lastUploadDate === 'Data Bawaan'
+    ? 'Upload terakhir: Data Bawaan'
+    : 'Upload terakhir ' + lastUploadDate;
+}
+
+function updateStatBadge(shownCount) {
+  const total = DATA.length;
+  const countText = (shownCount === total)
+    ? (total + ' produk')
+    : (shownCount + ' dari ' + total + ' produk');
+  document.getElementById('statCount').textContent =
+    countText + ' • ' + getDateLabel();
+}
+
+/* ===== Hitung lebar kolom proporsional (total = 100%) ===== */
+function getColWeight(c) {
+  if (c === 'No') return 3;
+  if (c === 'Kode Barang' || c === 'Barcode') return 6.5;
+  if (c === 'Nama Produk') return 21;
+  if (c === 'Harga Beli') return 6.5;
+  if (isMargin(c)) return 4.6;
+  if (isPrice(c)) return 6.4;
+  return 6;
+}
+
+function buildColGroup() {
+  const cg = document.getElementById('colGroup');
+  const weights = COLS.map(getColWeight);
+  const total = weights.reduce((a, b) => a + b, 0);
+  cg.innerHTML = weights.map(w =>
+    `<col style="width:${(w / total * 100).toFixed(3)}%">`
+  ).join('');
+}
+
+function buildHead() {
+  buildColGroup();
+  document.getElementById('headRow').innerHTML =
+    COLS.map(c => `<th>${c}</th>`).join('');
+  document.getElementById('footCell').colSpan = COLS.length;
+}
+
+function render(list) {
+  const tb = document.getElementById('tbody');
+  if (!list.length) {
+    tb.innerHTML = `<tr><td colspan="${COLS.length}" class="empty-state">Belum ada data / tidak ada produk yang cocok dengan filter.</td></tr>`;
+  } else {
+    tb.innerHTML = list.map(r => {
+      let tds = '';
+      COLS.forEach(c => {
+        const v = r[c];
+        if (c === 'Nama Produk') tds += `<td class="txt">${v ?? ''}</td>`;
+        else if (isPrice(c)) tds += `<td class="num">${v ? fmtNum(v) : '<span class="badge-zero">—</span>'}</td>`;
+        else if (isMargin(c)) tds += `<td class="num">${v != null ? fmtMargin(v) : '<span class="badge-zero">—</span>'}</td>`;
+        else tds += `<td class="center">${v ?? ''}</td>`;
+      });
+      return `<tr>${tds}</tr>`;
+    }).join('');
+  }
+  updateStatBadge(list.length);
+  document.getElementById('footCell').textContent =
+    '— Sumber: ' + srcName + (DATA.length ? '' : ' (kosong)') + ' —';
+}
+
+/* ================== PARSER FILE ASLI ================== */
+function parseAndClean(aoa) {
+  const norm = s => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+  let hIdx = -1;
+  for (let i = 0; i < Math.min(aoa.length, 40); i++) {
+    const row = aoa[i] || [];
+    const joined = row.map(norm).join('|');
+    if (norm(row[0]) === 'no' && joined.includes('hrg') && joined.includes('mrg')) { hIdx = i; break; }
+  }
+  if (hIdx < 0) throw new Error('Baris header (NO / Hrg beli / Mrg) tidak ditemukan');
+
+  const hdr = aoa[hIdx];
+  const findIdx = re => hdr.findIndex(h => re.test(norm(h)));
+  const iBeli = findIdx(/hrg\s*beli/);
+  if (iBeli < 0) throw new Error('Kolom "Hrg beli" tidak ditemukan');
+
+  const iMrg = [], iJual = [];
+  for (let k = 1; k <= 5; k++) {
+    iMrg.push(findIdx(new RegExp('^mrg\\s*' + k + '$')));
+    iJual.push(findIdx(new RegExp('hrg\\s*jual\\s*' + k)));
+  }
+  const nLevel = iMrg.filter(x => x >= 0).length;
+
+  let iName = -1, bestLen = -1;
+  for (let c = 1; c < iBeli; c++) {
+    let tot = 0;
+    for (let i = hIdx + 1; i < Math.min(aoa.length, hIdx + 200); i++) {
+      const v = aoa[i] ? aoa[i][c] : null;
+      if (typeof v === 'string' && v.trim()) tot += v.trim().length;
+    }
+    if (tot > bestLen) { bestLen = tot; iName = c; }
+  }
+  if (iName < 0) throw new Error('Kolom nama produk tidak ditemukan');
+
+  const codeCols = [];
+  for (let c = 1; c < iName && codeCols.length < 2; c++) codeCols.push(c);
+
+  const rows = [];
+  for (let i = hIdx + 1; i < aoa.length; i++) {
+    const row = aoa[i] || [];
+    if (norm(row.join(' ')).includes('===')) break;
+    if (typeof row[0] === 'number' && isFinite(row[0])) rows.push(row);
+  }
+  if (!rows.length) throw new Error('Tidak ada baris data ditemukan');
+
+  const newCols = ['No'];
+  const codeNames = ['Kode Barang', 'Barcode'];
+  codeCols.slice(0, 2).forEach((c, k) => newCols.push(codeNames[k]));
+  newCols.push('Nama Produk', 'Harga Beli');
+  for (let k = 0; k < nLevel; k++) {
+    newCols.push('Margin ' + (k+1) + ' (%)', 'Harga Jual ' + (k+1));
+  }
+
+  const toNum = v => {
+    if (v == null || v === '') return null;
+    const n = Number(v);
+    return isFinite(n) ? n : null;
+  };
+
+  const recs = rows.map(row => {
+    const r = { 'No': Math.round(toNum(row[0]) ?? 0) };
+    codeCols.forEach((c, k) => {
+      const v = row[c];
+      r[codeNames[k]] = v == null || v === '' ? null :
+        (typeof v === 'number' ? String(Math.round(v)) : String(v).trim());
+    });
+    r['Nama Produk'] = String(row[iName] ?? '').trim();
+    r['Harga Beli'] = toNum(row[iBeli]);
+    for (let k = 0; k < nLevel; k++) {
+      const m = iMrg[k] >= 0 ? toNum(row[iMrg[k]]) : null;
+      const j = iJual[k] >= 0 ? toNum(row[iJual[k]]) : null;
+      r['Margin ' + (k+1) + ' (%)'] = m == null ? null : Math.round(m * 100) / 100;
+      r['Harga Jual ' + (k+1)] = j == null ? null : Math.round(j);
+    }
+    return r;
+  });
+
+  return { cols: newCols, data: recs };
+}
+
+/* ================== FILTER KATEGORI ================== */
+const filterGroup = document.getElementById('filterGroup');
+filterGroup.addEventListener('click', e => {
+  const btn = e.target.closest('.filter-btn');
+  if (!btn) return;
+  currentFilter = btn.dataset.filter;
+  filterGroup.querySelectorAll('.filter-btn').forEach(b =>
+    b.classList.toggle('active', b === btn));
+  applySearch();
+});
+
+/* ================== DROPDOWN MENU ================== */
+const menuBtn = document.getElementById('menuBtn');
+const menuDrop = document.getElementById('menuDrop');
+
+menuBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  menuDrop.classList.toggle('show');
+});
+document.addEventListener('click', () => menuDrop.classList.remove('show'));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') menuDrop.classList.remove('show');
+});
+
+/* ================== POPUP NOTIFIKASI ================== */
+const info = document.getElementById('fileInfo');
+const infoText = document.getElementById('fileInfoText');
+
+document.getElementById('btnCloseInfo').addEventListener('click', () => {
+  info.style.display = 'none';
+});
+
+function showInfo(html, isError) {
+  info.classList.toggle('err', !!isError);
+  infoText.innerHTML = html;
+  info.style.display = 'flex';
+}
+
+/* ================== UPLOAD ================== */
+const input = document.getElementById('fileInput');
+
+document.getElementById('menuUpload').addEventListener('click', () => {
+  menuDrop.classList.remove('show');
+  input.click();
+});
+
+document.getElementById('menuDownload').addEventListener('click', () => {
+  menuDrop.classList.remove('show');
+  downloadExcel();
+});
+
+// Drag & drop di seluruh halaman
+['dragover', 'dragenter'].forEach(ev => document.addEventListener(ev, e => {
+  e.preventDefault();
+}));
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  if (e.dataTransfer && e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+
+input.addEventListener('change', () => {
+  if (input.files.length) {
+    handleFile(input.files[0]);
+    input.value = '';
+  }
+});
+
+async function handleFile(file) {
+  showInfo('<span class="spin">⏳</span> Membaca &amp; merapikan <b>' + file.name + '</b> ...', false);
+  try {
+    if (typeof XLSX === 'undefined') throw new Error('Pustaka Excel belum termuat — periksa koneksi internet lalu muat ulang halaman');
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
+    const res = parseAndClean(aoa);
+    DATA = res.data; COLS = res.cols; srcName = file.name;
+    lastUploadDate = getNowDateStr();
+    buildHead();
+    document.getElementById('search').value = '';
+    applySearch();
+    showInfo('✅ <b>' + file.name + '</b> berhasil dirapikan — ' + DATA.length + ' produk ditemukan (Upload terakhir ' + lastUploadDate + ').', false);
+  } catch (err) {
+    showInfo('❌ Gagal memproses <b>' + file.name + '</b>: ' + err.message, true);
+  }
+}
+
+/* ================== HAPUS SEMUA / RESTORE ================== */
+document.getElementById('menuClear').addEventListener('click', () => {
+  menuDrop.classList.remove('show');
+  if (!DATA.length) { alert('Data sudah kosong.'); return; }
+  if (!confirm('Yakin ingin menghapus SEMUA data (' + DATA.length + ' produk)?')) return;
+  DATA = [];
+  applySearch();
+});
+
+document.getElementById('menuRestore').addEventListener('click', () => {
+  menuDrop.classList.remove('show');
+  if (!confirm('Muat ulang data bawaan (84 produk)? Data saat ini akan diganti.')) return;
+  DATA = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  COLS = [...DEFAULT_COLS];
+  srcName = 'data bawaan';
+  lastUploadDate = 'Data Bawaan';
+  buildHead();
+  document.getElementById('search').value = '';
+  applySearch();
+});
+
+/* ================== SEARCH, FILTER & RENDER ================== */
+const searchInput = document.getElementById('search');
+const clearSearchBtn = document.getElementById('clearSearch');
+
+clearSearchBtn.addEventListener('click', () => {
+  searchInput.value = '';
+  clearSearchBtn.classList.remove('show');
+  applySearch();
+  searchInput.focus();
+});
+
+function applySearch() {
+  const q = searchInput.value.toLowerCase().trim();
+  clearSearchBtn.classList.toggle('show', searchInput.value.length > 0);
+
+  let list = DATA;
+
+  if (currentFilter === 'fitri') {
+    list = list.filter(r => isFitri(r));
+  } else if (currentFilter === 'rupa2') {
+    list = list.filter(r => !isFitri(r));
+  }
+
+  if (q) {
+    list = list.filter(r =>
+      String(r['Nama Produk'] || '').toLowerCase().includes(q) ||
+      COLS.filter(c => c.includes('Barang') || c.includes('Barcode'))
+           .some(c => String(r[c] || '').includes(q))
+    );
+  }
+
+  render(list);
+}
+
+searchInput.addEventListener('input', applySearch);
+
+/* ================== DOWNLOAD EXCEL ================== */
+function downloadExcel() {
+  if (!DATA.length) {
+    alert('Tidak ada data untuk di-download.');
+    return;
+  }
+  try {
+    if (typeof XLSX === 'undefined') throw new Error('lib');
+    const title = [
+      ['DATA HARGA SISTER'],
+      [getDateLabel()],
+      []
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(title);
+    XLSX.utils.sheet_add_aoa(ws, [COLS], { origin: 'A4' });
+    DATA.forEach((r, i) => {
+      XLSX.utils.sheet_add_aoa(ws, [COLS.map(c => r[c] == null ? '' : r[c])], { origin: 'A' + (5 + i) });
+    });
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    for (let R = 4; R <= range.e.r; R++) {
+      for (let C = 0; C < COLS.length; C++) {
+        const addr = XLSX.utils.encode_cell({ r: R, c: C });
+        if (!ws[addr]) continue;
+        if (isPrice(COLS[C])) ws[addr].z = '#,##0';
+        else if (isMargin(COLS[C])) ws[addr].z = '0.00';
+      }
+    }
+    ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: COLS.length - 1 } }];
+    ws['!cols'] = COLS.map(c =>
+      c === 'Nama Produk' ? { wch: 30 } :
+      c === 'No' ? { wch: 6 } :
+      c.includes('Margin') ? { wch: 12 } : { wch: 13 });
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Daftar Harga');
+    XLSX.writeFile(wb, 'Daftar_Harga_Rapi.xlsx');
+  } catch (e) {
+    const head = COLS.join(';');
+    const lines = DATA.map(r => COLS.map(c => {
+      const v = r[c];
+      if (v == null) return '';
+      return isPrice(c) ? Math.round(v) : v;
+    }).join(';'));
+    const blob = new Blob(['\ufeff' + head + '\n' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'Daftar_Harga_Rapi.csv';
+    a.click();
+  }
+}
+
+buildHead();
+applySearch();
+</script>
+</body>
+</html>
