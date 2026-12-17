@@ -183,6 +183,7 @@
     <option value="CEK">Perlu dicek (nomor / nominal beda / Rp 0)</option>
     <option value="CICIL">Titip / 2× titip (Tempo)</option>
     <option value="DICEKOK">Sudah dicek &amp; lunas</option>
+    <option value="SELISIH">Ada selisih (Total ≠ Terbayar, termasuk yang sudah dicek)</option>
   </select>
   <select id="fBasis" title="Dasar bulan / tanggal: tanggal faktur atau tanggal uang masuk">
     <option value="FAKTUR">Bulan = tanggal faktur</option>
@@ -873,6 +874,13 @@ function applyReview(e) {
   e.ket = '✔ SUDAH DICEK — LUNAS' + (rv.note ? ' — ' + rv.note : '');
 }
 
+/* Selisih nyata Total faktur − Uang masuk (+ = kurang bayar, − = lebih). Tidak terpengaruh tanda "sudah dicek" / KET "LUNAS (alasan)" yang menyembunyikan sisa.
+   Faktur yang belum ada pembayarannya sama sekali bukan "selisih" (itu urusan filter "Belum ada"). */
+function realDiff(e) {
+  if (e.paid !== undefined) return (e.pays && e.pays.length) ? e.tot - e.paid : 0;   // Tempo
+  if (e.um) return e.tot - (e.um.tot || 0);                                          // Cash
+  return 0;
+}
 function computeList() {
   const pay = $('fPay').value, prod = $('fProd').value, sales = $('fSales').value;
   const stat = $('fStat').value, q = normSearch($('fQ').value);
@@ -901,6 +909,7 @@ function computeList() {
   else if (stat === 'CEK') list = list.filter(e => e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident');
   else if (stat === 'CICIL') list = list.filter(e => e.flag === 'cicil');
   else if (stat === 'DICEKOK') list = list.filter(e => e.flag === 'dicek');
+  else if (stat === 'SELISIH') list = list.filter(e => Math.abs(realDiff(e)) > 1);
   if (q) {
     const words = q.split(' ').filter(Boolean);
     const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -937,7 +946,7 @@ function render() {
   curList = list;
   const T = $('fPay').value === 'TEMPO', ALL = $('fPay').value === 'ALL';
   let nCsh = 0, nTmp = 0;
-  let sPJ = 0, sM = 0, sR = 0, sU = 0, sSisa = 0, nAda = 0, nBelum = 0, nCek = 0, nLunas = 0, nCicil = 0, nTB = 0, nDicek = 0;
+  let sPJ = 0, sM = 0, sR = 0, sU = 0, sSisa = 0, nAda = 0, nBelum = 0, nCek = 0, nLunas = 0, nCicil = 0, nTB = 0, nDicek = 0, sSel = 0, nSel = 0, nSelHid = 0;
   list.forEach(e => {
     sPJ += e.tot;
     if (e.pay === 'TEMPO') nTmp++; else nCsh++;
@@ -945,6 +954,7 @@ function render() {
     if (e.flag === 'belum' || e.flag === 'laporan') nBelum++;
     if (e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident') nCek++;
     if (e.flag === 'dicek') nDicek++;
+    { const d = realDiff(e); if (Math.abs(d) > 1) { sSel += d; nSel++; if (e.flag === 'dicek' || e.flag === 'ok') nSelHid++; } }
     if (e.pay === 'TEMPO') {
       if (e.sisa > 1) sSisa += e.sisa;
       if (e.flag === 'cicil') nCicil++; else if (e.flag === 'tbelum') nTB++; else if (e.flag === 'ok' || e.flag === 'nomor' || e.flag === 'dicek') nLunas++;
@@ -960,6 +970,7 @@ function render() {
     (curBy ? '<br>Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur cash yang masuk di UM / dropping pada periode terpilih (faktur boleh dari bulan lain). Faktur yang belum ada di UM tidak ditampilkan.' : '');
   if ((T || ALL) && cekUM && cekUM.moved && cekUM.moved.length) infoUM += ' · Nomor UM salah ketik, dipindah otomatis ke faktur toko yang benar: <b>' + cekUM.moved.length + '</b>';
   if (nDicek) infoUM += ' · Sudah dicek &amp; lunas: <b>' + nDicek.toLocaleString('id-ID') + '</b>';
+  if (nSel) infoUM += ' · <span style="color:#b45309">Selisih Total PJ − Terbayar: <b>' + (sSel < 0 ? '−' : '') + R(Math.abs(sSel)) + '</b></span> (<a href="#" data-selisih style="color:#2563eb;text-decoration:underline">' + nSel.toLocaleString('id-ID') + ' faktur</a>' + (nSelHid ? ', ' + nSelHid.toLocaleString('id-ID') + ' di antaranya disembunyikan dari Sisa piutang karena sudah dicek / dijelaskan di UM' : '') + ')';
   info.innerHTML = 'Faktur: <b>' + list.length.toLocaleString('id-ID') + '</b> · Total PJ: <b>' + R(sPJ) + '</b>' + infoUM;
 
   if (!list.length) {
@@ -969,7 +980,8 @@ function render() {
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   if (curPage > pages) curPage = pages;
   const start = (curPage - 1) * PAGE;
-  const NU = 9;
+  const NU = 9, SELV = $('fStat').value === 'SELISIH';
+  const selTxt = e => { const d = realDiff(e); return (SELV && Math.abs(d) > 1) ? '⚖ ' + (d > 0 ? 'KURANG ' : 'LEBIH ') + 'Rp ' + Math.round(Math.abs(d)).toLocaleString('id-ID') + ' — ' : ''; };
   let h = '<table><thead>' +
     '<tr class="g1"><th class="pj" colspan="8">DATA PENJUALAN</th><th class="gap"></th><th class="um" colspan="' + NU + '">DATA UANG MASUK' + (curBy ? ' (MENURUT TANGGAL BAYAR)' : '') + '</th></tr>' +
     '<tr class="g2"><th class="pj">Tanggal</th><th class="pj">No. Faktur</th><th class="pj">Produk</th><th class="pj">TOTAL FAKTUR</th><th class="pj">Sales</th><th class="pj">Customer</th><th class="pj">Alamat</th><th class="pj">OD (hari)</th>' +
@@ -1001,12 +1013,12 @@ function render() {
       const sc = (e.flag === 'cicil' || e.flag === 'nol') ? (e.flag === 'nol' ? ' beda' : ' cicil') : (e.flag === 'tbelum' ? ' tbelum' : '');
       const kc = e.flag === 'cicil' ? 'cicil' : ((e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident') ? 'beda' : (e.flag === 'tbelum' ? 'tbelum' : (e.flag === 'nomor' ? 'nomor' : (e.flag === 'dicek' ? 'dicek' : ''))));
       h += '<td class="r b' + sc + '">' + (e.sisa >= 1 ? fmt(e.sisa) : '') + '</td>' +
-        '<td class="' + kc + '" title="' + pe(e.detail || '') + '">' + pe(e.ket || '') + '</td>';
+        '<td class="' + kc + '" title="' + pe(e.detail || '') + '">' + pe(selTxt(e) + (e.ket || '')) + '</td>';
     } else {
       const sCls = e.cashBeda && !e.reviewed ? ' class="beda"' : '';
       const kCls = e.flag === 'dicek' ? 'dicek' : ((e.cashBeda || e.flag === 'beda') ? 'beda' : (e.flag === 'nomor' ? 'nomor' : ''));
       h += '<td class="c' + (sCls ? ' beda' : blank) + '">' + (u ? pe(e.statusUM || '') : '') + '</td>' +
-        '<td class="' + kCls + '">' + (u ? pe(e.ket || '') : '') + '</td>';
+        '<td class="' + kCls + '">' + (u ? pe(selTxt(e) + (e.ket || '')) : '') + '</td>';
     }
     h += '</tr>';
   }
@@ -1264,6 +1276,10 @@ function syncBasis() {
 $('fPay').addEventListener('change', () => { syncBasis(); refilter(); });
 $('fBasis').addEventListener('change', () => { populateSales(); refilter(); });
 ['fProd', 'fStat'].forEach(id => $(id).addEventListener('change', refilter));
+$('info').addEventListener('click', e => {
+  if (!e.target.closest('[data-selisih]')) return;
+  e.preventDefault(); $('fStat').value = 'SELISIH'; refilter();
+});
 $('wrap').addEventListener('click', e => {
   const tr = e.target.closest('tr.tp'); if (!tr) return;
   const x = curList[+tr.dataset.i]; if (x) openDetail(x);
