@@ -829,7 +829,7 @@ function buildFakturRows(pay, rows, byPay) {
           amtEq = Math.abs(gab - e.tot) < 1; viaPiut2 = true;
         }
       }
-      e.um = { tgl: cekFmtIso(u.tgl), no: u.fk0, toko: u.toko, alamat: u.alamat || '', sales: u.sales || '', mny: u.mny, rpa: u.rpa, tot: u.bayar };
+      e.um = { tgl: cekFmtIso(u.tgl), no: u.fk0, toko: u.toko, alamat: u.alamat || '', sales: u.sales || '', mny: u.mny, rpa: u.rpa, tot: u.bayar }; e.umIso = String(u.tgl || '').slice(0, 10);
       e.flag = !amtEq ? 'beda' : (!mt.sc.numExact ? 'nomor' : 'ok');
       if (viaPiut2) e.viaPiut = true;
       e.inPer = inPeriodIso(String(u.tgl || '')) || (viaPiut2 && inPeriodIso(String(pp2.tgl || '')));
@@ -846,7 +846,7 @@ function buildFakturRows(pay, rows, byPay) {
       if (pp && pp.bayar > 0) {
         const px = pp.pays[0] || {};
         const u = { tgl: pp.tgl, fk0: e.k, toko: pp.toko, alamat: px.alamat || '', sales: pp.sales || '', mny: pp.mny, rpa: pp.rpa, bayar: pp.bayar, ket: pp.ket || '' };
-        e.um = { tgl: cekFmtIso(u.tgl), no: u.fk0, toko: u.toko, alamat: u.alamat, sales: u.sales, mny: u.mny, rpa: u.rpa, tot: u.bayar };
+        e.um = { tgl: cekFmtIso(u.tgl), no: u.fk0, toko: u.toko, alamat: u.alamat, sales: u.sales, mny: u.mny, rpa: u.rpa, tot: u.bayar }; e.umIso = String(u.tgl || '').slice(0, 10);
         e.flag = Math.abs(u.bayar - e.tot) < 1 ? 'ok' : 'beda';
         e.viaPiut = true;
         e.inPer = inPeriodIso(String(u.tgl || ''));
@@ -1586,6 +1586,7 @@ function publishSnapshot(delay) {
     try {
       const sn = window.getPiutangSnapshot && window.getPiutangSnapshot(); if (!sn) return;
       await idbPutSnap('piutang', { at: Date.now(), snap: sn });
+      const sc = window.getCashSnapshot && window.getCashSnapshot(); if (sc) await idbPutSnap('cash', { at: Date.now(), snap: sc });   // tab CEK CASH membaca hasil ini
       /* saluran TERPISAH: tab lain (CEK, UM, PJ…) memuat ulang pada SETIAP pesan di 'laporan-data', jadi jangan dipakai untuk kabar ini */
       try { const bc = new BroadcastChannel('pjum-snap'); bc.postMessage('ready'); bc.close(); } catch (e2) {}   // kabari tab Piutang
     } catch (err) { console.warn('Snapshot Piutang gagal diterbitkan:', err); }
@@ -1605,6 +1606,30 @@ window.getPiutangSnapshot = function () {
     mny: !!e.mny, oth: !!e.oth, tot: e.tot, paid: e.paid || 0, sisa: e.sisa || 0, flag: e.flag || '', ket: e.ket || '', detail: e.detail || '',
     pays: (e.pays || []).map(x => ({ tgl: x.tgl, bayar: x.bayar }))
   }));
+  return out;
+};
+
+/* ===== Jembatan untuk tab CEK CASH (cekcash.html): hasil mesin untuk SEMUA faktur Cash (+ tanda dicek) dan uang masuk Dropping tanpa pasangan faktur ===== */
+window.getCashSnapshot = function () {
+  if (!loaded) return null;
+  const out = { nSales: allData.length, hasUM: !!cekUM, last: cekUM ? cekUM.last : '', rows: [], orph: [] };
+  if (!allData.length || !cekUM) return out;
+  out.rows = buildFakturRows('CASH', allData.filter(isCash), false).map(e => ({
+    k: e.k, tgl: e.Tanggal, tk: e.tk, no: e.no, cust: e.cust, sales: e.sales, alamat: e.alamat, kd: e.kd, mny: !!e.mny, oth: !!e.oth, tot: e.tot,
+    flag: e.flag || '', flagAsli: e.flagAsli || '', ket: e.ket || '', ketAsli: e.ketAsli || '', statusUM: e.statusUM || '', stale: !!e.stale,
+    note: e.reviewed ? (e.reviewed.note || '') : '', viaPiut: !!e.viaPiut, idn: (e.idn && e.idn.any) ? e.idn.teks : [],
+    um: e.um ? Object.assign({ iso: e.umIso || '' }, e.um) : null
+  }));
+  if (cekCache) {
+    const used = new Set(), pjKeys = cekPJFak();
+    cekCache.m1.forEach(v => used.add(v.u.id)); cekCache.m2.forEach(v => used.add(v.u.id));
+    cekCache.units.forEach(u => {
+      if (used.has(u.id)) return;
+      const k = String(u.fk0 || '').trim().toUpperCase();
+      out.orph.push({ tgl: String(u.tgl || '').slice(0, 10), no: u.fk0, toko: u.toko || '', alamat: u.alamat || '', sales: u.sales || '', mny: u.mny || 0, rpa: u.rpa || 0, ket: u.ket || '',
+        why: batalMap[k] ? 'faktur sudah dibatalkan di PJ' : (pjKeys.has(k) ? 'nomor ada di PJ, tetapi nama toko / nominal tidak cocok' : 'nomor faktur tidak ada di data PJ') });
+    });
+  }
   return out;
 };
 
