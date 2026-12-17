@@ -591,6 +591,7 @@ async function ccLoadAll() {
       else if (f === 'ok' && !/^BEDA/.test(ket)) st = 'COCOK';
       else if (f === 'beda') st = diff < 0 ? 'KURANG' : 'LEBIH';
       else st = 'CEK';                                   /* nomor faktur / identitas / status UM beda walau nominal cocok */
+      if (st === 'CEK') ket = String(ket || '').replace(/ — (nomor faktur di UM:)/i, ' — TETAPI NO FAKTUR BEDA, $1');
       if (st === 'DICEK' && e.ketAsli) ket += ' · asli: ' + e.ketAsli;
       var kat = e.mny && e.oth ? 'CAMPUR' : (e.mny ? 'MINYAK' : 'RUPA2'), dk = e.tk || '';
       out.push({ fk: e.k, uAll: u, nFor: 0, ubah: false, no: e.no, tgl: e.tgl, dk: dk, mk: dk.slice(0, 7), kat: kat, total: e.tot, sales: String(e.sales || '').trim(), cust: String(e.cust || '').trim(),
@@ -669,7 +670,7 @@ async function ccLoadAll() {
         '<td class="c cc-sep"' + (r.u && r.u.n > 1 ? ' title="' + r.u.n + ' kali bayar; tanggal = pembayaran terakhir"' : '') + '>' + pe(dmy(r.uTgl)) + (r.u && r.u.n > 1 ? ' <small>(' + r.u.n + '×)</small>' : '') + '</td>' +
         '<td class="c">' + pe(r.uNo) + '</td><td class="pt-cu" title="' + pe(r.uToko) + '">' + pe(r.uToko) + '</td>' +
         '<td class="r">' + cell(r.minyak) + '</td><td class="r">' + cell(r.rupa) + '</td><td class="r pt-tot">' + cell(r.paid) + '</td>' +
-        '<td class="c">' + stBadge(r.uKet) + '</td><td class="pt-kt ' + cls + '" title="' + pe(r.ket) + '">' + pe(r.ket) + '</td></tr>';
+        '<td class="c">' + stBadge(r.uKet) + '</td><td class="pt-kt ' + cls + '" title="' + pe(r.ket) + '">' + pe(/TETAPI NO FAKTUR BEDA/.test(r.ket) ? r.ket.replace(/^COCOK — /, 'COCOK — NO FAKTUR BEDA — ').replace(' — TETAPI NO FAKTUR BEDA,', ',') : r.ket) + '</td></tr>';
     });
     if (rows.length > lim) h += '<tr><td colspan="15" class="c"><button type="button" class="cr-more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button></td></tr>';
     h += '</tbody></table>';
