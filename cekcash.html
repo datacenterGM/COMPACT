@@ -609,6 +609,15 @@ async function ccLoadAll() {
         minyak: u ? u.minyak : 0, rupa: u ? u.rupa : 0, paid: paid, diff: diff, uKet: e.statusUM, st: st, rvNote: e.note || '', ket: ket });
     });
     (sn.orph || []).forEach(function (o) {
+      /* nominal dari PJvsUM kosong -> ambil langsung dari data Uang Masuk dengan no faktur yang sama */
+      if (!(o.mny || o.rpa)) {
+        var m = 0, p = 0, key = String(o.no || '').trim().toUpperCase();
+        umAll.forEach(function (x) {
+          var it = x.it; if (!it || !key || String(it.fk || '').trim().toUpperCase() !== key) return;
+          m += (Number(it.mc) || 0) + (Number(it.mt) || 0); p += (Number(it.rc) || 0) + (Number(it.rt) || 0);
+        });
+        if (m || p) o = Object.assign({}, o, { mny: m, rpa: p });
+      }
       var u = mkU(o, o.ket), paid = (o.mny || 0) + (o.rpa || 0), fk = String(o.no || '').trim().toUpperCase();
       out.push({ fk: fk, orphan: true, uAll: u, nFor: 0, no: o.no, tgl: '', dk: o.tgl, mk: String(o.tgl).slice(0, 7), kat: o.mny >= o.rpa ? 'MINYAK' : 'RUPA2', total: 0, sales: String(o.sales || '').trim(), cust: '', kd: '', alamat: '', od: null,
         u: u, uTgl: o.tgl, uNo: o.no, uToko: o.toko, minyak: o.mny || 0, rupa: o.rpa || 0, paid: paid, diff: paid, uKet: o.ket, st: 'TANPA', ket: 'NO FAKTUR TIDAK ADA di PJ — ' + o.why + ' · uang masuk Rp ' + rp(paid) });
