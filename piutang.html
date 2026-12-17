@@ -421,10 +421,8 @@ function jtCls(r) {
   return { jt: m ? ' j' + m : '', od: m ? ' o' + m : '', t: k.tip ? ' title="' + k.tip + '"' : '' };
 }
 
-function moneyShort(n) {
+function moneyShort(n) {   /* kartu ringkasan: tampil apa adanya (tanpa pembulatan Jt / M) */
   n = Number(n) || 0;
-  if (Math.abs(n) >= 1000000000) return 'Rp ' + (n / 1000000000).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' M';
-  if (Math.abs(n) >= 1000000) return 'Rp ' + (n / 1000000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' Jt';
   return 'Rp ' + rp(n);
 }
 function renderDashboard() {
