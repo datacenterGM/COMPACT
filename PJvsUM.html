@@ -183,7 +183,7 @@
     <option value="CEK">Perlu dicek (nomor / nominal beda / Rp 0)</option>
     <option value="CICIL">Titip / 2× titip (Tempo)</option>
     <option value="DICEKOK">Sudah dicek &amp; lunas</option>
-    <option value="SELISIH">Ada selisih (Total ≠ Terbayar, termasuk yang sudah dicek)</option>
+    <option value="SELISIH">Ada selisih (Total ≠ Terbayar, tanpa titip; termasuk yang sudah dicek)</option>
   </select>
   <select id="fBasis" title="Dasar bulan / tanggal: tanggal faktur atau tanggal uang masuk">
     <option value="FAKTUR">Bulan = tanggal faktur</option>
@@ -875,8 +875,9 @@ function applyReview(e) {
 }
 
 /* Selisih nyata Total faktur − Uang masuk (+ = kurang bayar, − = lebih). Tidak terpengaruh tanda "sudah dicek" / KET "LUNAS (alasan)" yang menyembunyikan sisa.
-   Faktur yang belum ada pembayarannya sama sekali bukan "selisih" (itu urusan filter "Belum ada"). */
+   Faktur yang belum ada pembayarannya sama sekali, dan faktur titip (cicil), bukan "selisih" (urusan filter "Belum ada" / "Titip"). */
 function realDiff(e) {
+  if (e.flag === 'cicil') return 0;   // titip / cicilan: sisanya memang belum lunas & sudah tampil di Sisa Piutang (filter "Titip"), bukan selisih tersembunyi
   if (e.paid !== undefined) return (e.pays && e.pays.length) ? e.tot - e.paid : 0;   // Tempo
   if (e.um) return e.tot - (e.um.tot || 0);                                          // Cash
   return 0;
