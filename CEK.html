@@ -85,6 +85,7 @@
   .st.none { background:var(--no-bg); color:var(--no-tx); border:1px solid #fcd34d; }
   .bad { color:var(--df-tx); font-weight:600; } .good { color:var(--ok-tx); font-weight:600; } .dim { color:var(--muted); }
   .x { display:inline-block; margin:1px 3px 1px 0; padding:0 6px; border-radius:4px; background:var(--df-bg); color:var(--df-tx); font-weight:600; font-size:.72rem; }
+  .x.note { background:#fff4d6; color:#8a5a00; }
   .ket-row { display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap; }
   .sisa-box { font-weight:800; font-size:.85rem; color:var(--df-tx); white-space:nowrap; letter-spacing:.3px; font-variant-numeric:tabular-nums; }
   .sisa-box.nol { color:var(--ok-tx); }
@@ -539,7 +540,7 @@ function tglUMList(r) { return (r.um || []).slice().sort((a, b) => (a.tanggal_la
 function nomList(r) { return (r.um || []).slice().sort((a, b) => (a.tanggal_laporan_str || '').localeCompare(b.tanggal_laporan_str || '')).map(u => fmt(u.total_bayar)); }
 function ketIssue(i) {
   const m = /^(Baru dibayar .+?)\s*\(sisa ([\d.,]+)\)(.*)$/.exec(i);
-  if (!m) return '<span class="x">' + esc(i) + '</span><br>';
+  if (!m) return '<span class="x' + (/^Catatan:/.test(i) ? ' note' : '') + '">' + esc(i) + '</span><br>';
   return '<div class="ket-row"><span class="x">' + esc(m[1] + m[3]) + '</span><span class="sisa-box">SISA ' + esc(m[2]) + '</span></div>';
 }
 function umBtns(r, idx) {
@@ -595,12 +596,17 @@ function evaluate(rec, S) {
   if (rec.status === 'LUNAS' && !rec.lunasMan && !manual && !cukup && !ketExplained) issues.push('KET di UM: LUNAS, tetapi uang masuk baru ' + fmt(paid) + ' dari ' + fmt(rec.total) + ' (kurang ' + fmt(sisa) + ')');
   else if (rec.status === 'TITIP' && cukup) issues.push('Uang masuk ' + fmt(paid) + ' sudah menutup faktur ' + fmt(rec.total) + ', tetapi KET di UM ' + (kets === '(kosong)' ? 'kosong' : '\"' + kets + '\"') + ' (belum LUNAS)');
   else if (rec.status === 'TITIP') issues.push('Baru dibayar ' + fmt(paid) + ' dari ' + fmt(rec.total) + ' (sisa ' + fmt(sisa) + ')' + (kets === '(kosong)' ? ' · KET di UM kosong' : ''));
+  /* Catatan ringan (BUKAN "Ada Beda Data"): KET di UM = LUNAS, tetapi uang masuk masih kurang dari tagihan di UM sebesar Rp 2 - Rp 1.000
+     (biasanya pembulatan). Disamakan dengan tab TITIP di UM yang menghitung dari nominal dan memberi tanda "sisa sangat kecil". */
+  const kurangUM = tg - paid;
+  if (rec.status === 'LUNAS' && !rec.lunasMan && !manual && !ketExplained && tg > 0 && kurangUM > 1 && kurangUM <= 1000 && !issues.some(i => /^KET di UM: LUNAS/.test(i)))
+    issues.push('Catatan: KET di UM LUNAS, tetapi uang masuk ' + fmt(paid) + ' masih kurang ' + fmt(kurangUM) + ' dari tagihan UM ' + fmt(tg) + ' (kemungkinan pembulatan; di tab TITIP tampil sebagai sisa)');
   rec.issues = issues;
   rec.info = um.slice().sort((a, b) => (a.tanggal_laporan_str || '').localeCompare(b.tanggal_laporan_str || ''))
     .map(r => (r.section === 'PIUTANG' ? 'Piutang' : 'Cash Drop')).join('\n');   /* tanggal -> kolom Tgl UM, nominal -> kolom Nominal; 1 baris per catatan */
   /* TITIP murni (hanya belum lunas) bukan salah catat */
-  rec.cat = issues.filter(i => !/^Baru dibayar/.test(i)).length ? 'DIFF' : (rec.status === 'TITIP' ? 'TITIP' : 'OK');
-  rec.sig = issues.join('|');
+  rec.cat = issues.filter(i => !/^(Baru dibayar|Catatan:)/.test(i)).length ? 'DIFF' : (rec.status === 'TITIP' ? 'TITIP' : 'OK');
+  rec.sig = issues.filter(i => !/^Catatan:/.test(i)).join('|');   /* catatan ringan tidak ikut tanda tangan, supaya data yang sudah disetujui tidak terbuka lagi */
   const ap = APPROVED[rec.fk];
   if (rec.cat === 'DIFF' && ap) { if (ap.sig === rec.sig) { rec.cat = rec.status === 'TITIP' ? 'TITIP' : 'OK'; rec.manual = ap; } else rec.reopened = ap; }
   /* Sudah ditandai "dicek & lunas" di PJvsUM -> dianggap sesuai di sini juga, selama total faktur & uang masuk masih sama seperti saat ditandai */
@@ -797,7 +803,7 @@ function openModal(i) {
     (r.manual && r.issues.length ? '<div><b>Temuan yang dikoreksi:</b>' + r.issues.map(esc).join(' · ') + '</div>' : '') + '</div>' : '';
   $('mBody').innerHTML = kbox + '<h4>Data Penjualan</h4><div class="kv">' + kv.map(x => '<div><span>' + x[0] + '</span><b>' + esc(x[1] || '-') + '</b></div>').join('') + '</div>' +
     (isTi ? '<h4>Pembayaran</h4><div class="kv"><div><span>Total Faktur</span><b>' + fmt(r.total) + '</b></div><div><span>Sudah Dibayar</span><b>' + fmt(r.paid || 0) + '</b></div><div><span>Sisa</span><b class="' + (r.total - (r.paid || 0) > 1 && !r.lunasMan ? 'bad' : 'good') + '">' + fmt(r.lunasMan ? 0 : Math.max(0, r.total - (r.paid || 0))) + '</b></div><div><span>Status</span><b>' + esc(r.status) + (r.lunasMan ? ' (manual)' : '') + '</b></div></div>' : '') +
-    '<h4>Temuan</h4>' + (r.issues.length ? r.issues.map(x => '<div><span class="x">' + esc(x) + '</span></div>').join('') : '<div class="dim">' + (r.cat === 'NONE' ? esc(r.info) : '—') + '</div>') +
+    '<h4>Temuan</h4>' + (r.issues.length ? r.issues.map(x => '<div><span class="x' + (/^Catatan:/.test(x) ? ' note' : '') + '">' + esc(x) + '</span></div>').join('') : '<div class="dim">' + (r.cat === 'NONE' ? esc(r.info) : '—') + '</div>') +
     '<h4>Catatan Uang Masuk (' + r.um.length + ')</h4><table class="mt"><thead><tr><th>Tgl Uang Masuk</th><th>Section</th><th>No Faktur UM</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Produk</th><th>Bayar</th><th>Status</th></tr></thead><tbody>' +
     r.um.slice().sort((a, b) => (a.tanggal_laporan_str || '').localeCompare(b.tanggal_laporan_str || '')).map(u =>
       '<tr><td>' + dmy(u.tanggal_laporan_str) + '</td><td>' + (u.section === 'PIUTANG' ? 'Piutang Tempo' : 'Cash Dropping') + '</td><td>' + esc(u.no_faktur) + '</td><td>' + esc(u.nama_toko) + '</td><td>' + esc(u.alamat) + '</td><td>' + esc(u.sales) + '</td><td>' + pnm(u) + '</td><td style="text-align:right">' + fmt(u.total_bayar) + '</td><td>' + esc(u.status) + '</td></tr>').join('') +
