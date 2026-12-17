@@ -2622,8 +2622,12 @@ function toggleMenu(e) {
     // Pembayaran sebuah faktur di bulan m: bayar awal (di bulan titip) + susulan
     function cekBayar(r, m) {
       const awal = m === (r._titipKey || r._monthKey) ? [{ tgl: r.tgl, n: r._ownPaid }] : [];
-      return awal.concat((r._susDetail || []).filter(d => d.k === m).map(d => ({ tgl: d.tgl, n: d.take })));
+      // titip sebelumnya untuk faktur yang sama (×2, ×3, …)
+      const lama = (r._prev || []).filter(p => p.k === m).map(p => ({ tgl: p.tgl, n: p.own }));
+      return lama.concat(awal, (r._susDetail || []).filter(d => d.k === m).map(d => ({ tgl: d.tgl, n: d.take })));
     }
+    // tagihan awal faktur (sebelum dititip berulang)
+    const cekTagihan = r => Number(r._chainN > 1 ? r._firstTagihan : r.tagihan) || 0;
     const cekJumlahBulan = (list, m) => list.reduce((a, r) => a + cekBayar(r, m).reduce((b, p) => b + p.n, 0), 0);
     function renderCekTitip() {
       const wrap = document.getElementById('cekTables');
@@ -2649,7 +2653,7 @@ function toggleMenu(e) {
         const k = cekFakturMonth(r).key;
         let g = rec.get(k);
         if (!g) rec.set(k, g = { n: 0, tag: 0, own: 0, sisa: 0, byM: {} });
-        g.n++; g.tag += Number(r.tagihan) || 0; g.own += r._ownPaid; g.sisa += r._sisa;
+        g.n++; g.tag += cekTagihan(r); g.own += r._ownPaid; g.sisa += r._sisa;
         for (const m in r._susByMonth) g.byM[m] = (g.byM[m] || 0) + r._susByMonth[m];
       }
 
@@ -2687,7 +2691,7 @@ function toggleMenu(e) {
           <td class="text-left">${esc(r.toko)}</td>
           <td class="text-left">${esc(r.alamat)}</td>
           <td class="text-left">${esc(r.sales) || '—'}</td>
-          <td>${fmtCell(r.tagihan)}</td>
+          <td>${fmtCell(cekTagihan(r))}</td>
           ${cols.map(m => {
             const p = cekBayar(r, m);
             return p.length ? `<td class="center cek-grp">${p.map(x => esc(x.tgl)).join('<br>')}</td><td><span class="cek-pay">${p.map(x => fmt(x.n)).join('<br>')}</span></td>`
@@ -2946,7 +2950,8 @@ function toggleMenu(e) {
       const flushSub = (mk) => {
         const g = rec.get(mk); if (!g) return;
         const list = rows.filter(x => x._monthKey === mk);
-        const row = ['Subtotal', '', '', '', '', '', g.tag];
+        const tag = list.reduce((a, x) => a + cekTagihan(x), 0);
+        const row = ['Subtotal', '', '', '', '', '', tag];
         scanCols.forEach(m => {
           const v = cekJumlahBulan(list, m);
           row.push('', v); grand.byM[m] = (grand.byM[m] || 0) + v;
@@ -2955,7 +2960,7 @@ function toggleMenu(e) {
         const r = put(row, 15);
         for (let c = 0; c < nc; c++) setS(r, c, c < 6 ? S.subL : S.sub);
         merges.push({ s: { r, c: 0 }, e: { r, c: 5 } });
-        grand.tag += g.tag; grand.sisa += g.sisa;
+        grand.tag += tag; grand.sisa += g.sisa;
       };
       rows.forEach(r => {
         if (r._monthKey !== curMonth) {
@@ -2968,7 +2973,7 @@ function toggleMenu(e) {
           merges.push({ s: { r: gr, c: 0 }, e: { r: gr, c: nc - 1 } });
         }
         n++;
-        const row = [n, r.tglFaktur || '', r.faktur || '', r.toko || '', r.alamat || '', r.sales || '', Number(r.tagihan) || 0];
+        const row = [n, r.tglFaktur || '', r.faktur || '', r.toko || '', r.alamat || '', r.sales || '', cekTagihan(r)];
         let baris = 1;
         scanCols.forEach(m => {
           const p = cekBayar(r, m);
