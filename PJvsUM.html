@@ -183,7 +183,7 @@
     <option value="CEK">Perlu dicek (nomor / nominal beda / Rp 0)</option>
     <option value="CICIL">Titip / 2× titip (Tempo)</option>
     <option value="DICEKOK">Sudah dicek &amp; lunas</option>
-    <option value="SELISIH">Ada selisih (Total ≠ Terbayar, tanpa titip &amp; yang sudah dicek)</option>
+    <option value="SELISIH">Ada selisih (belum dicek &amp; belum dijelaskan, tanpa titip)</option>
   </select>
   <select id="fBasis" title="Dasar bulan / tanggal: tanggal faktur atau tanggal uang masuk">
     <option value="FAKTUR">Bulan = tanggal faktur</option>
@@ -878,6 +878,7 @@ function applyReview(e) {
    Faktur yang belum ada pembayarannya sama sekali, dan faktur titip (cicil), bukan "selisih" (urusan filter "Belum ada" / "Titip"). */
 function realDiff(e) {
   if (e.flag === 'dicek') return 0;   // sudah ditandai "dicek & lunas" oleh pengguna: dianggap beres, tidak ikut selisih
+  if (e.flag === 'ok') return 0;      // KET UM "LUNAS (alasan)" = selisih sudah dijelaskan di laporan UM
   if (e.flag === 'cicil') return 0;   // titip / cicilan: sisanya memang belum lunas & sudah tampil di Sisa Piutang (filter "Titip"), bukan selisih tersembunyi
   if (e.paid !== undefined) return (e.pays && e.pays.length) ? e.tot - e.paid : 0;   // Tempo
   if (e.um) return e.tot - (e.um.tot || 0);                                          // Cash
@@ -956,7 +957,7 @@ function render() {
     if (e.flag === 'belum' || e.flag === 'laporan') nBelum++;
     if (e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident') nCek++;
     if (e.flag === 'dicek') nDicek++;
-    { const d = realDiff(e); if (Math.abs(d) > 1) { sSel += d; nSel++; if (e.flag === 'ok') nSelHid++; } }
+    { const d = realDiff(e); if (Math.abs(d) > 1) { sSel += d; nSel++; } }
     if (e.pay === 'TEMPO') {
       if (e.sisa > 1) sSisa += e.sisa;
       if (e.flag === 'cicil') nCicil++; else if (e.flag === 'tbelum') nTB++; else if (e.flag === 'ok' || e.flag === 'nomor' || e.flag === 'dicek') nLunas++;
@@ -972,7 +973,7 @@ function render() {
     (curBy ? '<br>Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur cash yang masuk di UM / dropping pada periode terpilih (faktur boleh dari bulan lain). Faktur yang belum ada di UM tidak ditampilkan.' : '');
   if ((T || ALL) && cekUM && cekUM.moved && cekUM.moved.length) infoUM += ' · Nomor UM salah ketik, dipindah otomatis ke faktur toko yang benar: <b>' + cekUM.moved.length + '</b>';
   if (nDicek) infoUM += ' · Sudah dicek &amp; lunas: <b>' + nDicek.toLocaleString('id-ID') + '</b>';
-  if (nSel) infoUM += ' · <span style="color:#b45309">Selisih Total PJ − Terbayar: <b>' + (sSel < 0 ? '−' : '') + R(Math.abs(sSel)) + '</b></span> (<a href="#" data-selisih style="color:#2563eb;text-decoration:underline">' + nSel.toLocaleString('id-ID') + ' faktur</a>' + (nSelHid ? ', ' + nSelHid.toLocaleString('id-ID') + ' di antaranya disembunyikan dari Sisa piutang karena KET UM-nya LUNAS (alasan)' : '') + ')';
+  if (nSel) infoUM += ' · <span style="color:#b45309">Selisih Total PJ − Terbayar: <b>' + (sSel < 0 ? '−' : '') + R(Math.abs(sSel)) + '</b></span> (<a href="#" data-selisih style="color:#2563eb;text-decoration:underline">' + nSel.toLocaleString('id-ID') + ' faktur</a>' + ')';
   info.innerHTML = 'Faktur: <b>' + list.length.toLocaleString('id-ID') + '</b> · Total PJ: <b>' + R(sPJ) + '</b>' + infoUM;
 
   if (!list.length) {
