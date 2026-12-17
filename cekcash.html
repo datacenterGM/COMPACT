@@ -190,6 +190,9 @@
 #tab-cekcash .pt-am div { padding: 5px 12px; }
 #tab-cekcash .cc-note { margin-top: 8px; padding: 7px 14px; }
 #tab-cekcash .cc-fix { display: inline-block; margin-left: 6px; font-size: 1.15rem; text-decoration: none; vertical-align: middle; cursor: pointer; }
+#tab-cekcash .cc-kv { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 22px; }
+#tab-cekcash .cc-kv > div:last-child { margin-left: auto; }
+#tab-cekcash .pt-am.cc-am > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 36px 5px 12px; }
 #tab-cekcash .cc-note.bad { border-color: #f59e0b; background: rgba(245,158,11,.10); }
 #tab-cekcash .cc-note.ok { border-color: #22c55e; background: rgba(34,197,94,.10); }
 #tab-cekcash .cc-hint { font-size: .72rem; color: var(--cr-mute); }
@@ -717,7 +720,7 @@ async function ccLoadAll() {
       h += '<div class="pt-ms"><h4>MASALAH</h4><div class="pt-ai"><span class="pt-an-b">NO FAKTUR TIDAK DITEMUKAN</span> Uang masuk Rp ' + rp(r.paid) + ' memakai no faktur <b>' + pe(r.no) + '</b>, tetapi no faktur itu tidak ada di Data Penjualan (kemungkinan salah ketik).' +
         '<div class="sg">➜ Lihat daftar kemungkinan faktur yang benar di bawah, lalu betulkan no fakturnya di tab Uang Masuk.</div></div></div>';
     } else {
-      h += '<div class="pt-ms"><h4>DATA FAKTUR (PENJUALAN — CASH)</h4><div class="pt-kv">' + kv('Tgl Faktur', r.tgl) + kv('Customer', r.cust) + kv('Alamat', r.alamat) + kv('Kd Customer', r.kd) + kv('Sales', r.sales) + kv('K Produk', r.kat) + kv('Pembayaran', r.ubah ? 'TEMPO (tadinya Cash)' : 'CASH') + '<div class="cc-tf"><span>Total Faktur (Penjualan)</span><b>' + rp(r.total) + '</b></div></div></div>';
+      h += '<div class="pt-ms"><h4>DATA FAKTUR (PENJUALAN — CASH)</h4><div class="pt-kv cc-kv">' + kv('Tgl Faktur', r.tgl) + kv('Customer', r.cust) + kv('Alamat', r.alamat) + kv('Sales', r.sales) + kv('K Produk', r.kat) + kv('Pembayaran', r.ubah ? 'TEMPO (tadinya Cash)' : 'CASH') + '<div class="cc-tf"><span>Total Faktur (Penjualan)</span><b>' + rp(r.total) + '</b></div>' + kv('Kd Customer', r.kd) + '</div></div>';
     }
     var fixLink = '<a class="cc-fix" href="PJvsUM.html?q=' + encodeURIComponent(r.no) + '" target="_blank" rel="noopener" title="Buka di PJvsUM (perbaikan &amp; tandai dicek)" aria-label="Buka di PJvsUM">🔧</a>';
     var fx = null;
@@ -734,7 +737,7 @@ async function ccLoadAll() {
     if (u && u.foreign.length) h += '<div class="pt-ms"><h4>UANG MASUK NO FAKTUR INI TAPI NAMA TOKO BEDA — TIDAK DIHITUNG (' + u.foreign.length + ')</h4>' + umTbl(u.foreign, true) +
       '<div class="cc-hint" style="margin-top:4px">Kemungkinan salah ketik no faktur di Uang Masuk (milik toko lain).</div></div>';
     /* ANGKA + catatan: di bawah tabel Uang Masuk */
-    h += '<div class="pt-ms"><div class="pt-am">' + (r.orphan ? '' : '<div><span>Total Faktur (Penjualan)</span><b>' + rp(r.total) + '</b></div>') +
+    h += '<div class="pt-ms"><div class="pt-am cc-am">' + (r.orphan ? '' : '<div><span>Total Faktur (Penjualan)</span><b>' + rp(r.total) + '</b></div>') +
       '<div><span>Total Uang Masuk (dihitung)</span><b>' + rp(r.paid) + '</b></div>' +
       (r.orphan ? '' : '<div class="' + (r.st === 'COCOK' || r.st === 'DICEK' ? '' : 'rd') + '"><span>' + (r.diff < 0 ? 'Kurang' : r.diff > 0 ? 'Lebih' : 'Selisih') + '</span><b>' + rp(Math.abs(r.diff)) + '</b></div>') + '</div>';
     if (!r.orphan) {
