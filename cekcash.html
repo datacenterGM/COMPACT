@@ -167,7 +167,7 @@
 #tab-cekcash .pt-ai { border: 1px solid #fca5a5; background: #fff1f1; border-radius: 8px; padding: 9px 12px; margin-bottom: 8px; font-size: .82rem; }
 #tab-cekcash .pt-ai.w { border-color: #fcd34d; background: #fffbeb; }
 #tab-cekcash .pt-ai .sg { margin-top: 4px; color: var(--cr-mute); font-size: .76rem; }
-#tab-cekcash .pt-ms .cr-scroll { height: auto; max-height: 260px; border: 1px solid var(--cr-line); border-radius: 8px; }
+#tab-cekcash .pt-ms .cr-scroll { height: auto; min-height: 0; max-height: 260px; border: 1px solid var(--cr-line); border-radius: 8px; }
 #tab-cekcash .pt-ms table.pt-tbl { width: 100%; }
 #tab-cekcash .pt-tbl tr.pt-fr td { background: #fff1f1 !important; }
 :root[data-theme="dark"] #tab-cekcash .pt-tbl tr.pt-fr td { background: #2a1414 !important; }
@@ -182,6 +182,14 @@
 #tab-cekcash .pt-kv .cc-tf { text-align: left; }
 #tab-cekcash .pt-kv .cc-tf b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
 #tab-cekcash .cc-note { margin-top: 14px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--cr-line); border-left-width: 4px; font-size: .86rem; font-weight: 700; line-height: 1.5; }
+#tab-cekcash .pt-mb { max-height: 96vh; }
+#tab-cekcash .pt-mh { padding: 9px 18px; }
+#tab-cekcash .pt-ms { padding: 10px 18px 0; }
+#tab-cekcash .pt-ms h4 { margin-bottom: 6px; }
+#tab-cekcash .pt-kv { gap: 6px 16px; }
+#tab-cekcash .pt-am div { padding: 5px 12px; }
+#tab-cekcash .cc-note { margin-top: 8px; padding: 7px 14px; }
+#tab-cekcash .cc-fix { display: inline-block; margin-left: 6px; font-size: 1.15rem; text-decoration: none; vertical-align: middle; cursor: pointer; }
 #tab-cekcash .cc-note.bad { border-color: #f59e0b; background: rgba(245,158,11,.10); }
 #tab-cekcash .cc-note.ok { border-color: #22c55e; background: rgba(34,197,94,.10); }
 #tab-cekcash .cc-hint { font-size: .72rem; color: var(--cr-mute); }
@@ -711,6 +719,7 @@ async function ccLoadAll() {
     } else {
       h += '<div class="pt-ms"><h4>DATA FAKTUR (PENJUALAN — CASH)</h4><div class="pt-kv">' + kv('Tgl Faktur', r.tgl) + kv('Customer', r.cust) + kv('Alamat', r.alamat) + kv('Kd Customer', r.kd) + kv('Sales', r.sales) + kv('K Produk', r.kat) + kv('Pembayaran', r.ubah ? 'TEMPO (tadinya Cash)' : 'CASH') + '<div class="cc-tf"><span>Total Faktur (Penjualan)</span><b>' + rp(r.total) + '</b></div></div></div>';
     }
+    var fixLink = '<a class="cc-fix" href="PJvsUM.html?q=' + encodeURIComponent(r.no) + '" target="_blank" rel="noopener" title="Buka di PJvsUM (perbaikan &amp; tandai dicek)" aria-label="Buka di PJvsUM">🔧</a>';
     var fx = null;
     if (r.orphan) {
       var lr0 = r.u.rows[r.u.rows.length - 1], g0 = r.sugNo || (guessFaktur(r)[0] ? guessFaktur(r)[0].f['No. Faktur'] : '');
@@ -731,14 +740,14 @@ async function ccLoadAll() {
     if (!r.orphan) {
       var isLunasUM = !!(u && u.rows.some(function (x) { return x.ket === 'LUNAS'; }));
       if ((r.st === 'KURANG' || r.st === 'LEBIH') && isLunasUM) {
-        h += '<div class="cc-note bad">Tertulis di UANG MASUK : LUNAS , &nbsp;tapi uang masuk TIDAK = nominal FAKTUR<br>Kemungkinan TITIP, Salah Ketik Uang Masuk, Ada Retur, Ada pengurangan qty atau hal lainnya CEK ULANG !</div>';
+        h += '<div class="cc-note bad">Tertulis di UANG MASUK : LUNAS , &nbsp;tapi uang masuk TIDAK = nominal FAKTUR<br>Kemungkinan TITIP, Salah Ketik Uang Masuk, Ada Retur, Ada pengurangan qty atau hal lainnya CEK ULANG !' + fixLink + '</div>';
       } else if (r.st === 'BELUM') {
-        h += '<div class="cc-note bad">Belum ada data UANG MASUK untuk faktur ini.<br>Kemungkinan belum disetor, TITIP, atau No Faktur salah ketik di Uang Masuk — CEK ULANG !</div>';
+        h += '<div class="cc-note bad">Belum ada data UANG MASUK untuk faktur ini.<br>Kemungkinan belum disetor, TITIP, atau No Faktur salah ketik di Uang Masuk — CEK ULANG !' + fixLink + '</div>';
       } else {
-        h += '<div class="cc-note' + (r.st === 'COCOK' || r.st === 'DICEK' ? ' ok' : ' bad') + '"><span class="cr-ket ' + (r.st === 'COCOK' || r.st === 'DICEK' ? 'l' : 't') + '">' + pe(ST_TXT[r.st]) + '</span> ' + pe(r.ket) + '</div>';
+        h += '<div class="cc-note' + (r.st === 'COCOK' || r.st === 'DICEK' ? ' ok' : ' bad') + '"><span class="cr-ket ' + (r.st === 'COCOK' || r.st === 'DICEK' ? 'l' : 't') + '">' + pe(ST_TXT[r.st]) + '</span> ' + pe(r.ket) + fixLink + '</div>';
       }
     }
-    h += '<div style="margin-top:12px"><a class="pb-btn" href="PJvsUM.html?q=' + encodeURIComponent(r.no) + '" target="_blank" rel="noopener">🔧 Buka di PJvsUM (perbaikan &amp; tandai dicek)</a></div>';
+    if (r.orphan) h += '<div style="margin-top:6px">' + fixLink + '</div>';
     h += '</div>';
     if (r.orphan) {
       var g = guessFaktur(r);
