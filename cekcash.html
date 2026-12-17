@@ -38,6 +38,8 @@
       font: inherit; font-size: .86rem; padding: 0 10px; outline: none; }
 #tab-cekcash .cr-inwrap input { width: 100%; box-sizing: border-box; padding-right: 30px; border-color: var(--cr-pri); box-shadow: 0 0 0 1px var(--cr-pri) inset; }
 #tab-cekcash .cr-f select { min-width: 150px; cursor: pointer; }
+#tab-cekcash .cr-f input[type="date"] { min-width: 140px; cursor: pointer; color-scheme: light; }
+:root[data-theme="dark"] #tab-cekcash .cr-f input[type="date"] { color-scheme: dark; }
 #tab-cekcash .cr-f input:focus, #tab-cekcash .cr-f select:focus { border-color: var(--cr-pri); }
 #tab-cekcash #crQx { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none;
       color: var(--cr-mute); font-size: .95rem; cursor: pointer; padding: 2px 5px; display: none; }
@@ -275,6 +277,9 @@ body { padding: 0 !important; overflow: hidden; }
       </label>
       <label class="cr-f">BULAN FAKTUR
         <select id="ccMon"><option value="">Semua Bulan</option></select>
+      </label>
+      <label class="cr-f">TANGGAL FAKTUR
+        <input type="date" id="ccTgl" title="Pilih satu tanggal faktur; kosongkan untuk semua tanggal">
       </label>
       <label class="cr-f">SALES
         <select id="ccSales"><option value="">Semua Sales</option></select>
@@ -623,10 +628,11 @@ async function ccLoadAll() {
   }
 
   function filtered() {
-    var q = $('ccQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ccSales').value, mo = $('ccMon').value, kt = $('ccKat').value, st = $('ccSt').value;
+    var q = $('ccQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ccSales').value, mo = $('ccMon').value, kt = $('ccKat').value, st = $('ccSt').value, tg = $('ccTgl').value;
     return recs.filter(function (r) {
       if (sl && r.sales.toUpperCase() !== sl) return false;
       if (mo && r.mk !== mo) return false;
+      if (tg && r.dk !== tg) return false;                       /* tanggal faktur tunggal (YYYY-MM-DD) */
       if (kt && r.kat !== kt) return false;
       if (st === 'MASALAH') { if (r.st === 'COCOK' || r.st === 'DICEK') return false; } else if (st === 'UBAH') { if (!r.ubah) return false; } else if (st === 'COCOK') { if (r.st !== 'COCOK' && r.st !== 'DICEK') return false; } else if (st && r.st !== st) return false;
       if (q.length) { var h = (r.cust + ' ' + r.kd + ' ' + r.sales + ' ' + r.no + ' ' + r.alamat + ' ' + r.uToko + ' ' + r.uNo).toLowerCase(); for (var i = 0; i < q.length; i++) if (h.indexOf(q[i]) < 0) return false; }
@@ -651,7 +657,7 @@ async function ccLoadAll() {
       '<span><i class="cc-dot" style="background:#ec4899"></i>No faktur tidak ada di Penjualan: <b>' + S.TANPA[0] + '</b> · Rp ' + rp(S.TANPA[2]) + '</span>';
     $('ccQx').style.display = $('ccQ').value ? 'block' : 'none';
     var mv = $('ccMon').value;
-    $('ccTitle').textContent = 'CEK PENJUALAN CASH vs UANG MASUK' + (mv ? ' — ' + monLabel(mv).toUpperCase() : '');
+    $('ccTitle').textContent = 'CEK PENJUALAN CASH vs UANG MASUK' + (mv ? ' — ' + monLabel(mv).toUpperCase() : '') + ($('ccTgl').value ? ' — TGL ' + dmy($('ccTgl').value) : '');
     $('ccCnt').textContent = 'per ' + ds + '  ·  ' + rows.length + ' faktur';   /* tanggal posisi data di baris judul, sebelah jumlah faktur */
     if (!loaded && !rows.length) { bar.innerHTML = '<div class="cr-empty">Menghitung…</div>'; $('ccFoot').innerHTML = ''; return; }
     if (!rows.length) { bar.innerHTML = '<div class="cr-empty">Tidak ada faktur Cash yang cocok dengan filter.</div>'; $('ccFoot').innerHTML = ''; return; }
@@ -846,7 +852,7 @@ async function ccLoadAll() {
       var ExcelJS = window.ExcelJS, wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Cek Cash');
       var now = new Date(), printed = pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + '/' + now.getFullYear() + ' pukul ' + pad2(now.getHours()) + '.' + pad2(now.getMinutes());
       var mv = $('ccMon').value, periode = mv ? monLabel(mv) : 'Semua Bulan';
-      var fl = []; if (selText('ccSales')) fl.push('Sales ' + selText('ccSales')); if (selText('ccKat')) fl.push('Produk ' + selText('ccKat')); if (selText('ccSt')) fl.push('Status: ' + selText('ccSt')); if ($('ccQ').value.trim()) fl.push('Cari "' + $('ccQ').value.trim() + '"');
+      var fl = []; if (selText('ccSales')) fl.push('Sales ' + selText('ccSales')); if (selText('ccKat')) fl.push('Produk ' + selText('ccKat')); if (selText('ccSt')) fl.push('Status: ' + selText('ccSt')); if ($('ccTgl').value) fl.push('Tanggal faktur ' + dmy($('ccTgl').value)); if ($('ccQ').value.trim()) fl.push('Cari "' + $('ccQ').value.trim() + '"');
       /* angka ringkasan: sama persis dengan yang tampil di layar */
       var S = { COCOK: [0, 0, 0], KURANG: [0, 0, 0], LEBIH: [0, 0, 0], BELUM: [0, 0, 0], TANPA: [0, 0, 0], DICEK: [0, 0, 0] }, tF = 0, tU = 0, nF = 0, dcDiff = 0;
       view.forEach(function (r) { var a = S[r.st]; if (a) { a[0]++; a[1] += r.total; a[2] += r.paid; } if (!r.orphan) { tF += r.total; tU += r.paid; nF++; if (r.st === 'DICEK') dcDiff += r.total - r.paid; } });
@@ -929,10 +935,24 @@ async function ccLoadAll() {
   }
 
   ['ccSales', 'ccKat', 'ccSt'].forEach(function (id) { $(id).addEventListener('change', function () { lim = LIM; render(); }); });
-  $('ccMon').addEventListener('change', function () { monTouched = true; lim = LIM; render(); });
+  $('ccMon').addEventListener('change', function () {
+    monTouched = true; lim = LIM;
+    var t = $('ccTgl').value, m = $('ccMon').value;
+    if (t && m && t.slice(0, 7) !== m) $('ccTgl').value = '';    /* tanggal di luar bulan yang dipilih -> kosongkan */
+    render();
+  });
+  $('ccTgl').addEventListener('change', function () {
+    lim = LIM;
+    var t = this.value;
+    if (t) {                                                     /* pilih tanggal -> bulan ikut menyesuaikan, supaya tidak kosong */
+      var mo = $('ccMon'), ym = t.slice(0, 7); monTouched = true;
+      mo.value = Array.prototype.some.call(mo.options, function (o) { return o.value === ym; }) ? ym : '';
+    }
+    render();
+  });
   $('ccQ').addEventListener('input', function () { lim = LIM; render(); });
   $('ccQx').addEventListener('click', function () { $('ccQ').value = ''; lim = LIM; render(); $('ccQ').focus(); });
-  $('ccReset').addEventListener('click', function () { $('ccQ').value = ''; $('ccSales').value = ''; $('ccKat').value = ''; $('ccSt').value = ''; monTouched = false; lim = LIM; fillSelects(); render(); });
+  $('ccReset').addEventListener('click', function () { $('ccQ').value = ''; $('ccSales').value = ''; $('ccKat').value = ''; $('ccSt').value = ''; $('ccTgl').value = ''; monTouched = false; lim = LIM; fillSelects(); render(); });
   $('ccXls').addEventListener('click', exportXls);
   window.addEventListener('storage', function (ev) { if (ev.key === REV_KEY && loaded) { try { compute(); fillSelects(); render(); } catch (e) {} } });
   $('ccBody').addEventListener('click', function (e) { if (e.target.closest('.cr-more')) { lim += LIM; render(); } });
