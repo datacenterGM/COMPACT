@@ -599,18 +599,20 @@ async function ccLoadAll() {
     sn.rows.forEach(function (e) {
       var um = e.um, f = e.flag, u = um ? mkU(Object.assign({ tglFk: e.tgl }, um), e.statusUM) : null;
       var paid = um ? (um.tot || 0) : 0, diff = paid - e.tot, st, ket = e.ket;
-      var lunasOk = false;
+      var lunasOk = false, wasCek = false, noteLunas = /^\s*LUNAS\b|(?<!BELUM\s|BLM\s|TIDAK\s|KURANG\s)\bLUNAS[\s.!,]*$/i.test(String(e.note || ''));
+      /* Catatan diawali / diakhiri kata LUNAS (bukan "BELUM/TIDAK LUNAS") -> LUNAS normal, bukan bagian selisih */
       if (f === 'dicek') {
         st = 'DICEK';
-        /* Catatan diawali / diakhiri kata LUNAS (bukan "BELUM/TIDAK LUNAS") -> LUNAS normal, bukan bagian selisih */
-        if (/^\s*LUNAS\b|(?<!BELUM\s|BLM\s|TIDAK\s|KURANG\s)\bLUNAS[\s.!,]*$/i.test(String(e.note || ''))) { st = 'COCOK'; lunasOk = true; }
+        if (noteLunas) { st = 'COCOK'; lunasOk = true; }
       }
       else if (f === 'belum' || f === 'laporan') { st = 'BELUM'; ket = f === 'laporan' ? 'LAPORAN UM BELUM SAMPAI TANGGAL FAKTUR INI' : 'DATA UM BELUM ADA'; }
       else if (f === 'ok' && !/^BEDA/.test(ket)) st = 'COCOK';
       else if (f === 'beda') st = diff < 0 ? 'KURANG' : 'LEBIH';
       else st = 'CEK';                                   /* nomor faktur / identitas / status UM beda walau nominal cocok */
+      /* nominal cocok tapi data beda (mis. sales UM beda) + catatan LUNAS di PJvsUM -> LUNAS normal, tidak lagi "Perlu dicek" */
+      if (st === 'CEK' && noteLunas) { st = 'COCOK'; lunasOk = true; wasCek = true; }
       if (st === 'CEK') ket = String(ket || '').replace(/ — (nomor faktur di UM:)/i, ' — TETAPI NO FAKTUR BEDA, $1');
-      if (lunasOk) ket = 'LUNAS — ' + String(e.note || '').trim() + (e.ketAsli ? ' · asli: ' + e.ketAsli : '');
+      if (lunasOk) ket = 'LUNAS — ' + String(e.note || '').trim() + (e.ketAsli ? ' · asli: ' + e.ketAsli : (wasCek && e.ket ? ' · asli: ' + e.ket : ''));
       else if (st === 'DICEK' && e.ketAsli) ket += ' · asli: ' + e.ketAsli;
       var kat = e.mny && e.oth ? 'CAMPUR' : (e.mny ? 'MINYAK' : 'RUPA2'), dk = e.tk || '';
       out.push({ fk: e.k, uAll: u, nFor: 0, ubah: false, no: e.no, tgl: e.tgl, dk: dk, mk: dk.slice(0, 7), kat: kat, total: e.tot, sales: String(e.sales || '').trim(), cust: String(e.cust || '').trim(),
