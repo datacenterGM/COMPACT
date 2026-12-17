@@ -590,15 +590,218 @@
       .filter-group { flex-wrap: wrap; }
     }
   
-    /* Detail Harian: kartu ringkasan tersusun atas-bawah (label, nilai, keterangan), nilai tipis. Dikunci dengan id agar tidak tertimpa theme.js */
-    #detailSummary .card { display: block !important; }
-    #detailSummary .card-label, #detailSummary .card-value, #detailSummary .card-sub {
-      display: block !important; grid-area: auto !important; justify-self: start !important; align-self: auto !important;
-      width: auto !important; text-align: left !important; float: none !important; position: static !important;
+    /* ===== KPI cards modern (tipis) — Detail Harian & Dashboard ===== */
+    #detailSummary.cards,
+    #summaryCards.cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
     }
-    #detailSummary .card-label { margin: 0 0 4px !important; }
-    #detailSummary .card-value { margin: 0 !important; font-size: 1.05rem !important; font-weight: 400 !important; letter-spacing: -0.01em; }
-    #detailSummary .card-sub { margin: 3px 0 0 !important; }
+    #detailSummary.cards { grid-template-columns: repeat(3, 1fr); }
+    #summaryCards.cards { grid-template-columns: repeat(4, 1fr); }
+
+    #detailSummary .kpi-card,
+    #summaryCards .kpi-card {
+      position: relative;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 14px -6px var(--shadow);
+      transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+    }
+    #detailSummary .kpi-card::before,
+    #summaryCards .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--accent-grad);
+      box-shadow: 0 2px 8px var(--accent-glow);
+      transition: height 0.2s ease, box-shadow 0.25s ease;
+    }
+    #detailSummary .kpi-card.card-oil,
+    #summaryCards .kpi-card.card-oil {
+      --theme-color: #38bdf8;
+      --accent-grad: linear-gradient(90deg, #2563eb, #38bdf8, #2563eb);
+      --accent-glow: rgba(56, 189, 248, 0.45);
+      --hover-border: rgba(56, 189, 248, 0.55);
+    }
+    #detailSummary .kpi-card.card-rupa,
+    #summaryCards .kpi-card.card-rupa {
+      --theme-color: #34d399;
+      --accent-grad: linear-gradient(90deg, #059669, #34d399, #059669);
+      --accent-glow: rgba(16, 185, 129, 0.4);
+      --hover-border: rgba(16, 185, 129, 0.55);
+    }
+    #summaryCards .kpi-card.card-cash {
+      --theme-color: #fbbf24;
+      --accent-grad: linear-gradient(90deg, #d97706, #fbbf24, #d97706);
+      --accent-glow: rgba(251, 191, 36, 0.4);
+      --hover-border: rgba(251, 191, 36, 0.55);
+    }
+    #detailSummary .kpi-card.card-grand,
+    #summaryCards .kpi-card.card-grand {
+      --theme-color: #818cf8;
+      --accent-grad: linear-gradient(90deg, #2563eb, #2dd4bf, #6366f1);
+      --accent-glow: rgba(45, 212, 191, 0.4);
+      --hover-border: rgba(99, 102, 241, 0.55);
+    }
+    html[data-theme="light"] #detailSummary .kpi-card.card-oil,
+    html[data-theme="light"] #summaryCards .kpi-card.card-oil { --theme-color: #0284c7; --accent-glow: rgba(56, 189, 248, 0.35); }
+    html[data-theme="light"] #detailSummary .kpi-card.card-rupa,
+    html[data-theme="light"] #summaryCards .kpi-card.card-rupa { --theme-color: #059669; --accent-glow: rgba(16, 185, 129, 0.3); }
+    html[data-theme="light"] #summaryCards .kpi-card.card-cash { --theme-color: #d97706; --accent-glow: rgba(251, 191, 36, 0.3); }
+    html[data-theme="light"] #detailSummary .kpi-card.card-grand,
+    html[data-theme="light"] #summaryCards .kpi-card.card-grand { --theme-color: #4f46e5; --accent-glow: rgba(45, 212, 191, 0.3); }
+
+    #detailSummary .kpi-card:hover,
+    #summaryCards .kpi-card:hover {
+      border-color: var(--hover-border);
+      box-shadow: 0 10px 24px -6px var(--accent-glow);
+      transform: translateY(-1px);
+    }
+    #detailSummary .kpi-card:hover::before,
+    #summaryCards .kpi-card:hover::before {
+      height: 4px;
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+    #detailSummary .kpi-card:hover .kpi-label,
+    #summaryCards .kpi-card:hover .kpi-label { color: var(--theme-color); }
+
+    #detailSummary .kpi-top,
+    #summaryCards .kpi-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+    #detailSummary .kpi-label,
+    #summaryCards .kpi-label {
+      font-size: 0.68rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      white-space: nowrap;
+      transition: color 0.2s ease;
+    }
+    #detailSummary .kpi-value,
+    #summaryCards .kpi-value {
+      font-family: 'JetBrains Mono', 'Consolas', 'Segoe UI', monospace;
+      font-size: 1.05rem;
+      font-weight: 400;
+      color: var(--text);
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    #detailSummary .kpi-bottom,
+    #summaryCards .kpi-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 6px;
+      gap: 10px;
+    }
+    #detailSummary .kpi-sub,
+    #summaryCards .kpi-sub {
+      font-size: 0.72rem;
+      font-weight: 400;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      min-width: 0;
+      overflow: hidden;
+    }
+    #detailSummary .kpi-sub .sub-val,
+    #summaryCards .kpi-sub .sub-val { color: var(--text); font-weight: 400; }
+    #detailSummary .kpi-sub .sep,
+    #summaryCards .kpi-sub .sep { color: var(--border); font-weight: 400; opacity: 0.7; }
+
+    #detailSummary .dot,
+    #summaryCards .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    #detailSummary .dot-cyan,
+    #summaryCards .dot-cyan {
+      background: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22), 0 0 8px rgba(56, 189, 248, 0.55);
+    }
+    #detailSummary .dot-emerald,
+    #summaryCards .dot-emerald {
+      background: #34d399;
+      box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.22), 0 0 8px rgba(52, 211, 153, 0.5);
+    }
+    #summaryCards .dot-amber {
+      background: #fbbf24;
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.22), 0 0 8px rgba(251, 191, 36, 0.5);
+    }
+    #detailSummary .dot-violet,
+    #summaryCards .dot-violet {
+      background: #818cf8;
+      box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.22), 0 0 8px rgba(129, 140, 248, 0.5);
+    }
+    html[data-theme="light"] #detailSummary .dot-cyan,
+    html[data-theme="light"] #summaryCards .dot-cyan { background: #0284c7; }
+    html[data-theme="light"] #detailSummary .dot-emerald,
+    html[data-theme="light"] #summaryCards .dot-emerald { background: #059669; }
+    html[data-theme="light"] #summaryCards .dot-amber { background: #d97706; }
+    html[data-theme="light"] #detailSummary .dot-violet,
+    html[data-theme="light"] #summaryCards .dot-violet { background: #4f46e5; }
+
+    #detailSummary .micro-bar,
+    #summaryCards .micro-bar {
+      height: 4px;
+      flex: 1;
+      max-width: 85px;
+      background: rgba(148, 163, 184, 0.18);
+      border-radius: 99px;
+      overflow: hidden;
+      display: flex;
+      flex-shrink: 0;
+    }
+    html[data-theme="light"] #detailSummary .micro-bar,
+    html[data-theme="light"] #summaryCards .micro-bar {
+      background: rgba(15, 23, 42, 0.08);
+    }
+    #detailSummary .micro-fill-a,
+    #summaryCards .micro-fill-a {
+      background: linear-gradient(90deg, #2563eb, #38bdf8);
+      height: 100%;
+    }
+    #detailSummary .micro-fill-b,
+    #summaryCards .micro-fill-b {
+      background: linear-gradient(90deg, #059669, #34d399);
+      height: 100%;
+    }
+    #summaryCards .micro-fill-cash {
+      background: linear-gradient(90deg, #d97706, #fbbf24);
+      height: 100%;
+    }
+
+    @media (max-width: 900px) {
+      #summaryCards.cards { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 700px) {
+      #detailSummary.cards,
+      #summaryCards.cards {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      #detailSummary .kpi-value,
+      #summaryCards .kpi-value { font-size: 0.95rem; }
+      #detailSummary .micro-bar,
+      #summaryCards .micro-bar { max-width: 70px; }
+    }
   </style>
   <script>
     (function () {
@@ -1774,26 +1977,82 @@ function toggleMenu(e) {
 
       document.getElementById('dayCount').textContent = days.length + ' hari aktif';
 
+      const pctCashM = totalMinyak ? (s.mc / totalMinyak * 100) : 0;
+      const pctTfM   = totalMinyak ? (s.mt / totalMinyak * 100) : 0;
+      const pctCashR = totalRupa ? (s.rc / totalRupa * 100) : 0;
+      const pctTfR   = totalRupa ? (s.rt / totalRupa * 100) : 0;
+      const pctMin   = grand ? (totalMinyak / grand * 100) : 0;
+      const pctRupa  = grand ? (totalRupa / grand * 100) : 0;
+      const pctCashG = grand ? (totalCash / grand * 100) : 0;
       document.getElementById('summaryCards').innerHTML = `
-        <div class="card minyak">
-          <div class="card-label">Total Minyak</div>
-          <div class="card-value">Rp ${fmt(totalMinyak)}</div>
-          <div class="card-sub">Cash ${fmt(s.mc)} · TF ${fmt(s.mt)}</div>
+        <div class="kpi-card card-oil">
+          <div class="kpi-top">
+            <span class="kpi-label">TOTAL MINYAK</span>
+            <span class="kpi-value">Rp ${fmt(totalMinyak)}</span>
+          </div>
+          <div class="kpi-bottom">
+            <div class="kpi-sub">
+              <span class="dot dot-cyan"></span>
+              <span>Cash <span class="sub-val">${fmt(s.mc)}</span></span>
+              <span class="sep">·</span>
+              <span>TF <span class="sub-val">${fmt(s.mt)}</span></span>
+            </div>
+            <div class="micro-bar" title="Cash ${pctCashM.toFixed(1)}% · TF ${pctTfM.toFixed(1)}%">
+              <div class="micro-fill-a" style="width:${pctCashM.toFixed(1)}%"></div>
+              <div class="micro-fill-b" style="width:${pctTfM.toFixed(1)}%"></div>
+            </div>
+          </div>
         </div>
-        <div class="card rupa">
-          <div class="card-label">Total Rupa-rupa</div>
-          <div class="card-value">Rp ${fmt(totalRupa)}</div>
-          <div class="card-sub">Cash ${fmt(s.rc)} · TF ${fmt(s.rt)}</div>
+        <div class="kpi-card card-rupa">
+          <div class="kpi-top">
+            <span class="kpi-label">TOTAL RUPA-RUPA</span>
+            <span class="kpi-value">Rp ${fmt(totalRupa)}</span>
+          </div>
+          <div class="kpi-bottom">
+            <div class="kpi-sub">
+              <span class="dot dot-emerald"></span>
+              <span>Cash <span class="sub-val">${fmt(s.rc)}</span></span>
+              <span class="sep">·</span>
+              <span>TF <span class="sub-val">${fmt(s.rt)}</span></span>
+            </div>
+            <div class="micro-bar" title="Cash ${pctCashR.toFixed(1)}% · TF ${pctTfR.toFixed(1)}%">
+              <div class="micro-fill-a" style="width:${pctCashR.toFixed(1)}%"></div>
+              <div class="micro-fill-b" style="width:${pctTfR.toFixed(1)}%"></div>
+            </div>
+          </div>
         </div>
-        <div class="card cash">
-          <div class="card-label">Total Cash</div>
-          <div class="card-value">Rp ${fmt(totalCash)}</div>
-          <div class="card-sub">Minyak + Rupa (tunai)</div>
+        <div class="kpi-card card-cash">
+          <div class="kpi-top">
+            <span class="kpi-label">TOTAL CASH</span>
+            <span class="kpi-value">Rp ${fmt(totalCash)}</span>
+          </div>
+          <div class="kpi-bottom">
+            <div class="kpi-sub">
+              <span class="dot dot-amber"></span>
+              <span>Minyak + Rupa (tunai)</span>
+            </div>
+            <div class="micro-bar" title="Cash ${pctCashG.toFixed(1)}% dari Grand Total">
+              <div class="micro-fill-cash" style="width:${pctCashG.toFixed(1)}%"></div>
+            </div>
+          </div>
         </div>
-        <div class="card total">
-          <div class="card-label">Grand Total</div>
-          <div class="card-value">Rp ${fmt(grand)}</div>
-          <div class="card-sub">Minyak ${grand ? (totalMinyak/grand*100).toFixed(1) : 0}% · Rupa ${grand ? (totalRupa/grand*100).toFixed(1) : 0}%</div>
+        <div class="kpi-card card-grand">
+          <div class="kpi-top">
+            <span class="kpi-label">GRAND TOTAL</span>
+            <span class="kpi-value">Rp ${fmt(grand)}</span>
+          </div>
+          <div class="kpi-bottom">
+            <div class="kpi-sub">
+              <span class="dot dot-violet"></span>
+              <span>Minyak <span class="sub-val">${pctMin.toFixed(1)}%</span></span>
+              <span class="sep">·</span>
+              <span>Rupa <span class="sub-val">${pctRupa.toFixed(1)}%</span></span>
+            </div>
+            <div class="micro-bar" title="Minyak ${pctMin.toFixed(1)}% · Rupa ${pctRupa.toFixed(1)}%">
+              <div class="micro-fill-a" style="width:${pctMin.toFixed(1)}%"></div>
+              <div class="micro-fill-b" style="width:${pctRupa.toFixed(1)}%"></div>
+            </div>
+          </div>
         </div>
       `;
 
@@ -1981,13 +2240,67 @@ function toggleMenu(e) {
       const allDays = store[key].days || [];
       if (sumBox) {
         const ss = sumDays(allDays), sm = ss.mc + ss.mt, sr = ss.rc + ss.rt, sg = sm + sr;
+        const pctCashM = sm ? (ss.mc / sm * 100) : 0;
+        const pctTfM   = sm ? (ss.mt / sm * 100) : 0;
+        const pctCashR = sr ? (ss.rc / sr * 100) : 0;
+        const pctTfR   = sr ? (ss.rt / sr * 100) : 0;
+        const pctMin   = sg ? (sm / sg * 100) : 0;
+        const pctRupa  = sg ? (sr / sg * 100) : 0;
         sumBox.innerHTML = `
-          <div class="card minyak"><div class="card-label">Total Minyak</div><div class="card-value">Rp ${fmt(sm)}</div>
-            <div class="card-sub">Cash ${fmt(ss.mc)} · TF ${fmt(ss.mt)}</div></div>
-          <div class="card rupa"><div class="card-label">Total Rupa-rupa</div><div class="card-value">Rp ${fmt(sr)}</div>
-            <div class="card-sub">Cash ${fmt(ss.rc)} · TF ${fmt(ss.rt)}</div></div>
-          <div class="card total"><div class="card-label">Grand Total ${esc(store[key].label || '')}</div><div class="card-value">Rp ${fmt(sg)}</div>
-            <div class="card-sub">Minyak ${sg ? (sm/sg*100).toFixed(1) : 0}% · Rupa ${sg ? (sr/sg*100).toFixed(1) : 0}%</div></div>`;
+          <div class="kpi-card card-oil">
+            <div class="kpi-top">
+              <span class="kpi-label">TOTAL MINYAK</span>
+              <span class="kpi-value">Rp ${fmt(sm)}</span>
+            </div>
+            <div class="kpi-bottom">
+              <div class="kpi-sub">
+                <span class="dot dot-cyan"></span>
+                <span>Cash <span class="sub-val">${fmt(ss.mc)}</span></span>
+                <span class="sep">·</span>
+                <span>TF <span class="sub-val">${fmt(ss.mt)}</span></span>
+              </div>
+              <div class="micro-bar" title="Cash ${pctCashM.toFixed(1)}% · TF ${pctTfM.toFixed(1)}%">
+                <div class="micro-fill-a" style="width:${pctCashM.toFixed(1)}%"></div>
+                <div class="micro-fill-b" style="width:${pctTfM.toFixed(1)}%"></div>
+              </div>
+            </div>
+          </div>
+          <div class="kpi-card card-rupa">
+            <div class="kpi-top">
+              <span class="kpi-label">TOTAL RUPA-RUPA</span>
+              <span class="kpi-value">Rp ${fmt(sr)}</span>
+            </div>
+            <div class="kpi-bottom">
+              <div class="kpi-sub">
+                <span class="dot dot-emerald"></span>
+                <span>Cash <span class="sub-val">${fmt(ss.rc)}</span></span>
+                <span class="sep">·</span>
+                <span>TF <span class="sub-val">${fmt(ss.rt)}</span></span>
+              </div>
+              <div class="micro-bar" title="Cash ${pctCashR.toFixed(1)}% · TF ${pctTfR.toFixed(1)}%">
+                <div class="micro-fill-a" style="width:${pctCashR.toFixed(1)}%"></div>
+                <div class="micro-fill-b" style="width:${pctTfR.toFixed(1)}%"></div>
+              </div>
+            </div>
+          </div>
+          <div class="kpi-card card-grand">
+            <div class="kpi-top">
+              <span class="kpi-label">GRAND TOTAL ${esc((store[key].label || '').toUpperCase())}</span>
+              <span class="kpi-value">Rp ${fmt(sg)}</span>
+            </div>
+            <div class="kpi-bottom">
+              <div class="kpi-sub">
+                <span class="dot dot-violet"></span>
+                <span>Minyak <span class="sub-val">${pctMin.toFixed(1)}%</span></span>
+                <span class="sep">·</span>
+                <span>Rupa <span class="sub-val">${pctRupa.toFixed(1)}%</span></span>
+              </div>
+              <div class="micro-bar" title="Minyak ${pctMin.toFixed(1)}% · Rupa ${pctRupa.toFixed(1)}%">
+                <div class="micro-fill-a" style="width:${pctMin.toFixed(1)}%"></div>
+                <div class="micro-fill-b" style="width:${pctRupa.toFixed(1)}%"></div>
+              </div>
+            </div>
+          </div>`;
       }
       let days = allDays;
       if (q) days = days.filter(d => d.tgl.toLowerCase().includes(q));
