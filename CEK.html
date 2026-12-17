@@ -818,34 +818,32 @@ function openModal(i) {
 async function goUM(r, ui) {
   const u = r && r.um && r.um.slice().sort((a, b) => (a.tanggal_laporan_str || '').localeCompare(b.tanggal_laporan_str || ''))[ui || 0];
   if (!u) return;
-  const tab = u.section === 'PIUTANG' ? 'piutang' : 'dropping', Tab = tab === 'piutang' ? 'Piutang' : 'Dropping';
-  const key = String(u.no_faktur || r.faktur || '');
+  const key = String(u.no_faktur || r.faktur || '').trim();
+  const ds = String(u.tanggal_laporan_str || '');                       /* YYYY-MM-DD */
+  /* Tujuan: tab "Rincian Harian" di UM, langsung ke baris uang masuk ini (disorot) lewat umGoto() milik UM — sama seperti tombol di tab CARI */
+  const target = {
+    mk: u._mk || ds.slice(0, 7), faktur: key, toko: String(u.nama_toko || '').trim(),
+    tgl: ds.length >= 10 ? ds.slice(8, 10) + '-' + ds.slice(5, 7) : '',   /* format DD-MM seperti di UM */
+    sec: u.section === 'PIUTANG' ? 'PIUTANG' : 'DROPPING', tag: Number(u.tagihan) || 0
+  };
   try {
     const P = window.parent;
     const nav = [...P.document.querySelectorAll('button,a')].find(b => (b.textContent || '').trim() === 'UM');
     if (nav) nav.click();
     try { if (P.ensureFrame) await P.ensureFrame('uangmasuk'); } catch (e) {}
-    /* cari iframe UM (id kosong di halaman induk, jadi dikenali dari src UM.html); tunggu sampai dokumennya siap (maks ~10 detik) */
     const frUM = () => { const fr = [...P.document.querySelectorAll('iframe')]; return fr.find(x => x.id === 'frame-uangmasuk') || fr.find(x => /(^|[\/_-])UM\.html/i.test(x.getAttribute('src') || x.src || '')) || fr.find(x => /uangmasuk/i.test(x.id || '')); };
     const diag = () => { const f = frUM(); let d = f ? 'frame ada' : 'frame tidak ada'; try { const cw = f.contentWindow; d += ', readyState=' + cw.document.readyState + ', switchTab=' + typeof cw.switchTab + ', kolom cari=' + !!cw.document.getElementById('search' + Tab) + ', url=' + cw.location.href; } catch (e) { d += ', akses: ' + e.message; } return d; };
-    const ready = () => { try { const cw = frUM().contentWindow; return cw.document.readyState === 'complete' && cw.document.getElementById('search' + Tab) ? cw : null; } catch (e) { return null; } };
+    /* tunggu dokumen UM siap, fungsi umGoto ada, dan data bulan tujuan sudah termuat di UM (maks ~10 detik) */
+    const ready = () => { try { const cw = frUM().contentWindow; if (cw.document.readyState !== 'complete' || typeof cw.umGoto !== 'function') return null;
+      return cw.eval('typeof store !== "undefined" && !!store[' + JSON.stringify(target.mk) + ']') ? cw : null; } catch (e) { return null; } };
     let w = ready();
     for (let n = 0; !w && n < 100; n++) { await sleep(100); w = ready(); }
+    if (!w) { try { const cw = frUM().contentWindow; if (typeof cw.umGoto === 'function') w = cw; } catch (e) {} }   /* bulan tak dikenal: umGoto akan jatuh ke pencarian faktur di Rincian Harian */
     if (!w) throw new Error(diag());
-    if (typeof w.switchTab === 'function') await w.switchTab(tab);
-    else { const tb = w.document.querySelector('.tab[data-tab="' + tab + '"]'); if (!tb) throw new Error('tombol tab UM tidak ada; ' + diag()); tb.click(); await sleep(300); }
-    const ym = String(u.tanggal_laporan_str || '').slice(0, 7), sel = w.document.getElementById(tab + 'Month');
-    /* daftar bulan di UM terisi belakangan (dari penyimpanan) -> tunggu sampai bulan yang dicari ada, maks ~8 detik */
-    for (let n = 0; sel && ym && n < 80 && ![...sel.options].some(o => o.value === ym); n++) await sleep(100);
-    if (sel && ym && [...sel.options].some(o => o.value === ym)) { sel.value = ym; try { await w.ensureMonthLoaded(ym); } catch (e) {} sel.dispatchEvent(new Event('change', { bubbles: true })); await sleep(300); }
-    const ds = w.document.getElementById(tab + 'Date'); if (ds) ds.value = 'all';
-    try { w.eval('pagState.' + tab + '.page = 1'); } catch (e) {}
-    const inp = w.document.getElementById('search' + Tab);
-    inp.value = key; inp.dispatchEvent(new Event('input', { bubbles: true }));
-    setTimeout(() => { try { w['render' + Tab + 'Tab'](); } catch (e) {} }, 400);
+    w.umGoto(target);
   } catch (e) {
     try { navigator.clipboard.writeText(key); } catch (x) {}
-    alert('Tidak bisa membuka tab UM otomatis (' + e.message + ').\nNo Faktur ' + key + ' disalin — buka tab UM › ' + (tab === 'piutang' ? 'Piutang Tempo' : 'Cash Dropping') + ' lalu cari.');
+    alert('Tidak bisa membuka tab UM otomatis (' + e.message + ').\nNo Faktur ' + key + ' disalin — buka tab UM › Rincian Harian lalu cari.');
   }
 }
 function closeModal() { $('ov').classList.remove('show'); cur = null; }
