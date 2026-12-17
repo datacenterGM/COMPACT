@@ -122,6 +122,7 @@
   .mb label { display:block; font-weight:600; margin-bottom:.25rem; }
   .mb textarea { width:100%; min-height:78px; resize:vertical; padding:.45rem .55rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text); font:inherit; outline:none; }
   .mb textarea:focus { border-color:var(--pj); }
+  .mb textarea.need { border-color:#dc2626; box-shadow:0 0 0 3px rgba(220,38,38,.2); }
   .sh { padding:.3rem .6rem; color:#fff; font-weight:700; font-size:.78rem; letter-spacing:.04em; border-radius:6px 6px 0 0; }
   .sh.pj { background:var(--pj); } .sh.um { background:var(--um); } .sh.an { background:#b45309; }
   .sbox { border:1px solid var(--border); border-top:0; border-radius:0 0 6px 6px; padding:.6rem .7rem; margin-bottom:.8rem; }
@@ -1135,7 +1136,7 @@ function openDetail(e) {
         '<div class="chip"><span>Selisih</span><b>' + (Math.abs(diff) < 1 ? 'Rp 0' : (diff > 0 ? '+' : '−') + R(Math.abs(diff))) + '</b></div>' +
           '<div class="stsys"><span class="stlbl">Status sistem:</span><b class="stval">' + pe(status) + '</b></div></div>' + rvInfo +
         '<ul class="al">' + A.map(x => '<li class="' + x[0] + (x[2] ? ' clk' : '') + '"' + (x[2] ? ' data-act="goum" data-no="' + pe(x[2]) + '" title="Klik untuk buka data Uang Masuk di tab UM"' : '') + '>' + (x[0] === 'w' ? '⚠ ' : x[0] === 'o' ? '✔ ' : 'ℹ ') + x[1] + (x[2] ? ' <b class="clkhint">🔎 Klik untuk buka di UM ↗</b>' : '') + '</li>').join('') + '</ul></div>' +
-      '<label for="mNote">Catatan (mis. hasil cek nota asli)</label><textarea id="mNote" placeholder="Contoh: Cek nota asli — lunas. No. faktur 26/10 di UM salah ketik, seharusnya …">' + pe(rv && rv.note ? rv.note : '') + '</textarea>' +
+      '<label for="mNote">Catatan <span style="color:#dc2626">*</span> <span style="font-weight:400">(wajib diisi untuk ✔ Sudah dicek &amp; Lunas — mis. hasil cek nota asli)</span></label><textarea id="mNote" placeholder="Contoh: Cek nota asli — lunas. No. faktur 26/10 di UM salah ketik, seharusnya …">' + pe(rv && rv.note ? rv.note : '') + '</textarea>' +
     '</div>' +
     '<div class="mf">' +
       '<button type="button" class="btn btn-g" data-act="close">Tutup</button>' +
@@ -1250,6 +1251,11 @@ async function payAct(act) {
 function reviewAct(act) {
   const e = mdItem; if (!e || !e.k) return;
   const note = $('mNote').value.trim(), old = reviews[e.k] || {};
+  if (act === 'ok' && note.length < 3) {
+    const t = $('mNote'); t.classList.add('need'); t.focus();
+    toast('Catatan wajib diisi dulu (mis. hasil cek nota asli) sebelum ✔ Sudah dicek & Lunas');
+    return;
+  }
   if (act === 'ok') reviews[e.k] = { st: 'lunas', note, at: Date.now(), ut: Date.now(), sig: e.sig, no: e.no, cust: e.cust };
   else if (act === 'note') { if (!note && !old.st) { toast('Catatan masih kosong'); return; } reviews[e.k] = Object.assign({}, old, { note, st: old.st || 'note', at: old.at || Date.now(), ut: Date.now(), no: e.no, cust: e.cust }); if (!note && old.st === 'note') delete reviews[e.k]; }
   else if (act === 'unmark') reviews[e.k] = Object.assign({}, old, { st: 'note', note, ut: Date.now(), no: e.no, cust: e.cust });
@@ -1259,6 +1265,7 @@ function reviewAct(act) {
   const top = $('wrap').scrollTop; render(); $('wrap').scrollTop = top;
   toast(act === 'ok' ? 'Ditandai sudah dicek & lunas' : act === 'unmark' ? 'Tanda dicek dibatalkan' : 'Catatan disimpan');
 }
+$('mdl').addEventListener('input', ev => { if (ev.target.id === 'mNote' && ev.target.value.trim().length >= 3) ev.target.classList.remove('need'); });
 $('mdl').addEventListener('click', ev => {
   if (ev.target === $('mdl')) return closeDetail();
   const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
