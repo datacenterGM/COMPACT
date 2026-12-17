@@ -1013,8 +1013,11 @@ function render() {
   if ((T || ALL) && cekUM && cekUM.moved && cekUM.moved.length) infoUM += ' · Nomor UM salah ketik, dipindah otomatis ke faktur toko yang benar: <b>' + cekUM.moved.length + '</b>';
   if (nDicek) infoUM += ' · Sudah dicek &amp; lunas: <b>' + nDicek.toLocaleString('id-ID') + '</b>';
   if (nSel) infoUM += ' · <span style="color:#b45309">Selisih Total PJ − Terbayar: <b>' + (sSel < 0 ? '−' : '') + R(Math.abs(sSel)) + '</b></span> (<a href="#" data-selisih style="color:#2563eb;text-decoration:underline">' + nSel.toLocaleString('id-ID') + ' faktur</a>' + ')';
-  if ($('fStat').value === 'PIUTANG' && cekUM) infoUM += '<br><span style="font-size:.9rem">Belum bayar (<b>' + P.nB.toLocaleString('id-ID') + '</b> faktur): <b>' + R(P.sB) + '</b> + Sisa titip (<b>' + P.nT.toLocaleString('id-ID') + '</b> faktur): <b>' + R(P.sT) + '</b> + Kurang bayar / Rp 0 (<b>' + P.nK.toLocaleString('id-ID') + '</b> faktur): <b>' + R(P.sK) + '</b> = <b style="color:#d97706">TOTAL PIUTANG ' + R(P.s) + '</b></span>';
   info.innerHTML = 'Faktur: <b>' + list.length.toLocaleString('id-ID') + '</b> · Total PJ: <b>' + R(sPJ) + '</b>' + infoUM;
+  if ($('fStat').value === 'PIUTANG' && cekUM) {
+    const lengkap = info.innerHTML;
+    info.innerHTML = '<span style="font-size:.9rem">Belum bayar (<b>' + P.nB.toLocaleString('id-ID') + '</b> faktur): <b>' + R(P.sB) + '</b> + Sisa titip (<b>' + P.nT.toLocaleString('id-ID') + '</b> faktur): <b>' + R(P.sT) + '</b> + Kurang bayar / Rp 0 (<b>' + P.nK.toLocaleString('id-ID') + '</b> faktur): <b>' + R(P.sK) + '</b> = <b style="color:#d97706">TOTAL PIUTANG ' + R(P.s) + '</b></span> · <a href="#" data-ket style="color:#2563eb;text-decoration:underline">Ket Lengkap</a><div data-ketbox style="display:none;margin-top:4px">' + lengkap + '</div>';
+  }
 
   if (!list.length) {
     wrap.innerHTML = '<div class="msg">Tidak ada faktur pada filter ini.</div>';
@@ -1327,6 +1330,13 @@ $('fPay').addEventListener('change', () => { syncBasis(); refilter(); });
 $('fBasis').addEventListener('change', () => { populateSales(); refilter(); });
 ['fProd', 'fStat'].forEach(id => $(id).addEventListener('change', refilter));
 $('info').addEventListener('click', e => {
+  if (e.target.closest('[data-ket]')) {
+    e.preventDefault();
+    const box = $('info').querySelector('[data-ketbox]'), buka = box.style.display === 'none';
+    box.style.display = buka ? '' : 'none';
+    e.target.closest('[data-ket]').textContent = buka ? 'Tutup Ket' : 'Ket Lengkap';
+    return;
+  }
   if (!e.target.closest('[data-selisih]')) return;
   e.preventDefault(); $('fStat').value = 'SELISIH'; refilter();
 });
