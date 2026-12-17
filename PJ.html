@@ -223,10 +223,10 @@
     /* ===== CARD TOTAL PENJUALAN ===== */
     .kpi-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
     .kpi { background: var(--card); border: 1px solid var(--border); border-left: 3px solid #1b5e20;
-      border-radius: 6px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .kpi .kl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; font-weight: 600; }
-    .kpi .kv { font-size: 15px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .kpi .ks { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      border-radius: 6px; padding: 5px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 0; align-items: baseline; min-width: 0; }
+    .kpi .kl { font-size: 11px; line-height: 1.35; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi .kv { font-size: 15px; line-height: 1.35; font-weight: 700; color: var(--text); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi .ks { grid-column: 1 / -1; font-size: 11px; line-height: 1.35; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .kpi.k-faktur { border-left-color: #1f3b73; } .kpi.k-faktur .kv { color: #1f3b73; }
     .kpi.k-jual { border-left-color: #2e7d32; } .kpi.k-jual .kv { color: #2e7d32; }
     .kpi.k-modal { border-left-color: #ef6c00; } .kpi.k-modal .kv { color: #ef6c00; }
@@ -587,12 +587,6 @@
       <div class="tabs" id="tabs">
         <select class="tab-sel" id="tabSel" title="Pilih tampilan"></select>
         <button class="tab active" data-tab="lengkap">Data Lengkap</button>
-        <button class="tab" data-tab="cash_all">Penjualan Cash</button>
-        <button class="tab" data-tab="tempo_all">Penjualan Tempo</button>
-        <button class="tab" data-tab="cash_fitri">Cash • Minyak Fitri</button>
-        <button class="tab" data-tab="cash_rupa">Cash • Rupa-Rupa</button>
-        <button class="tab" data-tab="tempo_fitri">Tempo • Minyak Fitri</button>
-        <button class="tab" data-tab="tempo_rupa">Tempo • Rupa-Rupa</button>
         <button class="tab" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
         <button class="tab" data-tab="cek">🔎 Cek Cash Dropping <span class="tab-n" id="cekN"></span></button>
       </div>
@@ -692,30 +686,6 @@
         </div>
         <div class="table-wrapper"><div id="table-lengkap"></div></div>
         <div class="pagination" id="page-lengkap"></div>
-      </div>
-      <div class="tab-content" id="tab-cash_all">
-        <div class="table-wrapper"><div id="table-cash_all"></div></div>
-        <div class="pagination" id="page-cash_all"></div>
-      </div>
-      <div class="tab-content" id="tab-tempo_all">
-        <div class="table-wrapper"><div id="table-tempo_all"></div></div>
-        <div class="pagination" id="page-tempo_all"></div>
-      </div>
-      <div class="tab-content" id="tab-cash_fitri">
-        <div class="table-wrapper"><div id="table-cash_fitri"></div></div>
-        <div class="pagination" id="page-cash_fitri"></div>
-      </div>
-      <div class="tab-content" id="tab-cash_rupa">
-        <div class="table-wrapper"><div id="table-cash_rupa"></div></div>
-        <div class="pagination" id="page-cash_rupa"></div>
-      </div>
-      <div class="tab-content" id="tab-tempo_fitri">
-        <div class="table-wrapper"><div id="table-tempo_fitri"></div></div>
-        <div class="pagination" id="page-tempo_fitri"></div>
-      </div>
-      <div class="tab-content" id="tab-tempo_rupa">
-        <div class="table-wrapper"><div id="table-tempo_rupa"></div></div>
-        <div class="pagination" id="page-tempo_rupa"></div>
       </div>
 
       <div class="tab-content" id="tab-cek">
@@ -844,12 +814,6 @@
 
     const tabState = {
       lengkap:     { data: [], filtered: [], page: 1, search: '' },
-      cash_all:    { data: [], filtered: [], page: 1, search: '' },
-      tempo_all:   { data: [], filtered: [], page: 1, search: '' },
-      cash_fitri:  { data: [], filtered: [], page: 1, search: '' },
-      cash_rupa:   { data: [], filtered: [], page: 1, search: '' },
-      tempo_fitri: { data: [], filtered: [], page: 1, search: '' },
-      tempo_rupa:  { data: [], filtered: [], page: 1, search: '' },
       batal:       { data: [], filtered: [], page: 1, search: '' },
       cek:         { data: [], filtered: [], page: 1, search: '' },
     };
@@ -1383,17 +1347,8 @@
 
       computeMix();
 
-      const MNYK = r => MINYAK_RE.test(String(r.Produk || ''));
-      const CASH = r => isCash(r);
-      const TMPO = r => isTempo(r);
 
       tabState.lengkap.data     = allData;
-      tabState.cash_all.data    = allData.filter(r => CASH(r));
-      tabState.tempo_all.data   = allData.filter(r => TMPO(r));
-      tabState.cash_fitri.data  = allData.filter(r => CASH(r) && MNYK(r));
-      tabState.cash_rupa.data   = allData.filter(r => CASH(r) && !MNYK(r));
-      tabState.tempo_fitri.data = allData.filter(r => TMPO(r) && MNYK(r));
-      tabState.tempo_rupa.data  = allData.filter(r => TMPO(r) && !MNYK(r));
 
       for (const key of Object.keys(tabState)) {
         tabState[key].filtered = tabState[key].data;
@@ -1628,7 +1583,7 @@
           sM += t - (Number(r['Harga Beli']) || 0) * (Number(r.Jumlah) || 0);
           if (!k || st.firstIdx.get(k) === i) sF += k ? (invTotals.get(k) || 0) : t;
         }
-        const noJml = (key === 'lengkap' && !tipisOn) || key === 'cash_rupa' || key === 'tempo_rupa' || sU.size > 1;
+        const noJml = (key === 'lengkap' && !tipisOn) || sU.size > 1;
         const sP = sT ? ((sM / sT) * 100).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '';
         html += '<tfoot><tr class="tfoot-total"><td colspan="3" style="text-align:left">TOTAL (' + sN.toLocaleString('id-ID') + ' baris item, semua halaman)</td>' +
           '<td class="center">' + (noJml ? '' : [...sU.values()].map(v => formatNum(v)).join('<br>')) + '</td>' +
