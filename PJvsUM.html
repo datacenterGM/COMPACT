@@ -205,6 +205,7 @@
     <option value="BELUM">Belum ada di Uang Masuk</option>
     <option value="CEK">Perlu dicek (nomor / nominal beda / Rp 0)</option>
     <option value="CICIL">Titip / 2× titip (Tempo)</option>
+    <option value="PIUTANG">Semua piutang (Belum ada uang masuk + Titip)</option>
     <option value="DICEKOK">Sudah dicek &amp; lunas</option>
     <option value="SELISIH">Ada selisih (belum dicek &amp; belum dijelaskan, tanpa titip)</option>
   </select>
@@ -935,6 +936,7 @@ function computeList() {
   else if (stat === 'BELUM') list = list.filter(e => e.flag === 'belum' || e.flag === 'laporan' || e.flag === 'tbelum');
   else if (stat === 'CEK') list = list.filter(e => e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident');
   else if (stat === 'CICIL') list = list.filter(e => e.flag === 'cicil');
+  else if (stat === 'PIUTANG') list = list.filter(e => ['belum', 'laporan', 'tbelum', 'cicil'].indexOf(e.flag) >= 0);
   else if (stat === 'DICEKOK') list = list.filter(e => e.flag === 'dicek');
   else if (stat === 'SELISIH') list = list.filter(e => Math.abs(realDiff(e)) > 1);
   if (q) {
@@ -947,11 +949,22 @@ function computeList() {
     });
   }
   /* Daftar yang belum lunas (Belum ada di UM / Titip): urut OD terbesar = faktur terlama di paling atas */
-  if (stat === 'BELUM' || stat === 'CICIL') list = list.slice().sort((x, y) => {
+  if (stat === 'BELUM' || stat === 'CICIL' || stat === 'PIUTANG') list = list.slice().sort((x, y) => {
     if (x.tk !== y.tk) return !x.tk ? 1 : !y.tk ? -1 : (x.tk < y.tk ? -1 : 1);
     return String(x.no).localeCompare(String(y.no));
   });
   return list;
+}
+
+/* Total piutang: faktur belum ada uang masuk (seluruh nilai faktur) + sisa faktur titip */
+function piutangSum(list) {
+  const p = { nB: 0, sB: 0, nT: 0, sT: 0 };
+  list.forEach(e => {
+    if (e.flag === 'belum' || e.flag === 'laporan' || e.flag === 'tbelum') { p.nB++; p.sB += e.tot; }
+    else if (e.flag === 'cicil') { p.nT++; p.sT += e.sisa || 0; }
+  });
+  p.n = p.nB + p.nT; p.s = p.sB + p.sT;
+  return p;
 }
 
 /* ===================== TAMPILAN ===================== */
@@ -974,6 +987,7 @@ function render() {
   const T = $('fPay').value === 'TEMPO', ALL = $('fPay').value === 'ALL';
   let nCsh = 0, nTmp = 0;
   let sPJ = 0, sM = 0, sR = 0, sU = 0, sSisa = 0, nAda = 0, nBelum = 0, nCek = 0, nLunas = 0, nCicil = 0, nTB = 0, nDicek = 0, sSel = 0, nSel = 0, nSelHid = 0;
+  const P = piutangSum(list);
   list.forEach(e => {
     sPJ += e.tot;
     if (e.pay === 'TEMPO') nTmp++; else nCsh++;
@@ -998,6 +1012,7 @@ function render() {
   if ((T || ALL) && cekUM && cekUM.moved && cekUM.moved.length) infoUM += ' · Nomor UM salah ketik, dipindah otomatis ke faktur toko yang benar: <b>' + cekUM.moved.length + '</b>';
   if (nDicek) infoUM += ' · Sudah dicek &amp; lunas: <b>' + nDicek.toLocaleString('id-ID') + '</b>';
   if (nSel) infoUM += ' · <span style="color:#b45309">Selisih Total PJ − Terbayar: <b>' + (sSel < 0 ? '−' : '') + R(Math.abs(sSel)) + '</b></span> (<a href="#" data-selisih style="color:#2563eb;text-decoration:underline">' + nSel.toLocaleString('id-ID') + ' faktur</a>' + ')';
+  if ($('fStat').value === 'PIUTANG' && cekUM) infoUM += '<br><span style="font-size:.9rem">Belum bayar (<b>' + P.nB.toLocaleString('id-ID') + '</b> faktur): <b>' + R(P.sB) + '</b> + Sisa titip (<b>' + P.nT.toLocaleString('id-ID') + '</b> faktur): <b>' + R(P.sT) + '</b> = <b style="color:#d97706">TOTAL PIUTANG ' + R(P.s) + '</b></span>';
   info.innerHTML = 'Faktur: <b>' + list.length.toLocaleString('id-ID') + '</b> · Total PJ: <b>' + R(sPJ) + '</b>' + infoUM;
 
   if (!list.length) {
@@ -1052,7 +1067,7 @@ function render() {
   h += '</tbody><tfoot><tr><td colspan="3" style="text-align:left">TOTAL (' + list.length.toLocaleString('id-ID') + ' faktur, semua halaman)</td>' +
     '<td class="r">' + fmt(sPJ) + '</td><td colspan="4"></td><td class="gap"></td><td colspan="4"></td>' +
     '<td class="r">' + (cekUM ? fmt(sM) : '') + '</td><td class="r">' + (cekUM ? fmt(sR) : '') + '</td><td class="r">' + (cekUM ? fmt(sU) : '') + '</td>' +
-    (T ? '<td class="r">' + (cekUM ? fmt(sSisa) : '') + '</td><td></td>' : '<td></td><td></td>') + '</tr></tfoot></table>';
+    ($('fStat').value === 'PIUTANG' && cekUM ? '<td colspan="2" style="text-align:left">TOTAL PIUTANG: ' + R(P.s) + '</td>' : T ? '<td class="r">' + (cekUM ? fmt(sSisa) : '') + '</td><td></td>' : '<td></td><td></td>') + '</tr></tfoot></table>';
   wrap.innerHTML = h;
   renderPager(pages);
 }
@@ -1436,6 +1451,16 @@ function buildSubWorkbook(ExcelJS, c) {
     cell.alignment = { horizontal: ci === 1 ? 'left' : 'right', vertical: 'middle' };
     if (ci === 4 || ci >= 14) cell.numFmt = '#,##0';
   }
+  if (c.piutang && c.um) {
+    const P = piutangSum(c.list);
+    ws.addRow([]);
+    [['Belum bayar', P.nB, P.sB], ['Sisa titip', P.nT, P.sT], ['TOTAL PIUTANG', P.n, P.s]].forEach(x => {
+      const row = ws.addRow([x[0], '', x[1] + ' faktur', x[2]]);
+      ws.mergeCells(row.number, 1, row.number, 2);
+      [1, 3, 4].forEach(ci => { const cell = row.getCell(ci); cell.font = { bold: true, size: 11 }; cell.border = { top: thin('FF000000'), bottom: thin('FF000000'), left: thin('FF000000'), right: thin('FF000000') }; });
+      row.getCell(4).numFmt = '#,##0';
+    });
+  }
   ws.views = [{ state: 'frozen', ySplit: HR }];
   ws.pageSetup = {
     paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
@@ -1544,7 +1569,7 @@ function buildUMWorkbook(ExcelJS, c) {
       if ($('fStat').value !== 'ALL') fl.push($('fStat').selectedOptions[0].text);
       if (q) fl.push('Cari "' + q + '"');
       const wb = buildSubWorkbook(window.ExcelJS, {
-        name, list, um: (cekUM && cekCache) ? cekUM : null, isTmp: $('fPay').value === 'TEMPO', byPay: curBy, periode,
+        name, list, um: (cekUM && cekCache) ? cekUM : null, piutang: $('fStat').value === 'PIUTANG', isTmp: $('fPay').value === 'TEMPO', byPay: curBy, periode,
         filter: fl.length ? fl.join(', ') : 'Semua data', printed: new Date().toLocaleString('id-ID')
       });
       const buf = await wb.xlsx.writeBuffer();
