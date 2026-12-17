@@ -471,7 +471,7 @@ async function ccLoadAll() {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var tabEl = $('tab-cekcash'); if (!tabEl) return;
-  var LIM = 300, lim = LIM, umAll = [], byFk = null, byFkSrc = null, byFkLen = -1, recs = [], view = [], monTouched = false, loaded = false, arCash = new Set();
+  var umRaw = [], LIM = 300, lim = LIM, umAll = [], byFk = null, byFkSrc = null, byFkLen = -1, recs = [], view = [], monTouched = false, loaded = false, arCash = new Set();
   var LS_KEY = 'ccWasCash';
   var TOL = 1;
   /* Tanda "sudah dicek & lunas" dari tab PJvsUM (disimpan di localStorage browser yang sama) */
@@ -550,6 +550,7 @@ async function ccLoadAll() {
   }
   async function loadUM(force) {
     umAll = []; loaded = true; snapErr = '';
+    try { var um = await idbGetOne('um-fixv1', 'um-data', 'latest'); umRaw = um && Array.isArray(um.records) ? um.records : []; } catch (e) { umRaw = []; }
     try {
       if (!force) { var rec = await readSnap('cash'); if (rec && rec.snap && Array.isArray(rec.snap.rows)) { pjSnap = rec; return; } }
       var f = await getHub(), w = f.contentWindow;
@@ -611,11 +612,13 @@ async function ccLoadAll() {
     (sn.orph || []).forEach(function (o) {
       /* nominal dari PJvsUM kosong -> ambil langsung dari data Uang Masuk dengan no faktur yang sama */
       if (!(o.mny || o.rpa)) {
-        var m = 0, p = 0, key = String(o.no || '').trim().toUpperCase();
-        umAll.forEach(function (x) {
-          var it = x.it; if (!it || !key || String(it.fk || '').trim().toUpperCase() !== key) return;
-          m += (Number(it.mc) || 0) + (Number(it.mt) || 0); p += (Number(it.rc) || 0) + (Number(it.rt) || 0);
+        var m = 0, p = 0, t = 0, key = String(o.no || '').trim().toUpperCase();
+        umRaw.forEach(function (x) {
+          if (!key || String(x.no_faktur || '').trim().toUpperCase() !== key) return;
+          if (o.toko && x.nama_toko && String(x.nama_toko).trim().toUpperCase() !== String(o.toko).trim().toUpperCase()) return;
+          m += (Number(x.minyak_cash) || 0) + (Number(x.minyak_tf) || 0); p += (Number(x.rupa_cash) || 0) + (Number(x.rupa_tf) || 0); t += Number(x.total_bayar) || 0;
         });
+        if (!(m || p)) m = t;   /* hanya total bayar yang terisi */
         if (m || p) o = Object.assign({}, o, { mny: m, rpa: p });
       }
       var u = mkU(o, o.ket), paid = (o.mny || 0) + (o.rpa || 0), fk = String(o.no || '').trim().toUpperCase();
