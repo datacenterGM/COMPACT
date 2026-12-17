@@ -358,6 +358,8 @@
     .cek-section .table-wrap {
       border: none; border-radius: 0;
       max-height: none;
+      height: auto !important; /* jangan ditimpa fitTables */
+      overflow: auto;
     }
     .cek-section table { font-size: 0.82rem; }
     .cek-section th { padding: 9px 6px; font-size: 0.7rem; }
@@ -1884,6 +1886,8 @@ function toggleMenu(e) {
       const reserve = (footer ? footer.offsetHeight + 20 : 0) + 20 + 12; // footer + margin + padding container + jarak
       document.querySelectorAll('.table-wrap[data-fit]').forEach(w => {
         if (w.offsetParent === null) return; // tab tidak tampil
+        // Cek TITIP: multi-tabel per bulan — biarkan tinggi alami (jangan dipaksa 1 layar)
+        if (w.closest('#cekTables, .cek-section')) return;
         const top = w.getBoundingClientRect().top + window.scrollY;
         const h = Math.max(240, Math.floor(window.innerHeight - top - reserve));
         w.style.height = h + 'px';
@@ -2975,20 +2979,15 @@ function toggleMenu(e) {
         return;
       }
 
-      clampPage('cekTitip', rows.length);
-      const start = (pagState.cekTitip.page - 1) * pagState.cekTitip.size;
-      const pageRows = rows.slice(start, start + pagState.cekTitip.size);
-
-      // Kelompokkan baris halaman ini per bulan TITIP → satu tabel per bulan
+      // Satu tabel utuh per bulan TITIP (tidak dipecah pagination antar-bulan)
       const groups = [];
       let cur = null;
-      pageRows.forEach((r, i) => {
-        const globalIdx = start + i;
+      rows.forEach((r, i) => {
         if (!cur || cur.key !== r._monthKey) {
           cur = { key: r._monthKey, label: r._monthLabel || r._monthKey, rows: [] };
           groups.push(cur);
         }
-        cur.rows.push({ r, globalIdx });
+        cur.rows.push({ r, globalIdx: i });
       });
 
       const sections = groups.map(g => {
@@ -3022,7 +3021,7 @@ function toggleMenu(e) {
             <span class="cek-sec-meta">${sub}</span>
             <span class="cek-sec-sisa">${sisaLbl}</span>
           </div>
-          <div class="table-wrap" data-fit>
+          <div class="table-wrap">
             <table>
               <thead>${theadHtml}</thead>
               <tbody>${bodyRows}</tbody>
@@ -3032,7 +3031,9 @@ function toggleMenu(e) {
       }).join('');
 
       box.innerHTML = sections;
-      renderPagination('cekPagination', 'cekTitip', rows.length);
+      // Semua bulan ditampilkan utuh — pagination tidak dipakai (biar Nov/Des tidak terpotong antar halaman)
+      const pag = document.getElementById('cekPagination');
+      if (pag) pag.innerHTML = rows.length ? `<span class="info">${fmt(rows.length)} faktur · ${groups.length} bulan</span>` : '';
       fitTables();
     }
 
