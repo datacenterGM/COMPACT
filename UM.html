@@ -927,6 +927,19 @@
 
     <div id="tab-lihat" style="display:none">
       <div class="toolbar"><div class="toolbar-left">
+        <button type="button" class="filter-btn active" id="lvSubLembar" onclick="lvSub('lembar')">Lembar Laporan</button>
+        <button type="button" class="filter-btn" id="lvSubCek" onclick="lvSub('cek')">Cek UM Harian</button>
+      </div></div>
+      <div id="lvPaneCek" style="display:none">
+        <div class="toolbar"><div class="toolbar-left">
+          <select id="cuMonth" onchange="cuRender()"></select>
+          <label class="btn btn-primary btn-sm">📂 Bandingkan dengan file Excel<input type="file" accept=".xlsx,.xls" style="display:none" onchange="cuFile(this)"></label>
+        </div></div>
+        <p style="color:var(--muted);font-size:.8rem;margin-bottom:8px">Pilih file Excel bulan yang sama untuk mencocokkan TOTAL UANG MASUK di Excel dengan data aplikasi. Data tidak diubah.</p>
+        <div id="cuOut"></div>
+      </div>
+      <div id="lvPaneLembar">
+      <div class="toolbar"><div class="toolbar-left">
         <select id="lvMonth" onchange="lvMonthChange()"></select>
         <button type="button" class="btn btn-ghost btn-sm" onclick="lvStep(-1)">◀</button>
         <select id="lvDate" onchange="lvRender(true)"></select>
@@ -935,6 +948,7 @@
         <span id="lvInfo" style="color:var(--muted);font-size:.78rem"></span>
       </div></div>
       <div id="lvOut"></div>
+      </div>
     </div>
 
     <div id="tab-laporan" style="display:none">
@@ -4012,6 +4026,7 @@ function toggleMenu(e) {
         txns.push(txnObj);
       }
 
+      const xl = found ? [mc, mt, rc, rt] : null;   // total asli dari sheet Excel
       let warning = null;
       if (txns.length) {
         const tmc = txns.reduce((a,x)=>a+(x.mCash||0),0);
@@ -4030,7 +4045,7 @@ function toggleMenu(e) {
         found = true;
       }
       if (!found && mc === 0 && rc === 0) return null;
-      return { mc, mt, rc, rt, txns, warning };
+      return { mc, mt, rc, rt, txns, warning, xl };
     }
 
     function detectYearMonth(wb, days, filename) {
@@ -5213,7 +5228,74 @@ function toggleMenu(e) {
       days.forEach(d => { if (an.get(d).list.length) nBad++; });
       if (ds.value === 'all' && document.getElementById('lvOnlyAnom').checked) show = show.filter(d => an.get(d).list.length);
       out.innerHTML = show.length ? show.map(d => lvSheet(key, d, an.get(d))).join('') : '<div class="empty">Tidak ada hari yang cocok dengan filter.</div>';
-      info.textContent = `${days.length} hari · ${nBad ? '⚠ ' + nBad + ' hari ada anomali' : '✓ tanpa anomali'}`;
+      const nRow = show.reduce((a, d) => a + an.get(d).rows.size, 0), nAll = show.reduce((a, d) => a + an.get(d).list.length, 0);
+      info.textContent = `${days.length} hari · ${nBad ? '⚠ ' + nBad + ' hari ada anomali' : '✓ tanpa anomali'} · ${ds.value === 'all' ? 'Tampil' : 'Tanggal ini'}: ${nRow ? '⚠ ' + nRow + ' baris anomali' + (nAll > nRow ? ' (' + nAll + ' catatan)' : '') : '✓ 0 baris anomali'}`;
+    }
+
+    // ===== Sub tab: Cek UM Harian =====
+    let cuXl = null;   // { key, name, days: { 'DD-MM': [mc, mt, rc, rt] | null } }
+    function lvSub(n) {
+      const cek = n === 'cek';
+      document.getElementById('lvPaneCek').style.display = cek ? '' : 'none';
+      document.getElementById('lvPaneLembar').style.display = cek ? 'none' : '';
+      document.getElementById('lvSubCek').classList.toggle('active', cek);
+      document.getElementById('lvSubLembar').classList.toggle('active', !cek);
+      if (cek) cuRender();
+    }
+    async function cuRender() {
+      const sel = document.getElementById('cuMonth'), out = document.getElementById('cuOut'), keys = monthKeys();
+      const prev = sel.value || document.getElementById('lvMonth').value;
+      sel.innerHTML = keys.map(k => `<option value="${esc(k)}">${esc((store[k] && store[k].label) || k)}</option>`).join('');
+      const key = sel.value = keys.includes(prev) ? prev : (keys[keys.length - 1] || '');
+      if (!key) { out.innerHTML = '<div class="empty">Belum ada data.</div>'; return; }
+      await ensureMonthLoaded(key);
+      const xl = cuXl && cuXl.key === key ? cuXl : null;
+      const jml = a => a[0] + a[1] + a[2] + a[3], G = [0, 0, 0, 0];
+      let nBeda = 0;
+      const td = (v, extra = '') => `<td class="n" ${extra}>${Number(v).toLocaleString('id-ID')}</td>`;
+      const rows = lvSorted(key).map(d => {
+        const tx = d.txns || [], v = ['mCash', 'mTf', 'rCash', 'rTf'].map(k => tx.reduce((a, x) => a + (+x[k] || 0), 0));
+        v.forEach((n, i) => G[i] += n);
+        const note = [];
+        if (['mc', 'mt', 'rc', 'rt'].some((k, i) => Math.abs((d[k] || 0) - v[i]) > 1)) note.push('Total tersimpan ≠ jumlah faktur');
+        if (xl) {
+          const e = xl.days[d.tgl];
+          if (!e) note.push('Total tanggal ini tidak terbaca di file');
+          else ['Minyak Cash', 'Minyak TF', 'Rupa Cash', 'Rupa TF'].forEach((n, i) => {
+            const s = v[i] - e[i];
+            if (Math.abs(s) > 1) note.push(`${n}: Excel ${lvRp(e[i])}, aplikasi ${s > 0 ? 'lebih' : 'kurang'} ${lvRp(Math.abs(s))}`);
+          });
+          if (tx.some(x => x.koreksi) && note.length) note.push('(ada baris yang dikoreksi di aplikasi)');
+        }
+        if (note.length) nBeda++;
+        const an = lvAnalyze(d).list.length;
+        return `<tr><td>${esc(lvDayInfo(key, d).label)}</td>${v.map(n => td(n)).join('')}${td(v[0] + v[2])}${td(v[1] + v[3])}${td(jml(v))}<td>${an ? '⚠ ' + an : '✓'}</td>` +
+          `<td style="color:${note.length ? '#dc2626' : '#16a34a'}">${note.length ? note.map(esc).join('<br>') : (xl ? '✓ Cocok dengan Excel' : '✓ Jumlah konsisten')}</td></tr>`;
+      }).join('');
+      const hilang = xl ? Object.keys(xl.days).filter(t => !(store[key].days || []).some(d => d.tgl === t) && xl.days[t] && jml(xl.days[t])) : [];
+      const head = ['Tanggal', 'Minyak Cash', 'Minyak TF', 'Rupa Cash', 'Rupa TF', 'Total Cash', 'Total TF', 'Total Semua', 'Anomali faktur', 'Hasil cek'];
+      out.innerHTML = `<p style="margin-bottom:8px"><b>${nBeda ? '⚠ ' + nBeda + ' hari perlu dicek' : '✓ Tidak ada selisih'}</b> · ${xl ? 'dibandingkan dengan ' + esc(xl.name) : 'belum dibandingkan dengan Excel'}${hilang.length ? ' · ada di Excel tapi belum ada di aplikasi: ' + hilang.map(esc).join(', ') : ''}</p>` +
+        `<div style="overflow:auto"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}<tr><td><b>TOTAL</b></td>${G.map(n => td(n)).join('')}${td(G[0] + G[2])}${td(G[1] + G[3])}${td(jml(G))}<td></td><td></td></tr></tbody></table></div>`;
+    }
+    async function cuFile(input) {
+      const file = input.files[0]; input.value = '';
+      if (!file) return;
+      try {
+        await ensureXLSX();
+        const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: false, cellNF: true });
+        const days = {}, list = [];
+        wb.SheetNames.filter(n => /^\d{2}-\d{2}/.test(n)).forEach(n => {
+          const tgl = n.slice(0, 5), data = extractFromSheet(wb.Sheets[n]);
+          if (data) { days[tgl] = data.xl; list.push({ tgl, txns: data.txns }); }
+        });
+        if (!list.length) return toast('Tidak ada sheet harian di file ini.', 'error');
+        const key = detectYearMonth(wb, list, file.name);
+        if (!store[key]) return toast('Bulan di file (' + formatMonthLabel(key) + ') belum ada di aplikasi.', 'error');
+        cuXl = { key, name: file.name, days };
+        const sel = document.getElementById('cuMonth');
+        sel.value = key;
+        await cuRender();
+      } catch (e) { console.error(e); toast('Gagal membaca file: ' + e.message, 'error'); }
     }
 
     // Sambungkan tab baru ke switchTab tanpa mengubah fungsi aslinya
@@ -5243,6 +5325,7 @@ function toggleMenu(e) {
           ['dashboard', 'detail', 'rincian', 'titip', 'manage', 'laporan'].forEach(t => { const el = document.getElementById('tab-' + t); if (el) el.style.display = 'none'; });
           lv.style.display = 'block';
           await lvRender();
+          if (document.getElementById('lvPaneCek').style.display !== 'none') await cuRender();
           return;
         }
         if (lv) lv.style.display = 'none';
