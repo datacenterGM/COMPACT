@@ -334,6 +334,9 @@
     #titipSubCek table.cek-month-table { width: 100%; margin-bottom: 22px; }
     #titipSubCek table.cek-month-table:last-child { margin-bottom: 0; }
     #titipSubCek thead tr.cek-month-row td { background: linear-gradient(var(--total-row), var(--total-row)), var(--card, var(--bg)); }
+    #cekTotal { margin-left: auto; align-self: center; white-space: nowrap; font-size: 0.78rem; color: var(--muted); }
+    #cekTotal b { color: var(--text); font-size: 0.86rem; }
+    #cekTotal + .msel { margin-left: 0; }
     .cek-na { color: var(--muted); opacity: 0.45; }
     .cek-pay { color: #38bdf8; font-weight: 600; }
     html[data-theme="light"] .cek-pay { color: #0369a1; }
@@ -2623,6 +2626,14 @@ function toggleMenu(e) {
         .sort((a, b) => a.fk.key.localeCompare(b.fk.key) || a.fk.day - b.fk.day || String(a.r.toko).localeCompare(String(b.r.toko)))
         .map(x => x.r);
       _cekView = rows;
+      // total seluruh hasil filter (semua halaman), di sebelah kiri filter bulan
+      const box = document.getElementById('cekMonthBox');
+      if (box) {
+        let tot = document.getElementById('cekTotal');
+        if (!tot) { tot = document.createElement('span'); tot.id = 'cekTotal'; }
+        box.before(tot);
+        tot.innerHTML = `${fmt(rows.length)} faktur · Total sisa <b>Rp ${fmt(rows.reduce((a, r) => a + r._sisa, 0))}</b>`;
+      }
       const rec = new Map();
       for (const r of rows) {
         const k = cekFakturMonth(r).key;
