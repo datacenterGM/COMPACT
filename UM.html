@@ -5229,7 +5229,31 @@ function toggleMenu(e) {
       out.innerHTML = show.length ? show.map(d => lvSheet(key, d, an.get(d))).join('') : '<div class="empty">Tidak ada hari yang cocok dengan filter.</div>';
       const nRow = show.reduce((a, d) => a + an.get(d).rows.size, 0), nAll = show.reduce((a, d) => a + an.get(d).list.length, 0);
       if (document.getElementById('lvPaneCek').style.display !== 'none') await cuRender();
-      info.textContent = `${days.length} hari · ${nBad ? '⚠ ' + nBad + ' hari ada anomali' : '✓ tanpa anomali'} · ${ds.value === 'all' ? 'Tampil' : 'Tanggal ini'}: ${nRow ? '⚠ ' + nRow + ' baris anomali' + (nAll > nRow ? ' (' + nAll + ' catatan)' : '') : '✓ 0 baris anomali'}`;
+      info.innerHTML = `${days.length} hari · ${nBad ? '<a href="#" onclick="lvAnomPopup();return false" style="color:#dc2626;font-weight:700;text-decoration:underline">⚠ ' + nBad + ' hari ada anomali</a>' : '✓ tanpa anomali'} · ${ds.value === 'all' ? 'Tampil' : 'Tanggal ini'}: ${nRow ? '⚠ ' + nRow + ' baris anomali' + (nAll > nRow ? ' (' + nAll + ' catatan)' : '') : '✓ 0 baris anomali'}`;
+    }
+
+    // Popup daftar tanggal ber-anomali; klik tanggal → langsung dibuka
+    function lvAnomPopup() {
+      const key = document.getElementById('lvMonth').value;
+      const bg = document.createElement('div');
+      bg.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';
+      const box = document.createElement('div');
+      box.style.cssText = 'background:#fff;color:#000;border-radius:10px;padding:14px;width:100%;max-width:360px;max-height:80vh;overflow:auto';
+      box.innerHTML = '<b>⚠ Tanggal ber-anomali</b>';
+      const tombol = (teks, aksi) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = teks;
+        b.style.cssText = 'display:block;width:100%;margin-top:8px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#000;text-align:left;cursor:pointer';
+        b.onclick = () => { bg.remove(); if (aksi) aksi(); };
+        box.appendChild(b);
+      };
+      lvSorted(key).forEach(d => {
+        const n = lvAnalyze(d).list.length;
+        if (n) tombol(`${lvDayInfo(key, d).label} — ${n} catatan`, () => { document.getElementById('lvDate').value = d.tgl; lvRender(true); });
+      });
+      tombol('Tutup');
+      bg.onclick = e => { if (e.target === bg) bg.remove(); };
+      bg.appendChild(box); document.body.appendChild(bg);
     }
 
     // ===== Sub tab: Cek UM Harian =====
