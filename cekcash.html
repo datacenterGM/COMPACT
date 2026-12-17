@@ -346,12 +346,13 @@ async function arList(type, kind) {
 }
 /* tombol "perbaiki" di jendela detail: buka tab UM */
 function arsipOpen(type, _x, o) {
-  /* kirim perintah ke UM.html (key um_goto): buka tab Rincian Harian & sorot baris uang masuk yang no fakturnya salah ketik */
+  /* kirim perintah ke UM.html (key um_goto; UM.html asli sudah mendukungnya): buka tab Rincian Harian & sorot baris uang masuk yang no fakturnya salah ketik.
+     Format yang dipakai UM: mk = 'YYYY-MM', tgl = 'DD-MM' */
   try {
     var r = o && o.rec, u = r && r.u, lr = u && u.rows && u.rows[u.rows.length - 1];
     if (lr) {
       var iso = String(lr.tgl).slice(0, 10);
-      localStorage.setItem('um_goto', JSON.stringify({ faktur: String(u.no || ''), toko: String(u.toko || ''), tgl: iso, mk: iso.slice(0, 7), ts: Date.now() }));
+      localStorage.setItem('um_goto', JSON.stringify({ faktur: String(u.no || ''), toko: String(u.toko || ''), tgl: iso.slice(8, 10) + '-' + iso.slice(5, 7), mk: iso.slice(0, 7), ts: Date.now() }));
     } else if (o && o.sug) {
       localStorage.setItem('um_goto', JSON.stringify({ q: String(o.sug), ts: Date.now() }));
     }
