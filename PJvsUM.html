@@ -96,6 +96,9 @@
   .pay-badge.cash { background:rgba(27,122,61,.18); color:#1b7a3d; border:1px solid #1b7a3d; }
   .pay-badge.tempo { background:rgba(180,83,9,.18); color:#b45309; border:1px solid #b45309; }
   .pay-badge.mix { background:rgba(127,127,127,.2); border:1px solid var(--border); }
+  .ptag { display:inline-block; margin-right:4px; padding:0 5px; border-radius:4px; font-size:.62rem; font-weight:800; letter-spacing:.03em; vertical-align:middle; }
+  .ptag.c { background:rgba(27,122,61,.18); color:#1b7a3d; border:1px solid #1b7a3d; }
+  .ptag.t { background:rgba(180,83,9,.18); color:#b45309; border:1px solid #b45309; }
   .mx { border:0; background:transparent; color:var(--muted); font-size:1.1rem; cursor:pointer; padding:2px 8px; border-radius:6px; }
   .mx:hover { background:rgba(127,127,127,.2); }
   .mb { padding:.8rem .9rem; overflow:auto; font-size:.82rem; line-height:1.5; }
@@ -163,6 +166,7 @@
 
 <div class="bar">
   <select id="fPay" title="Pembayaran">
+    <option value="ALL">Penjualan Semua</option>
     <option value="CASH">Penjualan Cash</option>
     <option value="TEMPO">Penjualan Tempo</option>
   </select>
@@ -875,7 +879,7 @@ function computeList() {
   const byPay = $('fBasis').value === 'BAYAR';   // bulan/tanggal mengikuti tanggal uang masuk (Tempo: tanggal bayar piutang; Cash: tanggal setoran/dropping)
   curBy = byPay;
   let rows = allData.filter(r => {
-    if (pay === 'CASH' ? !isCash(r) : !isTempo(r)) return false;
+    if (pay === 'ALL' ? !(isCash(r) || isTempo(r)) : pay === 'CASH' ? !isCash(r) : !isTempo(r)) return false;
     if (prod !== 'ALL' && (prod === 'MINYAK') !== MINYAK_RE.test(String(r.Produk || ''))) return false;
     if (!byPay) {
       if (!monthOK(monthKey(r.Tanggal))) return false;
@@ -884,7 +888,14 @@ function computeList() {
     if (sales && sKey(r) !== sales) return false;
     return true;
   });
-  let list = buildFakturRows(pay, rows, byPay);
+  let list;
+  if (pay === 'ALL') {   /* Semua: bangun daftar Cash & Tempo masing-masing, lalu gabung dengan urutan data asli */
+    const lc = buildFakturRows('CASH', rows.filter(isCash), byPay), lt = buildFakturRows('TEMPO', rows.filter(isTempo), byPay);
+    lc.forEach(e => { e.pay = 'CASH'; }); lt.forEach(e => { e.pay = 'TEMPO'; });
+    const ord = new Map(); allData.forEach((r, i) => { const k = fkey(r); if (k && !ord.has(k)) ord.set(k, i); });
+    const oi = e => (e.k && ord.has(e.k)) ? ord.get(e.k) : 1e12;
+    list = lc.concat(lt).sort((a, b) => oi(a) - oi(b));
+  } else { list = buildFakturRows(pay, rows, byPay); list.forEach(e => { e.pay = pay; }); }
   if (stat === 'ADA') list = list.filter(e => !!e.um);
   else if (stat === 'BELUM') list = list.filter(e => e.flag === 'belum' || e.flag === 'laporan' || e.flag === 'tbelum');
   else if (stat === 'CEK') list = list.filter(e => e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident');
@@ -910,8 +921,9 @@ function computeList() {
 /* ===================== TAMPILAN ===================== */
 function prodName() {
   const pay = $('fPay').value, prod = $('fProd').value;
-  if (prod === 'ALL') return pay === 'CASH' ? 'Penjualan Cash' : 'Penjualan Tempo';
-  return (pay === 'CASH' ? 'Cash' : 'Tempo') + ' - ' + (prod === 'MINYAK' ? 'Minyak Fitri' : 'Rupa-Rupa');
+  const pn = pay === 'CASH' ? 'Cash' : pay === 'TEMPO' ? 'Tempo' : 'Semua';
+  if (prod === 'ALL') return 'Penjualan ' + pn;
+  return pn + ' - ' + (prod === 'MINYAK' ? 'Minyak Fitri' : 'Rupa-Rupa');
 }
 function render() {
   const wrap = $('wrap'), pg = $('pg'), info = $('info');
@@ -923,15 +935,17 @@ function render() {
   }
   const list = computeList();
   curList = list;
-  const T = $('fPay').value === 'TEMPO';
+  const T = $('fPay').value === 'TEMPO', ALL = $('fPay').value === 'ALL';
+  let nCsh = 0, nTmp = 0;
   let sPJ = 0, sM = 0, sR = 0, sU = 0, sSisa = 0, nAda = 0, nBelum = 0, nCek = 0, nLunas = 0, nCicil = 0, nTB = 0, nDicek = 0;
   list.forEach(e => {
     sPJ += e.tot;
+    if (e.pay === 'TEMPO') nTmp++; else nCsh++;
     if (e.um) { nAda++; sM += e.um.mny || 0; sR += e.um.rpa || 0; sU += e.um.tot || 0; }
     if (e.flag === 'belum' || e.flag === 'laporan') nBelum++;
     if (e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident') nCek++;
     if (e.flag === 'dicek') nDicek++;
-    if (T) {
+    if (e.pay === 'TEMPO') {
       if (e.sisa > 1) sSisa += e.sisa;
       if (e.flag === 'cicil') nCicil++; else if (e.flag === 'tbelum') nTB++; else if (e.flag === 'ok' || e.flag === 'nomor' || e.flag === 'dicek') nLunas++;
     }
@@ -939,11 +953,12 @@ function render() {
   const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
   let infoUM;
   if (!cekUM) infoUM = ' · <span style="color:#d97706">Data Uang Masuk belum terbaca — buka tab UM (pastikan Excel Uang Masuk sudah di-upload), lalu klik ↻ Muat ulang.</span>';
+  else if (ALL) infoUM = ' · Cash: <b>' + nCsh.toLocaleString('id-ID') + '</b> · Tempo: <b>' + nTmp.toLocaleString('id-ID') + '</b> · Ada di Uang Masuk: <b>' + nAda.toLocaleString('id-ID') + '</b> (' + R(sU) + ') · Belum ada / belum bayar: <b>' + (nBelum + nTB).toLocaleString('id-ID') + '</b> · Perlu dicek: <b>' + nCek.toLocaleString('id-ID') + '</b> · Titip (Tempo): <b>' + nCicil.toLocaleString('id-ID') + '</b> · Sisa piutang Tempo: <b>' + R(sSisa) + '</b> · Laporan UM terakhir: <b>' + cekFmtIso(cekUM.last) + '</b>' + (curBy ? '<br>Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur yang dibayar pada periode terpilih.' : '')
   else if (T) infoUM = ' · ' + (curBy ? 'Uang masuk di periode ini' : 'Terbayar') + ': <b>' + R(sU) + '</b> · Sisa piutang: <b>' + R(sSisa) + '</b> · Lunas: <b>' + nLunas.toLocaleString('id-ID') + '</b> · Titip: <b>' + nCicil.toLocaleString('id-ID') + '</b> · Belum bayar: <b>' + nTB.toLocaleString('id-ID') + '</b> · Perlu dicek: <b>' + nCek.toLocaleString('id-ID') + '</b> · Laporan UM terakhir: <b>' + cekFmtIso(cekUM.last) + '</b>' +
     (curBy ? '<br>Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur yang dibayar pada periode terpilih (faktur boleh dari bulan lain). Kolom Total = pembayaran di periode ini; Sisa Piutang = sisa sampai data UM terakhir.' : '');
   else infoUM = ' · Ada di Uang Masuk: <b>' + nAda.toLocaleString('id-ID') + '</b> (Rp ' + Math.round(sU).toLocaleString('id-ID') + ') · Belum ada: <b>' + nBelum.toLocaleString('id-ID') + '</b> · Perlu dicek: <b>' + nCek.toLocaleString('id-ID') + '</b> · Laporan UM terakhir: <b>' + cekFmtIso(cekUM.last) + '</b>' +
     (curBy ? '<br>Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur cash yang masuk di UM / dropping pada periode terpilih (faktur boleh dari bulan lain). Faktur yang belum ada di UM tidak ditampilkan.' : '');
-  if (T && cekUM && cekUM.moved && cekUM.moved.length) infoUM += ' · Nomor UM salah ketik, dipindah otomatis ke faktur toko yang benar: <b>' + cekUM.moved.length + '</b>';
+  if ((T || ALL) && cekUM && cekUM.moved && cekUM.moved.length) infoUM += ' · Nomor UM salah ketik, dipindah otomatis ke faktur toko yang benar: <b>' + cekUM.moved.length + '</b>';
   if (nDicek) infoUM += ' · Sudah dicek &amp; lunas: <b>' + nDicek.toLocaleString('id-ID') + '</b>';
   info.innerHTML = 'Faktur: <b>' + list.length.toLocaleString('id-ID') + '</b> · Total PJ: <b>' + R(sPJ) + '</b>' + infoUM;
 
@@ -960,7 +975,7 @@ function render() {
     '<tr class="g2"><th class="pj">Tanggal</th><th class="pj">No. Faktur</th><th class="pj">Produk</th><th class="pj">TOTAL FAKTUR</th><th class="pj">Sales</th><th class="pj">Customer</th><th class="pj">Alamat</th><th class="pj">OD (hari)</th>' +
     '<th class="gap"></th>' +
     '<th class="um">Tanggal</th><th class="um">No. Faktur UM</th><th class="um">Toko (UM)</th><th class="um">Alamat UM</th><th class="um">Minyak</th><th class="um">Rupa2</th><th class="um">Total</th>' +
-    (T ? '<th class="um">Sisa Piutang</th><th class="um">Keterangan</th>' : '<th class="um">Status UM</th><th class="um">Ket</th>') + '</tr></thead><tbody>';
+    (ALL ? '<th class="um" title="Tempo: sisa piutang · Cash: status UM">Sisa / Status UM</th><th class="um">Keterangan</th>' : T ? '<th class="um">Sisa Piutang</th><th class="um">Keterangan</th>' : '<th class="um">Status UM</th><th class="um">Ket</th>') + '</tr></thead><tbody>';
   for (let ii = start; ii < Math.min(list.length, start + PAGE); ii++) {
     const e = list[ii];
     const u = e.um;
@@ -973,7 +988,7 @@ function render() {
     const nb = e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol';
     const ib = (e.idn && e.idn.any && !e.reviewed) ? e.idn : {};
     h += '<tr class="tp' + (e.flag === 'cicil' ? ' rt' : '') + '" data-i="' + ii + '" title="Klik untuk rincian, catatan &amp; tandai sudah dicek">' +
-      '<td class="c">' + pe(e.Tanggal) + '</td><td class="c">' + pe(e.no) + '</td><td>' + pe(e.produk) + '</td>' +
+      '<td class="c">' + pe(e.Tanggal) + '</td><td class="c">' + pe(e.no) + '</td><td>' + (ALL ? '<span class="ptag ' + (e.pay === 'TEMPO' ? 't' : 'c') + '">' + (e.pay === 'TEMPO' ? 'TEMPO' : 'CASH') + '</span>' : '') + pe(e.produk) + '</td>' +
       '<td class="r f">' + fmt(e.tot) + '</td><td class="c' + (ib.sales ? ' cek' : '') + '">' + pe(e.sales) + '</td><td' + ((nb || ib.toko) ? ' class="cek"' : '') + '>' + (e.reviewed ? '✔ ' : (e.rv && e.rv.note ? '📝 ' : '')) + pe(e.cust) + '</td><td' + (ib.alamat ? ' class="cek"' : '') + '>' + pe(e.alamat) + '</td><td class="c od' + (odOf(e) !== '' && odOf(e) >= 15 ? ' odred' : '') + '">' + odOf(e) + '</td>' +
       '<td class="gap"></td>' +
       '<td class="c' + blank + '">' + tglC + '</td>' +
@@ -982,7 +997,7 @@ function render() {
       '<td class="' + (ib.alamat ? 'cek' : (blank ? blank.trim() : '')) + '">' + alC + '</td>' +
       '<td class="r' + blank + '">' + mC + '</td><td class="r' + blank + '">' + rC + '</td>' +
       '<td class="r b' + totCls + '">' + tC + '</td>';
-    if (T) {
+    if (e.pay === 'TEMPO') {
       const sc = (e.flag === 'cicil' || e.flag === 'nol') ? (e.flag === 'nol' ? ' beda' : ' cicil') : (e.flag === 'tbelum' ? ' tbelum' : '');
       const kc = e.flag === 'cicil' ? 'cicil' : ((e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident') ? 'beda' : (e.flag === 'tbelum' ? 'tbelum' : (e.flag === 'nomor' ? 'nomor' : (e.flag === 'dicek' ? 'dicek' : ''))));
       h += '<td class="r b' + sc + '">' + (e.sisa >= 1 ? fmt(e.sisa) : '') + '</td>' +
@@ -1024,7 +1039,7 @@ let mdItem = null;
 const CASH_KET = { ok: 'Cocok dengan Uang Masuk', nomor: 'Cocok — nomor faktur di UM beda ketik', beda: 'Nominal di UM beda dengan faktur', belum: 'Belum ada di Uang Masuk', ident: 'Nominal cocok, tapi toko/alamat/sales di UM beda', laporan: 'Belum ada laporan UM untuk tanggal ini' };
 function openDetail(e) {
   mdItem = e;
-  const curPayNow = $('fPay').value;
+  const curPayNow = e.pay || $('fPay').value;
   const payRows = e.k ? allData.filter(r => fkey(r) === e.k && !r._pair) : [];
   const payNow = payRows.length ? (payRows.every(isTempo) ? 'tempo' : payRows.every(isCash) ? 'cash' : 'mix') : (curPayNow === 'TEMPO' ? 'tempo' : 'cash');
   const payBadge = '<span class=\"pay-badge ' + payNow + '\">' + (payNow === 'tempo' ? 'TEMPO' : payNow === 'cash' ? 'CASH' : 'CAMPURAN') + '</span>';
@@ -1240,7 +1255,7 @@ window.addEventListener('storage', ev => { if (ev.key === REV_KEY) { reviews = l
 /* ===================== EVENT ===================== */
 function refilter() { curPage = 1; render(); }
 function syncBasis() {
-  const T = $('fPay').value === 'TEMPO';
+  const T = $('fPay').value !== 'CASH';   /* Tempo atau Semua */
   $('fBasis').style.display = '';
   const o = $('fStat').querySelector('option[value="CICIL"]');
   if (o) o.hidden = !T;
@@ -1466,6 +1481,7 @@ function buildUMWorkbook(ExcelJS, c) {
   const ymd = v => v ? v.split('-').reverse().join('/') : '';
   btn.addEventListener('click', async () => {
     const list = curList;
+    if ($('fPay').value === 'ALL') { alert('Untuk simpan Excel, pilih dulu Penjualan Cash atau Penjualan Tempo (format kolomnya berbeda).'); return; }
     if (!list.length) { alert('Tidak ada data untuk disimpan.'); return; }
     const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
     try {
@@ -1492,6 +1508,7 @@ function buildUMWorkbook(ExcelJS, c) {
   const btnUM = $('bXlsxUM');
   btnUM.addEventListener('click', async () => {
     const list = curList;
+    if ($('fPay').value === 'ALL') { alert('Untuk simpan Excel UM, pilih dulu Penjualan Cash atau Penjualan Tempo (format kolomnya berbeda).'); return; }
     if (!list.filter(e => e.um).length) { alert('Tidak ada data Uang Masuk untuk disimpan.'); return; }
     const old = btnUM.textContent; btnUM.disabled = true; btnUM.textContent = '⏳ Menyiapkan...';
     try {
