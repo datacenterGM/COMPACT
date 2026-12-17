@@ -196,6 +196,9 @@
 #tab-cekcash #ccSum > span { cursor: pointer; user-select: none; }
 #tab-cekcash #ccSum > span:hover { border-color: #2563eb; }
 #tab-cekcash #ccSum > span.on { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,.35); }
+#tab-cekcash #ccSum > span { position: relative; }
+#tab-cekcash #ccSum > span::after { content: "KLIK UNTUK DETAIL"; position: absolute; left: 50%; top: calc(100% + 7px); transform: translate(-50%, -4px); z-index: 30; padding: 5px 10px; border-radius: 6px; background: #1e3a8a; color: #fff; font-size: .68rem; font-weight: 700; letter-spacing: .06em; white-space: nowrap; box-shadow: 0 6px 16px rgba(30,58,138,.35); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, transform .15s, visibility .15s; }
+#tab-cekcash #ccSum > span:hover::after, #tab-cekcash #ccSum > span:focus-visible::after { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
 #tab-cekcash .cc-note.bad { border-color: #f59e0b; background: rgba(245,158,11,.10); }
 #tab-cekcash .cc-note.ok { border-color: #22c55e; background: rgba(34,197,94,.10); }
 #tab-cekcash .cc-hint { font-size: .72rem; color: var(--cr-mute); }
@@ -648,12 +651,12 @@ async function ccLoadAll() {
     filtered(true).forEach(function (r) { var a = C[r.st]; a[0]++; a[1] += r.total; a[2] += r.paid; if (!r.orphan) { cF += r.total; cN++; if (r.st === 'DICEK') cDc += r.total - r.paid; } });
     $('ccSum').innerHTML =
       '<span data-st="" role="button" tabindex="0"><i class="cr-dot"></i>Faktur Cash: <b>' + cN + '</b> · Rp <b>' + rp(cF) + '</b></span>' +
-      '<span data-st="COCOK" role="button" tabindex="0"' + (C.DICEK[0] ? ' title="Termasuk ' + C.DICEK[0] + ' faktur yang sudah dicek &amp; lunas di PJvsUM (selisih Rp ' + rp(cDc) + ' tidak dihitung)"' : '') + '><i class="cc-dot" style="background:#22c55e"></i>Cocok: <b>' + (C.COCOK[0] + C.DICEK[0]) + '</b> · Rp ' + rp(C.COCOK[1] + C.DICEK[1]) + '</span>' +
-      '<span data-st="KURANG" role="button" tabindex="0"><i class="cc-dot" style="background:#f59e0b"></i>Kurang: <b>' + C.KURANG[0] + '</b> · selisih Rp ' + rp(C.KURANG[1] - C.KURANG[2]) + '</span>' +
-      '<span data-st="LEBIH" role="button" tabindex="0"><i class="cc-dot" style="background:#a855f7"></i>Lebih: <b>' + C.LEBIH[0] + '</b> · selisih Rp ' + rp(C.LEBIH[2] - C.LEBIH[1]) + '</span>' +
-      '<span data-st="CEK" role="button" tabindex="0"><i class="cc-dot" style="background:#3b82f6"></i>Perlu dicek: <b>' + C.CEK[0] + '</b> · Rp ' + rp(C.CEK[1]) + '</span>' +
-      '<span data-st="BELUM" role="button" tabindex="0"><i class="cc-dot" style="background:#ef4444"></i>Belum ada uang masuk: <b>' + C.BELUM[0] + '</b> · Rp ' + rp(C.BELUM[1]) + '</span>' +
-      '<span data-st="TANPA" role="button" tabindex="0"><i class="cc-dot" style="background:#ec4899"></i>No faktur tidak ada di Penjualan: <b>' + C.TANPA[0] + '</b> · Rp ' + rp(C.TANPA[2]) + '</span>';
+      '<span data-st="COCOK" role="button" tabindex="0"><i class="cc-dot" style="background:#22c55e"></i>Cocok: <b>' + (C.COCOK[0] + C.DICEK[0]) + '</b> · Rp <b>' + rp(C.COCOK[1] + C.DICEK[1]) + '</b></span>' +
+      '<span data-st="KURANG" role="button" tabindex="0"><i class="cc-dot" style="background:#f59e0b"></i>Kurang: <b>' + C.KURANG[0] + '</b> · selisih Rp <b>' + rp(C.KURANG[1] - C.KURANG[2]) + '</b></span>' +
+      '<span data-st="LEBIH" role="button" tabindex="0"><i class="cc-dot" style="background:#a855f7"></i>Lebih: <b>' + C.LEBIH[0] + '</b> · selisih Rp <b>' + rp(C.LEBIH[2] - C.LEBIH[1]) + '</b></span>' +
+      '<span data-st="CEK" role="button" tabindex="0"><i class="cc-dot" style="background:#3b82f6"></i>Perlu dicek: <b>' + C.CEK[0] + '</b> · Rp <b>' + rp(C.CEK[1]) + '</b></span>' +
+      '<span data-st="BELUM" role="button" tabindex="0"><i class="cc-dot" style="background:#ef4444"></i>Belum ada uang masuk: <b>' + C.BELUM[0] + '</b> · Rp <b>' + rp(C.BELUM[1]) + '</b></span>' +
+      '<span data-st="TANPA" role="button" tabindex="0"><i class="cc-dot" style="background:#ec4899"></i>No faktur tidak ada di Penjualan: <b>' + C.TANPA[0] + '</b> · Rp <b>' + rp(C.TANPA[2]) + '</b></span>';
     /* kartu bernilai 0 disembunyikan; kartu yang sedang dipilih diberi garis tepi */
     Array.prototype.forEach.call($('ccSum').children, function (el, i) {
       var on = !!el.dataset.st && el.dataset.st === $('ccSt').value;
