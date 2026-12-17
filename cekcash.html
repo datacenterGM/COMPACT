@@ -345,7 +345,19 @@ async function arList(type, kind) {
   return Array.from(by.entries()).map(function (e) { return { rec: { date: e[0], items: e[1] } }; });
 }
 /* tombol "perbaiki" di jendela detail: buka tab UM */
-function arsipOpen() { try { parent.location.hash = '#um'; } catch (e) { pbToast('Buka tab UM untuk memperbaiki'); } }
+function arsipOpen(type, _x, o) {
+  /* kirim perintah ke UM.html (key um_goto): buka tab Rincian Harian & sorot baris uang masuk yang no fakturnya salah ketik */
+  try {
+    var r = o && o.rec, u = r && r.u, lr = u && u.rows && u.rows[u.rows.length - 1];
+    if (lr) {
+      var iso = String(lr.tgl).slice(0, 10);
+      localStorage.setItem('um_goto', JSON.stringify({ faktur: String(u.no || ''), toko: String(u.toko || ''), tgl: iso, mk: iso.slice(0, 7), ts: Date.now() }));
+    } else if (o && o.sug) {
+      localStorage.setItem('um_goto', JSON.stringify({ q: String(o.sug), ts: Date.now() }));
+    }
+  } catch (e) {}
+  try { parent.location.hash = '#um'; } catch (e) { pbToast('Buka tab UM untuk memperbaiki'); }
+}
 
 /* ---------- pembaca IndexedDB ---------- */
 function idbGetOne(dbName, store, key) {
@@ -820,7 +832,7 @@ async function ccLoadAll() {
   $('ccMd').addEventListener('click', function (e) {
     if (e.target === $('ccMd') || e.target.closest('#ccMx')) { closeDetail(); return; }
     var b = e.target.closest('[data-fix]');
-    if (b) { closeDetail(); arsipOpen('um', null, { fk: b.getAttribute('data-fk'), date: b.getAttribute('data-date'), sug: b.getAttribute('data-sug') }); }
+    if (b) { var fkx = b.getAttribute('data-fk'); closeDetail(); arsipOpen('um', null, { fk: fkx, date: b.getAttribute('data-date'), sug: b.getAttribute('data-sug'), rec: recOf(fkx) }); }
   });
   var arWas = false;   /* jendela Arsip ditutup (mis. habis menyimpan perbaikan) -> hitung ulang */
   new MutationObserver(function () {
