@@ -930,15 +930,6 @@
         <button type="button" class="filter-btn active" id="lvSubLembar" onclick="lvSub('lembar')">Lembar Laporan</button>
         <button type="button" class="filter-btn" id="lvSubCek" onclick="lvSub('cek')">Cek UM Harian</button>
       </div></div>
-      <div id="lvPaneCek" style="display:none">
-        <div class="toolbar"><div class="toolbar-left">
-          <select id="cuMonth" onchange="cuRender()"></select>
-          <label class="btn btn-primary btn-sm">📂 Bandingkan dengan file Excel<input type="file" accept=".xlsx,.xls" style="display:none" onchange="cuFile(this)"></label>
-        </div></div>
-        <p style="color:var(--muted);font-size:.8rem;margin-bottom:8px">Pilih file Excel bulan yang sama untuk mencocokkan TOTAL UANG MASUK di Excel dengan data aplikasi. Data tidak diubah.</p>
-        <div id="cuOut"></div>
-      </div>
-      <div id="lvPaneLembar">
       <div class="toolbar"><div class="toolbar-left">
         <select id="lvMonth" onchange="lvMonthChange()"></select>
         <button type="button" class="btn btn-ghost btn-sm" onclick="lvStep(-1)">◀</button>
@@ -947,6 +938,14 @@
         <label style="font-size:.8rem;color:var(--muted)"><input type="checkbox" id="lvOnlyAnom" onchange="lvRender(true)"> Hanya hari ber-anomali</label>
         <span id="lvInfo" style="color:var(--muted);font-size:.78rem"></span>
       </div></div>
+      <div id="lvPaneCek" style="display:none">
+        <div class="toolbar"><div class="toolbar-left">
+          <label class="btn btn-primary btn-sm">📂 Bandingkan dengan file Excel<input type="file" accept=".xlsx,.xls" style="display:none" onchange="cuFile(this)"></label>
+        </div></div>
+        <p style="color:var(--muted);font-size:.8rem;margin-bottom:8px">Pilih file Excel bulan yang dipilih di atas untuk mencocokkan TOTAL UANG MASUK di Excel dengan data aplikasi. Data tidak diubah.</p>
+        <div id="cuOut"></div>
+      </div>
+      <div id="lvPaneLembar">
       <div id="lvOut"></div>
       </div>
     </div>
@@ -5229,6 +5228,7 @@ function toggleMenu(e) {
       if (ds.value === 'all' && document.getElementById('lvOnlyAnom').checked) show = show.filter(d => an.get(d).list.length);
       out.innerHTML = show.length ? show.map(d => lvSheet(key, d, an.get(d))).join('') : '<div class="empty">Tidak ada hari yang cocok dengan filter.</div>';
       const nRow = show.reduce((a, d) => a + an.get(d).rows.size, 0), nAll = show.reduce((a, d) => a + an.get(d).list.length, 0);
+      if (document.getElementById('lvPaneCek').style.display !== 'none') await cuRender();
       info.textContent = `${days.length} hari · ${nBad ? '⚠ ' + nBad + ' hari ada anomali' : '✓ tanpa anomali'} · ${ds.value === 'all' ? 'Tampil' : 'Tanggal ini'}: ${nRow ? '⚠ ' + nRow + ' baris anomali' + (nAll > nRow ? ' (' + nAll + ' catatan)' : '') : '✓ 0 baris anomali'}`;
     }
 
@@ -5243,39 +5243,31 @@ function toggleMenu(e) {
       if (cek) cuRender();
     }
     async function cuRender() {
-      const sel = document.getElementById('cuMonth'), out = document.getElementById('cuOut'), keys = monthKeys();
-      const prev = sel.value || document.getElementById('lvMonth').value;
-      sel.innerHTML = keys.map(k => `<option value="${esc(k)}">${esc((store[k] && store[k].label) || k)}</option>`).join('');
-      const key = sel.value = keys.includes(prev) ? prev : (keys[keys.length - 1] || '');
-      if (!key) { out.innerHTML = '<div class="empty">Belum ada data.</div>'; return; }
+      const key = document.getElementById('lvMonth').value, pick = document.getElementById('lvDate').value, out = document.getElementById('cuOut');
+      if (!key || !store[key]) { out.innerHTML = '<div class="empty">Belum ada data.</div>'; return; }
       await ensureMonthLoaded(key);
-      const xl = cuXl && cuXl.key === key ? cuXl : null;
-      const jml = a => a[0] + a[1] + a[2] + a[3], G = [0, 0, 0, 0];
-      let nBeda = 0;
-      const td = (v, extra = '') => `<td class="n" ${extra}>${Number(v).toLocaleString('id-ID')}</td>`;
-      const rows = lvSorted(key).map(d => {
+      const xl = cuXl && cuXl.key === key ? cuXl : null, onlyAn = pick === 'all' && document.getElementById('lvOnlyAnom').checked;
+      const days = lvSorted(key).filter(d => pick === 'all' ? !onlyAn || lvAnalyze(d).list.length : d.tgl === pick);
+      out.innerHTML = days.map(d => {
         const tx = d.txns || [], v = ['mCash', 'mTf', 'rCash', 'rTf'].map(k => tx.reduce((a, x) => a + (+x[k] || 0), 0));
-        v.forEach((n, i) => G[i] += n);
         const note = [];
-        if (['mc', 'mt', 'rc', 'rt'].some((k, i) => Math.abs((d[k] || 0) - v[i]) > 1)) note.push('Total tersimpan ≠ jumlah faktur');
+        if (['mc', 'mt', 'rc', 'rt'].some((k, i) => Math.abs((d[k] || 0) - v[i]) > 1)) note.push('Total tersimpan berbeda dengan jumlah faktur');
         if (xl) {
           const e = xl.days[d.tgl];
-          if (!e) note.push('Total tanggal ini tidak terbaca di file');
+          if (!e) note.push('Total tanggal ini tidak terbaca di file Excel');
           else ['Minyak Cash', 'Minyak TF', 'Rupa Cash', 'Rupa TF'].forEach((n, i) => {
             const s = v[i] - e[i];
-            if (Math.abs(s) > 1) note.push(`${n}: Excel ${lvRp(e[i])}, aplikasi ${s > 0 ? 'lebih' : 'kurang'} ${lvRp(Math.abs(s))}`);
+            if (Math.abs(s) > 1) note.push(`${n}: Excel ${lvRp(e[i])}, aplikasi ${lvRp(v[i])} (${s > 0 ? 'lebih' : 'kurang'} ${lvRp(Math.abs(s))})`);
           });
-          if (tx.some(x => x.koreksi) && note.length) note.push('(ada baris yang dikoreksi di aplikasi)');
+          if (note.length && tx.some(x => x.koreksi)) note.push('Ada baris yang pernah dikoreksi di aplikasi');
         }
-        if (note.length) nBeda++;
-        const an = lvAnalyze(d).list.length;
-        return `<tr><td>${esc(lvDayInfo(key, d).label)}</td>${v.map(n => td(n)).join('')}${td(v[0] + v[2])}${td(v[1] + v[3])}${td(jml(v))}<td>${an ? '⚠ ' + an : '✓'}</td>` +
-          `<td style="color:${note.length ? '#dc2626' : '#16a34a'}">${note.length ? note.map(esc).join('<br>') : (xl ? '✓ Cocok dengan Excel' : '✓ Jumlah konsisten')}</td></tr>`;
-      }).join('');
-      const hilang = xl ? Object.keys(xl.days).filter(t => !(store[key].days || []).some(d => d.tgl === t) && xl.days[t] && jml(xl.days[t])) : [];
-      const head = ['Tanggal', 'Minyak Cash', 'Minyak TF', 'Rupa Cash', 'Rupa TF', 'Total Cash', 'Total TF', 'Total Semua', 'Anomali faktur', 'Hasil cek'];
-      out.innerHTML = `<p style="margin-bottom:8px"><b>${nBeda ? '⚠ ' + nBeda + ' hari perlu dicek' : '✓ Tidak ada selisih'}</b> · ${xl ? 'dibandingkan dengan ' + esc(xl.name) : 'belum dibandingkan dengan Excel'}${hilang.length ? ' · ada di Excel tapi belum ada di aplikasi: ' + hilang.map(esc).join(', ') : ''}</p>` +
-        `<div style="overflow:auto"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}<tr><td><b>TOTAL</b></td>${G.map(n => td(n)).join('')}${td(G[0] + G[2])}${td(G[1] + G[3])}${td(jml(G))}<td></td><td></td></tr></tbody></table></div>`;
+        const t = document.createElement('template');
+        t.innerHTML = lvSheet(key, d, lvAnalyze(d));
+        const sum = t.content.querySelector('table.sum').outerHTML, an = t.content.querySelector('.lv-anom').outerHTML;
+        const hasil = note.length ? `<div class="lv-anom bad"><b>⚠ Ada selisih</b><ul>${note.map(n => '<li>' + esc(n) + '</li>').join('')}</ul></div>`
+          : `<div class="lv-anom ok">✓ ${xl ? 'Cocok dengan Excel (' + esc(xl.name) + ')' : 'Total konsisten dengan faktur. Belum dibandingkan dengan Excel.'}</div>`;
+        return `<div class="lv-sheet" style="width:fit-content;max-width:100%"><b>${lvDayInfo(key, d).label}</b>${sum}</div>${hasil}${an}`;
+      }).join('') || '<div class="empty">Tidak ada hari yang cocok dengan filter.</div>';
     }
     async function cuFile(input) {
       const file = input.files[0]; input.value = '';
@@ -5292,9 +5284,9 @@ function toggleMenu(e) {
         const key = detectYearMonth(wb, list, file.name);
         if (!store[key]) return toast('Bulan di file (' + formatMonthLabel(key) + ') belum ada di aplikasi.', 'error');
         cuXl = { key, name: file.name, days };
-        const sel = document.getElementById('cuMonth');
-        sel.value = key;
-        await cuRender();
+        const sel = document.getElementById('lvMonth');
+        if (sel.value !== key) { sel.value = key; document.getElementById('lvDate').dataset.reset = '1'; }
+        await lvRender(true);
       } catch (e) { console.error(e); toast('Gagal membaca file: ' + e.message, 'error'); }
     }
 
@@ -5325,7 +5317,6 @@ function toggleMenu(e) {
           ['dashboard', 'detail', 'rincian', 'titip', 'manage', 'laporan'].forEach(t => { const el = document.getElementById('tab-' + t); if (el) el.style.display = 'none'; });
           lv.style.display = 'block';
           await lvRender();
-          if (document.getElementById('lvPaneCek').style.display !== 'none') await cuRender();
           return;
         }
         if (lv) lv.style.display = 'none';
