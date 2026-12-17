@@ -331,45 +331,6 @@
       background: var(--total-row); font-weight: 700; text-align: left;
       border-top: 2px solid var(--accent); white-space: normal;
     }
-    /* Cek TITIP: satu tabel per bulan (lebih jelas) */
-    .cek-section {
-      margin-bottom: 16px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
-    }
-    .cek-section:last-child { margin-bottom: 0; }
-    .cek-section-title {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
-      padding: 10px 14px;
-      background: var(--total-row);
-      border-bottom: 2px solid var(--accent);
-      font-size: 0.84rem; font-weight: 700;
-      color: var(--text);
-    }
-    .cek-section-title .cek-sec-meta {
-      font-weight: 500; color: var(--muted); font-size: 0.78rem;
-    }
-    .cek-section-title .cek-sec-sisa {
-      margin-left: auto; font-weight: 700; color: var(--text);
-      font-variant-numeric: tabular-nums;
-    }
-    .cek-section .table-wrap {
-      border: none; border-radius: 0;
-      max-height: none;
-      height: auto !important; /* jangan ditimpa fitTables */
-      overflow: auto;
-    }
-    .cek-section table { font-size: 0.82rem; }
-    .cek-section th { padding: 9px 6px; font-size: 0.7rem; }
-    .cek-section td { padding: 7px 6px; }
-    .cek-section th.center, .cek-section td.center { padding-left: 4px; padding-right: 4px; width: 1%; }
-    .cek-section th.cek-mth { font-weight: 800; color: var(--text); }
-    .cek-empty {
-      text-align: center; padding: 48px 20px; color: var(--muted);
-      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
-    }
     .cek-na { color: var(--muted); opacity: 0.45; }
     .cek-pay { color: #38bdf8; font-weight: 600; }
     html[data-theme="light"] .cek-pay { color: #0369a1; }
@@ -1123,7 +1084,12 @@
             </div>
           </div>
         </div>
-        <div id="cekTables" style="min-height: 240px;"></div>
+        <div class="table-wrap" data-fit style="min-height: 240px;">
+          <table>
+            <thead id="cekHead"></thead>
+            <tbody id="cekBody"></tbody>
+          </table>
+        </div>
         <div class="pagination" id="cekPagination"></div>
       </div>
     </div>
@@ -1886,8 +1852,6 @@ function toggleMenu(e) {
       const reserve = (footer ? footer.offsetHeight + 20 : 0) + 20 + 12; // footer + margin + padding container + jarak
       document.querySelectorAll('.table-wrap[data-fit]').forEach(w => {
         if (w.offsetParent === null) return; // tab tidak tampil
-        // Cek TITIP: multi-tabel per bulan — biarkan tinggi alami (jangan dipaksa 1 layar)
-        if (w.closest('#cekTables, .cek-section')) return;
         const top = w.getBoundingClientRect().top + window.scrollY;
         const h = Math.max(240, Math.floor(window.innerHeight - top - reserve));
         w.style.height = h + 'px';
@@ -2959,13 +2923,16 @@ function toggleMenu(e) {
       return { keys, rows, scanCols, rec, monthSel, statusF, q };
     }
     function renderCekTitip() {
-      const box = document.getElementById('cekTables');
-      if (!box) return;
+      const body = document.getElementById('cekBody');
+      const head = document.getElementById('cekHead');
+      if (!body || !head) return;
 
       const { keys, rows, scanCols, rec } = collectCekTitip();
       _cekView = rows;
 
-      const theadHtml = `<tr>
+      // ---- Tabel rincian ----
+      const ncols = 11 + scanCols.length;
+      head.innerHTML = `<tr>
         <th class="center">No</th><th class="text-left">Tgl Faktur</th><th class="text-left">No Faktur</th>
         <th class="text-left">Tgl Titip</th><th class="text-left">Nama Toko</th><th class="text-left">Alamat</th><th class="text-left">Sales</th>
         <th>Tagihan</th><th>Bayar Awal</th>
@@ -2974,33 +2941,27 @@ function toggleMenu(e) {
       </tr>`;
 
       if (!rows.length) {
-        box.innerHTML = `<div class="cek-empty">${keys.length ? 'Tidak ada faktur TITIP pada filter ini.' : 'Belum ada data bulan. Upload data bulanan terlebih dahulu.'}</div>`;
+        body.innerHTML = `<tr><td colspan="${ncols}" class="empty-rincian">${keys.length ? 'Tidak ada faktur TITIP pada filter ini.' : 'Belum ada data bulan. Upload data bulanan terlebih dahulu.'}</td></tr>`;
         renderPagination('cekPagination', 'cekTitip', 0);
         return;
       }
 
-      // Satu tabel utuh per bulan TITIP (tidak dipecah pagination antar-bulan)
-      const groups = [];
-      let cur = null;
-      rows.forEach((r, i) => {
-        if (!cur || cur.key !== r._monthKey) {
-          cur = { key: r._monthKey, label: r._monthLabel || r._monthKey, rows: [] };
-          groups.push(cur);
+      clampPage('cekTitip', rows.length);
+      const start = (pagState.cekTitip.page - 1) * pagState.cekTitip.size;
+      const pageRows = rows.slice(start, start + pagState.cekTitip.size);
+      let curMonth = null;
+      const out = [];
+      pageRows.forEach((r, i) => {
+        if (r._monthKey !== curMonth) {
+          curMonth = r._monthKey;
+          const g = rec.get(curMonth);
+          const scanned = keys.filter(x => x >= curMonth);
+          out.push(`<tr class="cek-month-row"><td colspan="${ncols}">Data TITIP ${esc(r._monthLabel || curMonth)} — dicek ke ${esc(cekMonthNames(scanned))} · ${g.n} faktur · sisa Rp ${fmt(g.sisa)}</td></tr>`);
         }
-        cur.rows.push({ r, globalIdx: i });
-      });
-
-      const sections = groups.map(g => {
-        const meta = rec.get(g.key) || { n: 0, sisa: 0 };
-        const scanned = keys.filter(x => x >= g.key);
-        const title = `Data TITIP ${esc(g.label)}`;
-        const sub = `dicek ke ${esc(cekMonthNames(scanned))} · ${meta.n} faktur`;
-        const sisaLbl = `sisa Rp ${fmt(meta.sisa)}`;
-        const bodyRows = g.rows.map(({ r, globalIdx }) => {
-          const st = r._status;
-          const badge = st === 'LUNAS' ? 'badge badge-lunas' : (st === 'DIBAYAR SEBAGIAN' ? 'badge badge-sebagian' : 'badge badge-titip');
-          return `<tr class="cek-row" tabindex="0" title="Klik untuk lihat detail" onclick="openCekDetail(${globalIdx})" onkeydown="if(event.key==='Enter')openCekDetail(${globalIdx})">
-          <td class="center">${globalIdx + 1}</td>
+        const st = r._status;
+        const badge = st === 'LUNAS' ? 'badge badge-lunas' : (st === 'DIBAYAR SEBAGIAN' ? 'badge badge-sebagian' : 'badge badge-titip');
+        out.push(`<tr class="cek-row" tabindex="0" title="Klik untuk lihat detail" onclick="openCekDetail(${start + i})" onkeydown="if(event.key==='Enter')openCekDetail(${start + i})">
+          <td class="center">${start + i + 1}</td>
           <td class="text-left">${esc(r.tglFaktur) || '—'}</td>
           <td class="text-left">${esc(r.faktur)}${r._chainN > 1 ? `<span class="cek-chain" title="Faktur ini sudah titip ${r._chainN} kali (tagihan awal Rp ${fmt(r._firstTagihan)}). Yang dihitung titip terakhir.">×${r._chainN}</span>` : ''}</td>
           <td class="text-left">${esc(r.tgl)}</td>
@@ -3013,28 +2974,10 @@ function toggleMenu(e) {
               : (r._susByMonth[m] ? `<td><span class="cek-pay">${fmt(r._susByMonth[m])}</span></td>` : `<td>${fmtCell(0)}</td>`)).join('')}
           <td><b>${fmt(r._sisa)}</b></td>
           <td class="text-left"><span class="${badge}">${esc(st)}</span>${r._manual ? `<span class="kor-mark" title="Dilunasi manual (selisih Rp ${fmt(r._manual.sisaAsli)})">✎</span>` : ''}${r._anom && r._anom.length ? `<span class="kor-mark" title="${esc(r._anom.join(' • '))}">⚠</span>` : ''}</td>
-        </tr>`;
-        }).join('');
-        return `<section class="cek-section">
-          <div class="cek-section-title">
-            <span>${title}</span>
-            <span class="cek-sec-meta">${sub}</span>
-            <span class="cek-sec-sisa">${sisaLbl}</span>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>${theadHtml}</thead>
-              <tbody>${bodyRows}</tbody>
-            </table>
-          </div>
-        </section>`;
-      }).join('');
-
-      box.innerHTML = sections;
-      // Semua bulan ditampilkan utuh — pagination tidak dipakai (biar Nov/Des tidak terpotong antar halaman)
-      const pag = document.getElementById('cekPagination');
-      if (pag) pag.innerHTML = rows.length ? `<span class="info">${fmt(rows.length)} faktur · ${groups.length} bulan</span>` : '';
-      fitTables();
+        </tr>`);
+      });
+      body.innerHTML = out.join('');
+      renderPagination('cekPagination', 'cekTitip', rows.length);
     }
 
     // ---- Modal detail Cek TITIP ----
