@@ -216,7 +216,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   <div class="foot" id="ptFoot"></div>
 </section>
 
-<div id="dtOv"><div id="dtWrap"><div id="dtCard"></div><div id="dtAct"><button type="button" class="pri" id="dtCopy">📋 Salin teks</button><button type="button" id="dtClose">Tutup</button></div></div></div>
+<div id="dtOv"><div id="dtWrap"><div id="dtCard"></div><div id="dtAct"><button type="button" class="pri" id="dtCopy">📋 Salin teks</button><button type="button" id="dtPJ" title="Buka data faktur ini di PJvsUM">🔍 Buka di PJvsUM</button><button type="button" id="dtClose">Tutup</button></div></div></div>
 <script>
 'use strict';
 /* ===== Tema ===== */
@@ -698,6 +698,11 @@ function showDetail(r) {
 }
 function hideDetail() { $('dtOv').classList.remove('on'); dtRec = null; }
 $('dtClose').addEventListener('click', hideDetail);
+/* Buka faktur ini di PJvsUM (PJvsUM.html?q=NOFAKTUR: otomatis pilih Tempo, semua bulan, dan cari faktur itu) */
+$('dtPJ').addEventListener('click', function () {
+  if (!dtRec) return;
+  window.open('PJvsUM.html?q=' + encodeURIComponent(dtRec.no), '_blank');
+});
 $('dtOv').addEventListener('click', function (e) { if (e.target === this) hideDetail(); });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideDetail(); });
 $('dtCopy').addEventListener('click', function () {
