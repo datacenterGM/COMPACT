@@ -109,6 +109,8 @@
 #tab-cekcash .pt-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 26px; padding: 10px 16px; border-top: 2px solid var(--cr-line); background: var(--cr-head); font-size: .82rem; font-weight: 700; color: var(--cr-text); }
 #tab-cekcash .pt-foot:empty { display: none; }
 #tab-cekcash .pt-foot .pt-fs { margin-left: auto; color: #b91c1c; cursor: pointer; border-bottom: 1px dotted currentColor; user-select: none; }
+#tab-cekcash .pt-foot .pt-dc { cursor: pointer; border-bottom: 1px dotted currentColor; user-select: none; }
+#tab-cekcash .pt-foot .pt-dc:hover { filter: brightness(1.15); border-bottom-style: solid; }
 #tab-cekcash .pt-foot .pt-fs:hover { filter: brightness(1.15); border-bottom-style: solid; }
 #tab-cekcash .pt-sl-tot td { font-weight: 800; background: var(--cr-head) !important; }
 #tab-cekcash .pt-sl-m { color: #b91c1c; font-weight: 800; }
@@ -704,7 +706,7 @@ async function ccLoadAll() {
     if (rows.length > lim) h += '<tr><td colspan="15" class="c"><button type="button" class="cr-more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button></td></tr>';
     h += '</tbody></table>';
     $('ccFoot').innerHTML = '<span>TOTAL <b>' + nF + '</b> FAKTUR</span><span>Total Faktur: <b>' + rp(tF) + '</b></span><span>Total Uang Masuk: <b>' + rp(tU) + '</b></span>' +
-      (S.TANPA[0] ? '<span>Uang masuk tanpa faktur: <b>' + rp(S.TANPA[2]) + '</b></span>' : '') + (S.DICEK[0] ? '<span title="Faktur sudah dicek &amp; lunas di PJvsUM: dihitung Cocok, selisihnya tidak masuk angka selisih">Selisih dicek &amp; lunas: <b>' + rp(dcDiff) + '</b></span>' : '') + '<span class="pt-fs" id="ccSel" role="button" tabindex="0" title="Klik untuk lihat rincian faktur yang selisih">BELUM MASUK / SELISIH: <b>' + rp(tF - tU - dcDiff) + '</b> ▸</span>';
+      (S.TANPA[0] ? '<span>Uang masuk tanpa faktur: <b>' + rp(S.TANPA[2]) + '</b></span>' : '') + (S.DICEK[0] ? '<span class="pt-dc" id="ccDc" role="button" tabindex="0" title="Klik untuk lihat rincian faktur yang sudah dicek &amp; lunas di PJvsUM (dihitung Cocok, selisihnya tidak masuk angka selisih)">Selisih dicek &amp; lunas: <b>' + rp(dcDiff) + '</b> ▸</span>' : '') + '<span class="pt-fs" id="ccSel" role="button" tabindex="0" title="Klik untuk lihat rincian faktur yang selisih">BELUM MASUK / SELISIH: <b>' + rp(tF - tU - dcDiff) + '</b> ▸</span>';
     var STL = { COCOK: 'Cocok', KURANG: 'Kurang', LEBIH: 'Lebih', BELUM: 'Belum ada UM', TANPA: 'Tanpa faktur', DICEK: 'Dicek & lunas', CEK: 'Perlu dicek' };
     var cs = '<div class="cc-cards">';
     rows.slice(0, lim).forEach(function (r) {
@@ -806,7 +808,7 @@ async function ccLoadAll() {
     $('ccMb').innerHTML = h; $('ccMd').classList.add('on'); $('ccMb').scrollTop = 0;
   }
   /* ===== RINCIAN SELISIH (klik angka BELUM MASUK / SELISIH di footer) ===== */
-  function openSelisih() {
+  function openSelisih(focusDc) {
     var rows = view || [], ST = { KURANG: 'Kurang', LEBIH: 'Lebih', BELUM: 'Belum ada uang masuk' };
     var bad = [], dcs = [], cocokDiff = 0, tF = 0, tU = 0, orph = [];
     rows.forEach(function (r) {
@@ -836,7 +838,7 @@ async function ccLoadAll() {
         (Math.abs(cocokDiff) >= 0.5 ? ' Selisih kecil dari faktur berstatus Cocok (toleransi pembulatan): ' + rp(cocokDiff) + '.' : '') + '</div></div>';
     }
     if (dcs.length) {
-      h += '<div class="pt-ms"><h4>SUDAH DICEK &amp; LUNAS DI PJvsUM (' + dcs.length + ') — selisih Rp ' + rp(dcSum) + ' tidak dihitung</h4><div class="cr-scroll"><table class="pt-tbl cc-tbl"><thead><tr>' +
+      h += '<div class="pt-ms" id="ccDcSec"><h4>SUDAH DICEK &amp; LUNAS DI PJvsUM (' + dcs.length + ') — selisih Rp ' + rp(dcSum) + ' tidak dihitung</h4><div class="cr-scroll"><table class="pt-tbl cc-tbl"><thead><tr>' +
         '<th class="cc-j">Tanggal</th><th class="cc-j">No. Faktur</th><th class="cc-j">Customer</th><th class="cc-j">Total Faktur</th><th class="cc-u cc-sep">Uang Masuk</th><th class="cc-u">Selisih</th><th class="cc-u">Catatan</th></tr></thead><tbody>' +
         dcs.map(function (r) { return '<tr data-fk="' + pe(r.fk) + '" title="Klik untuk lihat detail"><td class="c">' + pe(r.tgl) + '</td><td class="c">' + pe(r.no) + '</td><td class="pt-cu">' + pe(r.cust) + '</td><td class="r">' + rp(r.total) + '</td><td class="r cc-sep">' + rp(r.paid) + '</td><td class="r">' + rp(r.total - r.paid) + '</td><td>' + pe(r.rvNote) + '</td></tr>'; }).join('') +
         '</tbody></table></div></div>';
@@ -848,9 +850,10 @@ async function ccLoadAll() {
     }
     h += '<div style="height:14px"></div>';
     $('ccMb').innerHTML = h; $('ccMd').classList.add('on'); $('ccMb').scrollTop = 0;
+    if (focusDc) { var sec = $('ccDcSec'); if (sec) $('ccMb').scrollTop = Math.max(0, sec.offsetTop - 60); }
   }
-  $('ccFoot').addEventListener('click', function (e) { if (e.target.closest('#ccSel')) openSelisih(); });
-  $('ccFoot').addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('#ccSel')) { e.preventDefault(); openSelisih(); } });
+  $('ccFoot').addEventListener('click', function (e) { if (e.target.closest('#ccSel')) openSelisih(); else if (e.target.closest('#ccDc')) openSelisih(true); });
+  $('ccFoot').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { if (e.target.closest('#ccSel')) { e.preventDefault(); openSelisih(); } else if (e.target.closest('#ccDc')) { e.preventDefault(); openSelisih(true); } } });
   /* klik baris di dalam jendela rincian selisih -> buka detail faktur */
   $('ccMb').addEventListener('click', function (e) { var tr = e.target.closest('tr[data-fk]'); if (tr && !e.target.closest('[data-fix]')) openDetail(tr.getAttribute('data-fk')); });
   function closeDetail() { $('ccMd').classList.remove('on'); }
