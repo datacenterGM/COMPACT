@@ -4591,9 +4591,23 @@ function toggleMenu(e) {
       const el = document.getElementById('searchRincian'); if (!el) return;
       el.value = q; pagState.rincian.page = 1; renderRincianTab();
     }
+    // 04/12/26, 04/12/2026, 4/12/26 dianggap tanggal yang sama
+    function umNormTgl(t) {
+      const m = String(t || '').trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+      if (!m) return String(t || '').trim();
+      const y = m[3].length === 2 ? '20' + m[3] : m[3];
+      return (+m[1]) + '/' + (+m[2]) + '/' + y;
+    }
+    const umSameTgl = (a, b) => umNormTgl(a) === umNormTgl(b);
+    function umMonthFromTgl(tgl) {
+      const n = umNormTgl(tgl), m = n.match(/^(\d+)\/(\d+)\/(\d{4})$/); if (!m) return '';
+      const guess = m[3] + '-' + String(m[2]).padStart(2, '0');
+      if (store[guess]) return guess;
+      return monthKeys().find(k => (store[k].days || []).some(d => umSameTgl(d.tgl, tgl))) || '';
+    }
     async function umGotoRow(o) {
       const U = s => String(s || '').trim().toUpperCase();
-      const mk = o.mk && store[o.mk] ? o.mk : '';
+      const mk = (o.mk && store[o.mk]) ? o.mk : umMonthFromTgl(o.tgl);
       if (!mk) return umGotoSearch(o.faktur || o.q || o.toko);   // bulan tidak dikenal → cari biasa
       await switchTab('rincian');
       try {
@@ -4606,14 +4620,15 @@ function toggleMenu(e) {
         if (_selectsState.dateMonth) _selectsState.dateMonth.rincian = null;
         populateRincianDates();
         const dSel = document.getElementById('rincianDate');
-        dSel.value = [...dSel.options].some(op => op.value === o.tgl) ? o.tgl : 'all';
+        const dOpt = [...dSel.options].find(op => op.value !== 'all' && umSameTgl(op.value.split('|').pop(), o.tgl));
+        dSel.value = dOpt ? dOpt.value : 'all';
 
         // cocokkan baris: paling persis dulu, lalu makin longgar
         const tests = [
-          x => U(x.faktur) === U(o.faktur) && U(x.toko) === U(o.toko) && (!o.sec || x.section === o.sec) && x.tgl === o.tgl && (!o.tag || (Number(x.tagihan) || 0) === o.tag),
-          x => U(x.faktur) === U(o.faktur) && U(x.toko) === U(o.toko) && (!o.sec || x.section === o.sec) && x.tgl === o.tgl,
-          x => U(x.faktur) === U(o.faktur) && U(x.toko) === U(o.toko) && x.tgl === o.tgl,
-          x => o.faktur && U(x.faktur) === U(o.faktur) && x.tgl === o.tgl
+          x => U(x.faktur) === U(o.faktur) && U(x.toko) === U(o.toko) && (!o.sec || x.section === o.sec) && umSameTgl(x.tgl, o.tgl) && (!o.tag || (Number(x.tagihan) || 0) === o.tag),
+          x => U(x.faktur) === U(o.faktur) && U(x.toko) === U(o.toko) && (!o.sec || x.section === o.sec) && umSameTgl(x.tgl, o.tgl),
+          x => U(x.faktur) === U(o.faktur) && U(x.toko) === U(o.toko) && umSameTgl(x.tgl, o.tgl),
+          x => o.faktur && U(x.faktur) === U(o.faktur) && umSameTgl(x.tgl, o.tgl)
         ];
         let idx = -1;
         for (let pass = 0; pass < 2 && idx < 0; pass++) {
@@ -4633,14 +4648,27 @@ function toggleMenu(e) {
         }
       } catch (e) { console.error('umGotoRow', e); umGotoSearch(o.faktur || o.q || o.toko); }
     }
+    // Perintah lompat (um_goto) ditahan sampai data selesai dimuat, supaya tidak keduluan init()
+    let _umReady = false, _umPending = null;
+    function umRunPending() {
+      if (!_umReady || !_umPending) return;
+      const o = _umPending; _umPending = null;
+      umGoto(o.faktur || o.toko ? o : o.q);
+    }
+    function umAcceptGoto(raw) {
+      try {
+        const o = JSON.parse(raw);
+        if (o && (o.q || o.faktur || o.toko) && Date.now() - (o.ts || Date.now()) < 30000) { _umPending = o; umRunPending(); }
+      } catch (e) {}
+    }
     window.addEventListener('storage', ev => {
       if (ev.key !== 'um_goto' || !ev.newValue) return;
-      try { const o = JSON.parse(ev.newValue); if (o && Date.now() - (o.ts || Date.now()) < 30000) umGoto(o.faktur || o.toko ? o : o.q); } catch (e) {}
+      umAcceptGoto(ev.newValue);
     });
     try {
       if (!document.documentElement.classList.contains('titip-only')) {
-        const o = JSON.parse(localStorage.getItem('um_goto') || 'null');
-        if (o && (o.q || o.faktur) && Date.now() - (o.ts || 0) < 30000) { localStorage.removeItem('um_goto'); setTimeout(() => umGoto(o.faktur || o.toko ? o : o.q), 800); }
+        const raw = localStorage.getItem('um_goto');
+        if (raw) { localStorage.removeItem('um_goto'); umAcceptGoto(raw); }
       }
     } catch (e) {}
 
@@ -4691,6 +4719,7 @@ function toggleMenu(e) {
         }
         switchTab('titip');
       }
+      _umReady = true; umRunPending();             // jalankan lompatan yang menunggu (mis. dari CEK CASH)
       setTimeout(bridgeEnsureFresh, 1500);        // pastikan CEK punya data Uang Masuk terbaru
       // Preload bulan terakhir di background (lazy → full)
       const keys = monthKeys();
