@@ -2976,22 +2976,7 @@ function toggleMenu(e) {
           <td class="text-left"><span class="${badge}">${esc(st)}</span>${r._manual ? `<span class="kor-mark" title="Dilunasi manual (selisih Rp ${fmt(r._manual.sisaAsli)})">✎</span>` : ''}${r._anom && r._anom.length ? `<span class="kor-mark" title="${esc(r._anom.join(' • '))}">⚠</span>` : ''}</td>
         </tr>`);
       });
-      // Bulan terpilih yang tidak punya baris tetap diberi keterangan, supaya tidak terlihat seperti filter gagal
-      let notes = '';
-      const { monthSel, statusF, q } = collectCekTitip();
-      if (!q && pagState.cekTitip.page === 1) {
-        const all = getTitipIndex();
-        for (const mk of (monthSel.length ? monthSel : keys)) {
-          if (rec.has(mk)) continue;
-          const inMonth = all.filter(r => r._monthKey === mk);
-          const lunas = inMonth.filter(r => r._status === 'LUNAS').length;
-          const why = !inMonth.length ? 'tidak ada faktur TITIP yang terbaca di data bulan ini'
-            : statusF === 'OPEN' && lunas === inMonth.length ? `semua ${inMonth.length} faktur TITIP sudah lunas (klik "Lunas" atau "Semua" untuk melihat)`
-            : `${inMonth.length} faktur TITIP, tidak ada yang cocok dengan filter status ini`;
-          notes += `<tr class="cek-month-row"><td colspan="${ncols}">${esc(store[mk]?.label || mk)}: ${why}</td></tr>`;
-        }
-      }
-      body.innerHTML = notes + out.join('');
+      body.innerHTML = out.join('');
       renderPagination('cekPagination', 'cekTitip', rows.length);
     }
 
