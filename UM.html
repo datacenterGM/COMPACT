@@ -5130,16 +5130,27 @@ function toggleMenu(e) {
       return { label: `${hari} ${String(dd).padStart(2, '0')}/${String(mm).padStart(2, '0')}/${yy}` };
     }
     // Pemeriksaan: tiap faktur + total harian. Hasil: { rows: Map(txn -> [{lv,msg}]), list: [{lv,x,msg}] }
+    // Pembayaran faktur yang sama di hari-hari SEBELUMNYA (cicilan/TITIP), hanya bila tagihannya sama
+    let lvPrior = new WeakMap();
+    function lvBuildPrior(keys) {
+      const paidBy = {};
+      lvPrior = new WeakMap();
+      keys.forEach(k => lvSorted(k).forEach(d => {
+        const tx = d.txns || [], id = x => String(x.faktur).trim() + '|' + Math.round(Number(x.tagihan) || 0);
+        tx.forEach(x => lvPrior.set(x, paidBy[id(x)] || 0));
+        tx.forEach(x => { if (String(x.faktur).trim()) paidBy[id(x)] = (paidBy[id(x)] || 0) + lvPaid(x); });
+      }));
+    }
     function lvAnalyze(d) {
       const rows = new Map(), list = [], tx = d.txns || [], seen = {};
       const add = (x, lv, msg) => { if (x) { if (!rows.has(x)) rows.set(x, []); rows.get(x).push({ lv, msg }); } list.push({ lv, x, msg }); };
       tx.forEach(x => { const k = String(x.faktur).trim(); (seen[k] = seen[k] || []).push(x); });
       tx.forEach(x => {
         const paid = lvPaid(x), tag = Number(x.tagihan) || 0, ket = String(x.ket || '').trim(), f = getKetFlags(x);
-        const sisa = tag - paid;
+        const lalu = lvPrior.get(x) || 0, sisa = tag - paid - lalu;
         if (f.lunas && f.titip) add(x, 'err', 'Keterangan berisi LUNAS dan TITIP sekaligus');
         if (tag <= 0) add(x, 'warn', 'Tagihan kosong / 0');
-        if (f.lunas && tag > 0 && sisa > 1) add(x, 'err', `Ket "LUNAS" tapi nominal kurang — sisa ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid)}). Mungkin seharusnya TITIP.`);
+        if (f.lunas && tag > 0 && sisa > 1) add(x, 'err', `Ket "LUNAS" tapi nominal kurang — sisa ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}). Mungkin seharusnya TITIP.`);
         if (tag > 0 && sisa < -1) add(x, 'err', `Pembayaran melebihi tagihan ${lvRp(-sisa)}`);
         if (f.titip && !f.lunas && tag > 0 && sisa <= 1 && paid > 0) add(x, 'warn', 'Ket TITIP tapi nominal sudah penuh — seharusnya LUNAS?');
         if (f.titip && paid <= 0) add(x, 'warn', 'Ket TITIP tapi tidak ada nominal pembayaran');
@@ -5214,6 +5225,10 @@ function toggleMenu(e) {
       const key = document.getElementById('lvMonth').value, out = document.getElementById('lvOut'), ds = document.getElementById('lvDate'), info = document.getElementById('lvInfo');
       if (!key || !store[key]) { out.innerHTML = '<div class="empty">Belum ada data bulan. Upload Excel laporan harian dulu.</div>'; ds.innerHTML = ''; return; }
       await ensureMonthLoaded(key);
+      // Muat juga bulan sebelumnya agar cicilan lintas bulan ikut terhitung
+      const bulan = monthKeys().slice().sort(), i = bulan.indexOf(key), dipakai = i > 0 ? [bulan[i - 1], key] : [key];
+      for (const k of dipakai) await ensureMonthLoaded(k);
+      lvBuildPrior(dipakai);
       const days = lvSorted(key);
       if (!keep || ds.dataset.reset === '1' || ds.dataset.key !== key) {
         ds.innerHTML = '<option value="all">Semua Tanggal</option>' + days.map(d => `<option value="${esc(d.tgl)}">${esc(lvDayInfo(key, d).label)}</option>`).join('');
@@ -5281,10 +5296,13 @@ function toggleMenu(e) {
       const onlyAn = pick === 'all' && document.getElementById('lvOnlyAnom').checked;
       const days = lvSorted(key).filter(d => pick === 'all' ? !onlyAn || lvAnalyze(d).list.length : d.tgl === pick);
       out.innerHTML = days.map(d => {
+        const tx = d.txns || [];
         const t = document.createElement('template');
         t.innerHTML = lvSheet(key, d, lvAnalyze(d));
         const sum = t.content.querySelector('table.sum').outerHTML, an = t.content.querySelector('.lv-anom').outerHTML;
-        return `<div class="lv-sheet" style="width:fit-content;max-width:100%"><b>${lvDayInfo(key, d).label}</b>${sum}</div>${an}`;
+        const beda = ['mc', 'mt', 'rc', 'rt'].some((k, i) => Math.abs((d[k] || 0) - tx.reduce((a, x) => a + (+x[['mCash', 'mTf', 'rCash', 'rTf'][i]] || 0), 0)) > 1);
+        const cekTotal = beda ? '<div class="lv-anom bad">⚠ Total berbeda dengan jumlah faktur. Rinciannya ada di keterangan anomali.</div>' : '<div class="lv-anom ok">✓ Total sesuai dengan jumlah faktur.</div>';
+        return `<div class="lv-sheet" style="width:fit-content;max-width:100%"><b>${lvDayInfo(key, d).label}</b>${sum}</div>${cekTotal}${an}`;
       }).join('') || '<div class="empty">Tidak ada hari yang cocok dengan filter.</div>';
     }
     // Sambungkan tab baru ke switchTab tanpa mengubah fungsi aslinya
