@@ -599,17 +599,23 @@ async function ccLoadAll() {
     sn.rows.forEach(function (e) {
       var um = e.um, f = e.flag, u = um ? mkU(Object.assign({ tglFk: e.tgl }, um), e.statusUM) : null;
       var paid = um ? (um.tot || 0) : 0, diff = paid - e.tot, st, ket = e.ket;
-      if (f === 'dicek') st = 'DICEK';
+      var lunasOk = false;
+      if (f === 'dicek') {
+        st = 'DICEK';
+        /* Catatan diawali / diakhiri kata LUNAS (bukan "BELUM/TIDAK LUNAS") -> LUNAS normal, bukan bagian selisih */
+        if (/^\s*LUNAS\b|(?<!BELUM\s|BLM\s|TIDAK\s|KURANG\s)\bLUNAS[\s.!,]*$/i.test(String(e.note || ''))) { st = 'COCOK'; lunasOk = true; }
+      }
       else if (f === 'belum' || f === 'laporan') { st = 'BELUM'; ket = f === 'laporan' ? 'LAPORAN UM BELUM SAMPAI TANGGAL FAKTUR INI' : 'DATA UM BELUM ADA'; }
       else if (f === 'ok' && !/^BEDA/.test(ket)) st = 'COCOK';
       else if (f === 'beda') st = diff < 0 ? 'KURANG' : 'LEBIH';
       else st = 'CEK';                                   /* nomor faktur / identitas / status UM beda walau nominal cocok */
       if (st === 'CEK') ket = String(ket || '').replace(/ — (nomor faktur di UM:)/i, ' — TETAPI NO FAKTUR BEDA, $1');
-      if (st === 'DICEK' && e.ketAsli) ket += ' · asli: ' + e.ketAsli;
+      if (lunasOk) ket = 'LUNAS — ' + String(e.note || '').trim() + (e.ketAsli ? ' · asli: ' + e.ketAsli : '');
+      else if (st === 'DICEK' && e.ketAsli) ket += ' · asli: ' + e.ketAsli;
       var kat = e.mny && e.oth ? 'CAMPUR' : (e.mny ? 'MINYAK' : 'RUPA2'), dk = e.tk || '';
       out.push({ fk: e.k, uAll: u, nFor: 0, ubah: false, no: e.no, tgl: e.tgl, dk: dk, mk: dk.slice(0, 7), kat: kat, total: e.tot, sales: String(e.sales || '').trim(), cust: String(e.cust || '').trim(),
         kd: String(e.kd || '').trim(), alamat: e.alamat || '', od: (st === 'COCOK' || st === 'DICEK') ? null : daysSince(dk), u: u, uTgl: u ? u.tgl : '', uNo: u ? u.no : '', uToko: u ? u.toko : '',
-        minyak: u ? u.minyak : 0, rupa: u ? u.rupa : 0, paid: paid, diff: diff, uKet: e.statusUM, st: st, rvNote: e.note || '', ket: ket });
+        minyak: u ? u.minyak : 0, rupa: u ? u.rupa : 0, paid: paid, diff: diff, uKet: e.statusUM, st: st, lunasOk: lunasOk, rvNote: e.note || '', ket: ket });
     });
     (sn.orph || []).forEach(function (o) {
       /* nominal dari PJvsUM kosong -> ambil langsung dari data Uang Masuk dengan no faktur yang sama */
@@ -661,8 +667,8 @@ async function ccLoadAll() {
 
   function render() {
     var rows = view = filtered(), bar = $('ccBody'), keep = bar.scrollTop;
-    var S = { COCOK: [0, 0, 0], KURANG: [0, 0, 0], LEBIH: [0, 0, 0], BELUM: [0, 0, 0], TANPA: [0, 0, 0], DICEK: [0, 0, 0], CEK: [0, 0, 0] }, tF = 0, tU = 0, nF = 0, dcDiff = 0;
-    rows.forEach(function (r) { var a = S[r.st]; a[0]++; a[1] += r.total; a[2] += r.paid; if (!r.orphan) { tF += r.total; tU += r.paid; nF++; if (r.st === 'DICEK') dcDiff += r.total - r.paid; } });
+    var S = { COCOK: [0, 0, 0], KURANG: [0, 0, 0], LEBIH: [0, 0, 0], BELUM: [0, 0, 0], TANPA: [0, 0, 0], DICEK: [0, 0, 0], CEK: [0, 0, 0] }, tF = 0, tU = 0, nF = 0, dcDiff = 0, lnDiff = 0;
+    rows.forEach(function (r) { var a = S[r.st]; a[0]++; a[1] += r.total; a[2] += r.paid; if (!r.orphan) { tF += r.total; tU += r.paid; nF++; if (r.st === 'DICEK') dcDiff += r.total - r.paid; else if (r.lunasOk) lnDiff += r.total - r.paid; } });
     var d = new Date(), ds = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
     /* angka kartu tidak ikut filter status, supaya bisa pindah kartu langsung */
     var C = { COCOK: [0, 0, 0], KURANG: [0, 0, 0], LEBIH: [0, 0, 0], BELUM: [0, 0, 0], TANPA: [0, 0, 0], DICEK: [0, 0, 0], CEK: [0, 0, 0] }, cF = 0, cN = 0, cDc = 0;
@@ -706,7 +712,7 @@ async function ccLoadAll() {
     if (rows.length > lim) h += '<tr><td colspan="15" class="c"><button type="button" class="cr-more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button></td></tr>';
     h += '</tbody></table>';
     $('ccFoot').innerHTML = '<span>TOTAL <b>' + nF + '</b> FAKTUR</span><span>Total Faktur: <b>' + rp(tF) + '</b></span><span>Total Uang Masuk: <b>' + rp(tU) + '</b></span>' +
-      (S.TANPA[0] ? '<span>Uang masuk tanpa faktur: <b>' + rp(S.TANPA[2]) + '</b></span>' : '') + (S.DICEK[0] ? '<span class="pt-dc" id="ccDc" role="button" tabindex="0" title="Klik untuk lihat rincian faktur yang sudah dicek &amp; lunas di PJvsUM (dihitung Cocok, selisihnya tidak masuk angka selisih)">Selisih dicek &amp; lunas: <b>' + rp(dcDiff) + '</b> ▸</span>' : '') + '<span class="pt-fs" id="ccSel" role="button" tabindex="0" title="Klik untuk lihat rincian faktur yang selisih">BELUM MASUK / SELISIH: <b>' + rp(tF - tU - dcDiff) + '</b> ▸</span>';
+      (S.TANPA[0] ? '<span>Uang masuk tanpa faktur: <b>' + rp(S.TANPA[2]) + '</b></span>' : '') + (S.DICEK[0] ? '<span class="pt-dc" id="ccDc" role="button" tabindex="0" title="Klik untuk lihat rincian faktur yang sudah dicek &amp; lunas di PJvsUM (dihitung Cocok, selisihnya tidak masuk angka selisih)">Selisih dicek &amp; lunas: <b>' + rp(dcDiff) + '</b> ▸</span>' : '') + '<span class="pt-fs" id="ccSel" role="button" tabindex="0" title="Klik untuk lihat rincian faktur yang selisih">BELUM MASUK / SELISIH: <b>' + rp(tF - tU - dcDiff - lnDiff) + '</b> ▸</span>';
     var STL = { COCOK: 'Cocok', KURANG: 'Kurang', LEBIH: 'Lebih', BELUM: 'Belum ada UM', TANPA: 'Tanpa faktur', DICEK: 'Dicek & lunas', CEK: 'Perlu dicek' };
     var cs = '<div class="cc-cards">';
     rows.slice(0, lim).forEach(function (r) {
@@ -810,16 +816,16 @@ async function ccLoadAll() {
   /* ===== RINCIAN SELISIH (klik angka BELUM MASUK / SELISIH di footer) ===== */
   function openSelisih(focusDc) {
     var rows = view || [], ST = { KURANG: 'Kurang', LEBIH: 'Lebih', BELUM: 'Belum ada uang masuk' };
-    var bad = [], dcs = [], cocokDiff = 0, tF = 0, tU = 0, orph = [];
+    var bad = [], dcs = [], lnSum = 0, cocokDiff = 0, tF = 0, tU = 0, orph = [];
     rows.forEach(function (r) {
       if (r.orphan) { orph.push(r); return; }
       tF += r.total; tU += r.paid;
-      if (r.st === 'COCOK') cocokDiff += r.total - r.paid; else if (r.st === 'DICEK') dcs.push(r); else bad.push(r);
+      if (r.lunasOk) lnSum += r.total - r.paid; else if (r.st === 'COCOK') cocokDiff += r.total - r.paid; else if (r.st === 'DICEK') dcs.push(r); else bad.push(r);
     });
     bad.sort(function (a, b) { return Math.abs(b.total - b.paid) - Math.abs(a.total - a.paid); });
     var sum = bad.reduce(function (a, r) { return a + (r.total - r.paid); }, 0), dcSum = dcs.reduce(function (a, r) { return a + (r.total - r.paid); }, 0), mv = $('ccMon').value;
     var h = '<div class="pt-mh"><h3>Rincian Selisih' + (mv ? ' — ' + pe(monLabel(mv)) : '') + '</h3><button type="button" id="ccMx" title="Tutup">✕</button></div>';
-    h += '<div class="pt-ms"><div class="pt-am"><div><span>Total Faktur</span><b>' + rp(tF) + '</b></div><div><span>Total Uang Masuk</span><b>' + rp(tU) + '</b></div><div class="rd"><span>Selisih (Faktur − Uang Masuk)</span><b>' + rp(tF - tU - dcSum) + '</b></div><div><span>Faktur yang selisih</span><b>' + bad.length + '</b></div></div></div>';
+    h += '<div class="pt-ms"><div class="pt-am"><div><span>Total Faktur</span><b>' + rp(tF) + '</b></div><div><span>Total Uang Masuk</span><b>' + rp(tU) + '</b></div><div class="rd"><span>Selisih (Faktur − Uang Masuk)</span><b>' + rp(tF - tU - dcSum - lnSum) + '</b></div><div><span>Faktur yang selisih</span><b>' + bad.length + '</b></div></div></div>';
     if (!bad.length) {
       h += '<div class="pt-ms"><div class="cr-empty" style="padding:22px">Tidak ada faktur yang selisih — semua cocok' + (dcs.length ? ' atau sudah dicek &amp; lunas' : '') + '.</div></div>';
     } else {
@@ -895,8 +901,8 @@ async function ccLoadAll() {
       var mv = $('ccMon').value, periode = mv ? monLabel(mv) : 'Semua Bulan';
       var fl = []; if (selText('ccSales')) fl.push('Sales ' + selText('ccSales')); if (selText('ccKat')) fl.push('Produk ' + selText('ccKat')); if (selText('ccSt')) fl.push('Status: ' + selText('ccSt')); if ($('ccTgl').value) fl.push('Tanggal faktur ' + dmy($('ccTgl').value)); if ($('ccQ').value.trim()) fl.push('Cari "' + $('ccQ').value.trim() + '"');
       /* angka ringkasan: sama persis dengan yang tampil di layar */
-      var S = { COCOK: [0, 0, 0], KURANG: [0, 0, 0], LEBIH: [0, 0, 0], BELUM: [0, 0, 0], TANPA: [0, 0, 0], DICEK: [0, 0, 0], CEK: [0, 0, 0] }, tF = 0, tU = 0, nF = 0, dcDiff = 0;
-      view.forEach(function (r) { var a = S[r.st]; if (a) { a[0]++; a[1] += r.total; a[2] += r.paid; } if (!r.orphan) { tF += r.total; tU += r.paid; nF++; if (r.st === 'DICEK') dcDiff += r.total - r.paid; } });
+      var S = { COCOK: [0, 0, 0], KURANG: [0, 0, 0], LEBIH: [0, 0, 0], BELUM: [0, 0, 0], TANPA: [0, 0, 0], DICEK: [0, 0, 0], CEK: [0, 0, 0] }, tF = 0, tU = 0, nF = 0, dcDiff = 0, lnDiff = 0;
+      view.forEach(function (r) { var a = S[r.st]; if (a) { a[0]++; a[1] += r.total; a[2] += r.paid; } if (!r.orphan) { tF += r.total; tU += r.paid; nF++; if (r.st === 'DICEK') dcDiff += r.total - r.paid; else if (r.lunasOk) lnDiff += r.total - r.paid; } });
 
       var COLS = [['Tanggal', 10, 'c'], ['No. Faktur', 17, 'c'], ['Produk', 11, 'c'], ['Total Faktur', 13, 'r'], ['Sales', 9, 'c'], ['Customer', 25, 'l'], ['Alamat', 22, 'l'],
         ['Tanggal', 10, 'c'], ['No. Faktur UM', 17, 'c'], ['Toko (UM)', 25, 'l'], ['Minyak', 11, 'r'], ['Rupa2', 11, 'r'], ['Total UM', 12, 'r'], ['Status UM', 11, 'c'], ['Selisih', 11, 'r'], ['Keterangan', 42, 'l']];
@@ -947,7 +953,7 @@ async function ccLoadAll() {
         if (r.orphan) for (var oc = 1; oc <= NP; oc++) row.getCell(oc).fill = fill('FFF8BBD0');   /* tidak ada di Penjualan: sisi Penjualan kosong, merah muda */
       });
       /* total */
-      var tr = ws.addRow(['TOTAL ' + nF.toLocaleString('id-ID') + ' FAKTUR', '', '', tF, '', '', '', '', '', 'Total Uang Masuk:', '', '', tU, '', tF - tU - dcDiff, 'BELUM MASUK / SELISIH ←']);
+      var tr = ws.addRow(['TOTAL ' + nF.toLocaleString('id-ID') + ' FAKTUR', '', '', tF, '', '', '', '', '', 'Total Uang Masuk:', '', '', tU, '', tF - tU - dcDiff - lnDiff, 'BELUM MASUK / SELISIH ←']);
       ws.mergeCells(tr.number, 1, tr.number, 3); ws.mergeCells(tr.number, 10, tr.number, 12);
       for (var k = 1; k <= N; k++) {
         var tc = tr.getCell(k); tc.font = { bold: true, size: 10, color: { argb: k === 15 || k === 16 ? 'FFB91C1C' : 'FF000000' } }; tc.fill = fill('FFE3F2FD');
