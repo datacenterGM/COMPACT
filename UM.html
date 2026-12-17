@@ -447,6 +447,30 @@
     /* Sembunyikan tombol tab Kelola Bulan dari barisan tab utama */
     .tab[data-tab="manage"] { display: none; }
 
+
+    /* ===== Tab Lihat Laporan (tampilan seperti lembar Excel) ===== */
+    .lv-sheet{background:#fff;color:#000;border:1px solid var(--border);border-radius:8px;padding:10px;overflow:auto;margin-bottom:12px;font-family:Calibri,Arial,sans-serif}
+    .lv-sheet table{border-collapse:collapse;font-size:12px;width:100%;min-width:1150px}
+    .lv-sheet thead{position:static}
+    .lv-sheet th,.lv-sheet td{border:1px solid #000;padding:2px 6px;white-space:nowrap;text-align:left;background:#fff;color:#000;text-transform:none;letter-spacing:0;font-size:12px}
+    .lv-sheet th{text-align:center;font-weight:700;font-size:12.5px}
+    .lv-sheet tr:hover td{background:#fff}
+    .lv-sheet .h,.lv-sheet tr:hover td.h,.lv-sheet th.h{background:#F8CBAD;font-weight:700}
+    .lv-sheet .g,.lv-sheet tr:hover td.g,.lv-sheet th.g{background:#FFC000}
+    .lv-sheet .b,.lv-sheet tr:hover td.b,.lv-sheet th.b{background:#CCD4DE}
+    .lv-sheet td.n{text-align:right}.lv-sheet td.c{text-align:center}
+    .lv-sheet td.nb,.lv-sheet th.nb{border:none;background:#fff}
+    .lv-sheet tr.bad td,.lv-sheet tr.bad:hover td{outline:0}
+    .lv-sheet tr.bad td.f{background:#ffd6d6}
+    .lv-sheet .warn{color:#b00020;font-weight:700;cursor:help;text-align:center}
+    .lv-sheet .ttl{display:flex;justify-content:space-between;font-weight:700;margin-bottom:4px}
+    .lv-sheet .sec{font-weight:700;margin:8px 0 3px}
+    .lv-sheet table.sum{width:auto;min-width:0;margin:8px 0 0 auto}
+    .lv-anom{margin:0 0 16px;border-radius:8px;padding:10px 14px;font-size:.85rem;border:1px solid}
+    .lv-anom.ok{background:rgba(34,197,94,.12);border-color:#22c55e}
+    .lv-anom.bad{background:rgba(239,68,68,.12);border-color:#ef4444}
+    .lv-anom ul{margin:6px 0 0 18px}.lv-anom li{margin:2px 0}
+    .lv-anom .t-warn{color:#d97706;font-weight:700}.lv-anom .t-err{color:#dc2626;font-weight:700}
     .empty {
       text-align: center; padding: 60px 20px; color: var(--muted);
     }
@@ -633,6 +657,7 @@
         <button class="tab" data-tab="rincian" onclick="switchTab('rincian')">Rincian Harian</button>
         <button class="tab" data-tab="titip" onclick="switchTab('titip')">🤝 TITIP</button>
         <button class="tab" data-tab="laporan" onclick="switchTab('laporan')">📋 Laporan Harian</button>
+        <button class="tab" data-tab="lihat" onclick="switchTab('lihat')">🧾 Lihat Laporan</button>
         <!-- Tombol tab manage disembunyikan lewat CSS, tapi tetap ada di HTML untuk logic -->
         <button class="tab" data-tab="manage" onclick="switchTab('manage')">Kelola Bulan</button>
       </div>
@@ -898,6 +923,18 @@
         </div>
         <div class="pagination" id="cekPagination"></div>
       </div>
+    </div>
+
+    <div id="tab-lihat" style="display:none">
+      <div class="toolbar"><div class="toolbar-left">
+        <select id="lvMonth" onchange="lvMonthChange()"></select>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="lvStep(-1)">◀</button>
+        <select id="lvDate" onchange="lvRender(true)"></select>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="lvStep(1)">▶</button>
+        <label style="font-size:.8rem;color:var(--muted)"><input type="checkbox" id="lvOnlyAnom" onchange="lvRender(true)"> Hanya hari ber-anomali</label>
+        <span id="lvInfo" style="color:var(--muted);font-size:.78rem"></span>
+      </div></div>
+      <div id="lvOut"></div>
     </div>
 
     <div id="tab-laporan" style="display:none">
@@ -5070,6 +5107,115 @@ function toggleMenu(e) {
       toast(`Excel diunduh: ${days.length} sheet, ${fmt(nf)} faktur` + (printOk ? '' : ' (atur Landscape + Fit to 1 page wide sebelum cetak)'));
     }
 
+
+    // ===================== TAB: LIHAT LAPORAN (tampilan seperti Excel + keterangan anomali) =====================
+    const lvN = n => n ? Number(n).toLocaleString('id-ID') : '';
+    const lvRp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    const lvPaid = x => (x.mCash || 0) + (x.mTf || 0) + (x.rCash || 0) + (x.rTf || 0);
+    function lvDayInfo(key, d) {
+      const [dd, mm] = String(d.tgl).split('-').map(Number), y0 = +key.slice(0, 4), km = +key.slice(5, 7);
+      const yy = mm === 12 && km === 1 ? y0 - 1 : (mm === 1 && km === 12 ? y0 + 1 : y0);
+      const hari = LH_HARI[new Date(Date.UTC(yy, mm - 1, dd)).getUTCDay()];
+      return { label: `${hari} ${String(dd).padStart(2, '0')}/${String(mm).padStart(2, '0')}/${yy}` };
+    }
+    // Pemeriksaan: tiap faktur + total harian. Hasil: { rows: Map(txn -> [{lv,msg}]), list: [{lv,x,msg}] }
+    function lvAnalyze(d) {
+      const rows = new Map(), list = [], tx = d.txns || [], seen = {};
+      const add = (x, lv, msg) => { if (x) { if (!rows.has(x)) rows.set(x, []); rows.get(x).push({ lv, msg }); } list.push({ lv, x, msg }); };
+      tx.forEach(x => { const k = String(x.faktur).trim(); (seen[k] = seen[k] || []).push(x); });
+      tx.forEach(x => {
+        const paid = lvPaid(x), tag = Number(x.tagihan) || 0, ket = String(x.ket || '').trim(), f = getKetFlags(x);
+        const sisa = tag - paid;
+        if (f.lunas && f.titip) add(x, 'err', 'Keterangan berisi LUNAS dan TITIP sekaligus');
+        if (tag <= 0) add(x, 'warn', 'Tagihan kosong / 0');
+        if (f.lunas && tag > 0 && sisa > 1) add(x, 'err', `Ket "LUNAS" tapi nominal kurang — sisa ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid)}). Mungkin seharusnya TITIP.`);
+        if (tag > 0 && sisa < -1) add(x, 'err', `Pembayaran melebihi tagihan ${lvRp(-sisa)}`);
+        if (f.titip && !f.lunas && tag > 0 && sisa <= 1 && paid > 0) add(x, 'warn', 'Ket TITIP tapi nominal sudah penuh — seharusnya LUNAS?');
+        if (f.titip && paid <= 0) add(x, 'warn', 'Ket TITIP tapi tidak ada nominal pembayaran');
+        if (!ket && paid > 0) add(x, 'warn', `Keterangan kosong (masuk ${lvRp(paid)}${sisa > 1 ? ', sisa ' + lvRp(sisa) : ''})`);
+        if (!ket && paid <= 0) add(x, 'warn', 'Tidak ada pembayaran dan tidak ada keterangan');
+        if (ket && !f.lunas && !f.titip && sisa > 1) add(x, 'warn', `Ket "${ket}" tapi nominal kurang — sisa ${lvRp(sisa)}`);
+        if (seen[String(x.faktur).trim()].length > 1 && seen[String(x.faktur).trim()][0] === x) add(x, 'warn', `Faktur muncul ${seen[String(x.faktur).trim()].length}× di hari ini`);
+      });
+      const sm = k => tx.reduce((a, x) => a + (x[k] || 0), 0);
+      [['mc', 'mCash', 'Minyak Cash'], ['mt', 'mTf', 'Minyak TF'], ['rc', 'rCash', 'Rupa Cash'], ['rt', 'rTf', 'Rupa TF']].forEach(([a, b, n]) => {
+        if (tx.length && Math.abs((d[a] || 0) - sm(b)) > 1) add(null, 'err', `Total ${n} tersimpan ${lvRp(d[a])} berbeda dengan jumlah faktur ${lvRp(sm(b))} (selisih ${lvRp(Math.abs((d[a] || 0) - sm(b)))})`);
+      });
+      if (!tx.length) add(null, 'warn', 'Tidak ada faktur pada hari ini');
+      return { rows, list };
+    }
+    function lvSheet(key, d, an) {
+      const info = lvDayInfo(key, d), tx = d.txns || [];
+      const sum = r => ['mCash', 'mTf', 'rCash', 'rTf'].map(k => r.reduce((a, x) => a + (x[k] || 0), 0));
+      const cell = (v, c) => `<td class="n ${c}">${lvN(v)}</td>`;
+      function row(i, sl, x, drop) {
+        if (!x) return `<tr><td class="c">${i}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="g"></td><td class="g"></td><td class="b"></td><td class="b"></td><td></td><td></td><td></td></tr>`;
+        const is = an.rows.get(x) || [], bad = is.length ? ' bad' : '', fc = is.length ? ' f' : '';
+        const tag = Number(x.tagihan) || lvPaid(x);
+        return `<tr class="${bad.trim()}"><td class="c">${i}</td><td><b>${esc(sl)}</b></td><td class="${fc.trim()}">${esc(x.faktur)}</td><td>${esc(x.toko)}</td><td>${esc(x.alamat)}</td><td class="c">${esc(x.tglFaktur)}</td><td class="c">${esc(x.jt)}</td><td class="n">${lvN(tag)}</td>` +
+          cell(x.mCash, 'g') + cell(x.mTf, 'g') + cell(x.rCash, 'b') + cell(x.rTf, 'b') +
+          `<td class="c ${fc.trim()}">${esc(getDisplayKet(x) || x.ket || '')}</td><td></td><td class="warn" title="${esc(is.map(z => z.msg).join('\n'))}">${is.length ? '⚠ ' + is.length : ''}</td></tr>`;
+      }
+      function tot(label, v, span) {
+        return `<tr><td class="h c" colspan="${span}">${label}</td>${[0, 1, 2, 3].map(i => `<td class="n ${i < 2 ? 'g' : 'b'}"><b>${lvRp(v[i])}</b></td>`).join('')}<td></td><td class="n h">${lvRp(v[0] + v[1] + v[2] + v[3])}</td><td></td></tr>`;
+      }
+      function head(p) {
+        const L = ['NO', p ? 'SALES' : 'DROPPING/SALES', 'NO FAKTUR', 'NAMA TOKO', 'ALAMAT', 'TGL FAKTUR', 'JT', p ? 'TAGIHAN' : 'NOMINAL FAKTUR'], tf = p ? 'TRANSFER/BG' : 'TRANSFER';
+        return `<thead><tr>${L.map(t => `<th class="h" rowspan="2">${t}</th>`).join('')}<th class="h" colspan="4">PEMBAYARAN</th><th class="h" rowspan="2">KET</th><th class="h" rowspan="2">TOTAL</th><th class="h" rowspan="2" style="color:#b00020">CEK</th></tr>` +
+          `<tr><th class="g" colspan="2">MINYAK</th><th class="b" colspan="2">RUPA-RUPA</th></tr><tr>${'<th class="h"></th>'.repeat(8)}<th class="g">CASH</th><th class="g">${tf}</th><th class="b">CASH</th><th class="b">${tf}</th><th class="h"></th><th class="h"></th><th class="h"></th></tr></thead>`;
+      }
+      const pi = tx.filter(x => x.section === 'PIUTANG'), dr = tx.filter(x => x.section !== 'PIUTANG');
+      const groups = []; pi.forEach(x => { const s = (x.sales || '').trim(), g = groups[groups.length - 1]; if (g && g.s === s) g.r.push(x); else groups.push({ s, r: [x] }); });
+      let h = `<div class="lv-sheet"><div class="ttl"><div>LAPORAN UANG MASUK HARIAN<br>MINYAK &amp; RUPA-RUPA</div><div>${info.label}</div></div><div class="sec">PIUTANG TEMPO</div><table>${head(true)}<tbody>`;
+      const pAll = [0, 0, 0, 0];
+      if (!groups.length) h += row(1, '', null);
+      groups.forEach(g => {
+        g.r.forEach((x, i) => { h += row(i + 1, i ? '' : g.s, x); });
+        const v = sum(g.r); v.forEach((n, i) => pAll[i] += n); h += tot('TOTAL', v, 8) + '<tr><td class="nb" colspan="15">&nbsp;</td></tr>';
+      });
+      h += `<tr><td class="nb" colspan="5"></td>${tot('UANG MASUK DARI PIUTANG', pAll, 3).replace('<tr>', '')}`;
+      h += `</tbody></table><div class="sec" style="margin-top:14px">CASH DROPPING</div><table>${head(false)}<tbody>`;
+      for (let i = 0; i < Math.max(10, dr.length); i++) h += row(i + 1, dr[i] ? dr[i].sales : '', dr[i] || null, true);
+      const dAll = sum(dr); h += tot('TOTAL', dAll, 8);
+      h += '<tr><td class="nb" colspan="15">&nbsp;</td></tr>';
+      h += `<tr><td class="nb" colspan="5"></td>${tot('UANG MASUK CASH', dAll, 3).replace('<tr>', '')}</tbody></table>`;
+      const G = [0, 1, 2, 3].map(i => pAll[i] + dAll[i]);
+      h += `<table class="sum"><tr><th class="h" rowspan="3">TOTAL UANG MASUK</th><th class="g" colspan="2">MINYAK</th><th class="b" colspan="2">RUPA-RUPA</th></tr><tr><th class="g">CASH</th><th class="g">TRANSFER</th><th class="b">CASH</th><th class="b">TRANSFER</th></tr><tr>${G.map((v, i) => `<td class="n ${i < 2 ? 'g' : 'b'}"><b>${lvRp(v)}</b></td>`).join('')}</tr>` +
+        `<tr><th class="h" colspan="3">TOTAL CASH</th><td class="n h" colspan="2">${lvRp(G[0] + G[2])}</td></tr><tr><th class="h" colspan="3">TOTAL TRANSFER</th><td class="n h" colspan="2">${lvRp(G[1] + G[3])}</td></tr><tr><th class="h" colspan="3">TOTAL SEMUA</th><td class="n h" colspan="2">${lvRp(G[0] + G[1] + G[2] + G[3])}</td></tr></table></div>`;
+      // keterangan anomali
+      if (!an.list.length) return h + '<div class="lv-anom ok">✓ Tidak ada anomali pada laporan ini.</div>';
+      return h + `<div class="lv-anom bad"><b>⚠ Keterangan Anomali — ${info.label} (${an.list.length})</b><ul>` + an.list.map(z =>
+        `<li><span class="t-${z.lv}">${z.lv === 'err' ? 'SALAH' : 'CEK'}</span> ${z.x ? '<b>' + esc(z.x.faktur) + '</b> · ' + esc(z.x.toko) + ' — ' : ''}${esc(z.msg)}</li>`).join('') + '</ul></div>';
+    }
+    const lvSorted = key => (store[key].days || []).slice().sort((a, b) => String(a.tgl).split('-').reverse().join('').localeCompare(String(b.tgl).split('-').reverse().join('')));
+    function lvFillMonths() {
+      const sel = document.getElementById('lvMonth'), keys = monthKeys(), prev = sel.value;
+      sel.innerHTML = keys.map(k => `<option value="${esc(k)}">${esc((store[k] && store[k].label) || k)}</option>`).join('');
+      sel.value = keys.includes(prev) ? prev : (keys[keys.length - 1] || '');
+    }
+    function lvMonthChange() { document.getElementById('lvDate').dataset.reset = '1'; lvRender(); }
+    function lvStep(n) {
+      const s = document.getElementById('lvDate'), i = s.selectedIndex + n;
+      if (i >= 1 && i < s.options.length) { s.selectedIndex = i; lvRender(true); }
+    }
+    async function lvRender(keep) {
+      if (!keep) lvFillMonths();
+      const key = document.getElementById('lvMonth').value, out = document.getElementById('lvOut'), ds = document.getElementById('lvDate'), info = document.getElementById('lvInfo');
+      if (!key || !store[key]) { out.innerHTML = '<div class="empty">Belum ada data bulan. Upload Excel laporan harian dulu.</div>'; ds.innerHTML = ''; return; }
+      await ensureMonthLoaded(key);
+      const days = lvSorted(key);
+      if (!keep || ds.dataset.reset === '1' || ds.dataset.key !== key) {
+        ds.innerHTML = '<option value="all">Semua Tanggal</option>' + days.map(d => `<option value="${esc(d.tgl)}">${esc(lvDayInfo(key, d).label)}</option>`).join('');
+        ds.value = days.length ? days[days.length - 1].tgl : 'all'; ds.dataset.reset = ''; ds.dataset.key = key;
+      }
+      let show = ds.value === 'all' ? days : days.filter(d => d.tgl === ds.value), nBad = 0;
+      const an = new Map(days.map(d => [d, lvAnalyze(d)]));
+      days.forEach(d => { if (an.get(d).list.length) nBad++; });
+      if (ds.value === 'all' && document.getElementById('lvOnlyAnom').checked) show = show.filter(d => an.get(d).list.length);
+      out.innerHTML = show.length ? show.map(d => lvSheet(key, d, an.get(d))).join('') : '<div class="empty">Tidak ada hari yang cocok dengan filter.</div>';
+      info.textContent = `${days.length} hari · ${nBad ? '⚠ ' + nBad + ' hari ada anomali' : '✓ tanpa anomali'}`;
+    }
+
     // Sambungkan tab baru ke switchTab tanpa mengubah fungsi aslinya
     (function () {
       const orig = window.switchTab;
@@ -5085,6 +5231,22 @@ function toggleMenu(e) {
         }
         if (lh) lh.style.display = 'none';
         return orig.apply(this, arguments);
+      };
+    })();
+
+    (function () {
+      const prev = window.switchTab;
+      window.switchTab = async function (name) {
+        const lv = document.getElementById('tab-lihat');
+        if (name === 'lihat' && lv && !document.documentElement.classList.contains('titip-only')) {
+          document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'lihat'));
+          ['dashboard', 'detail', 'rincian', 'titip', 'manage', 'laporan'].forEach(t => { const el = document.getElementById('tab-' + t); if (el) el.style.display = 'none'; });
+          lv.style.display = 'block';
+          await lvRender();
+          return;
+        }
+        if (lv) lv.style.display = 'none';
+        return prev.apply(this, arguments);
       };
     })();
   </script>
