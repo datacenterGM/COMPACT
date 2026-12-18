@@ -201,10 +201,10 @@
 #tab-cekcash #ccSum > span { position: relative; }
 #tab-cekcash #ccSum > span::after { content: "KLIK UNTUK DETAIL"; position: absolute; left: 50%; top: calc(100% + 7px); transform: translate(-50%, -4px); z-index: 30; padding: 5px 10px; border-radius: 6px; background: #1e3a8a; color: #fff; font-size: .68rem; font-weight: 700; letter-spacing: .06em; white-space: nowrap; box-shadow: 0 6px 16px rgba(30,58,138,.35); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, transform .15s, visibility .15s; }
 #tab-cekcash #ccSum > span:hover::after, #tab-cekcash #ccSum > span:focus-visible::after { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
-/* baris anomali: merah muda di sisi Penjualan dan Uang Masuk */
-#tab-cekcash .cc-tbl tbody tr.cc-kurang td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-lebih td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-belum td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-cek td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-tanpa td:not(.cc-orph) { background: #ffdbe4 !important; }
-#tab-cekcash .cc-tbl tbody tr.cc-kurang:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-lebih:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-belum:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-cek:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-tanpa:hover td:not(.cc-orph) { background: #ffc9d6 !important; }
-:root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-kurang td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-lebih td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-belum td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-cek td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-tanpa td:not(.cc-orph) { background: #4a1d2a !important; }
+/* baris anomali: oranye (menyolok) di sisi Penjualan dan Uang Masuk */
+#tab-cekcash .cc-tbl tbody tr.cc-kurang td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-lebih td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-belum td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-cek td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-tanpa td:not(.cc-orph) { background: #ffd199 !important; }
+#tab-cekcash .cc-tbl tbody tr.cc-kurang:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-lebih:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-belum:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-cek:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-tanpa:hover td:not(.cc-orph) { background: #ffbd78 !important; }
+:root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-kurang td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-lebih td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-belum td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-cek td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-tanpa td:not(.cc-orph) { background: #5c3510 !important; }
 #tab-cekcash .cc-note.bad { border-color: #f59e0b; background: rgba(245,158,11,.10); }
 #tab-cekcash .cc-note.ok { border-color: #22c55e; background: rgba(34,197,94,.10); }
 #tab-cekcash .cc-hint { font-size: .72rem; color: var(--cr-mute); }
@@ -607,7 +607,7 @@ async function ccLoadAll() {
       }
       else if (f === 'belum' || f === 'laporan') { st = 'BELUM'; ket = f === 'laporan' ? 'LAPORAN UM BELUM SAMPAI TANGGAL FAKTUR INI' : 'DATA UM BELUM ADA'; }
       else if (f === 'ok' && !/^BEDA/.test(ket)) st = 'COCOK';
-      else if (f === 'beda') st = diff < 0 ? 'KURANG' : 'LEBIH';
+      else if (f === 'beda') st = (u && u.rows.some(function (x) { return x.ket === 'LUNAS'; })) ? 'CEK' : (diff < 0 ? 'KURANG' : 'LEBIH');   /* status UM tertulis LUNAS tapi nominal tidak sama dengan faktur -> Perlu dicek (anomali), bukan Kurang/Lebih biasa */
       else st = 'CEK';                                   /* nomor faktur / identitas / status UM beda walau nominal cocok */
       /* nominal cocok tapi data beda (mis. sales UM beda) + catatan LUNAS di PJvsUM -> LUNAS normal, tidak lagi "Perlu dicek" */
       if (st === 'CEK' && noteLunas) { st = 'COCOK'; lunasOk = true; wasCek = true; }
@@ -784,7 +784,7 @@ async function ccLoadAll() {
       (r.orphan ? '' : '<div class="' + (r.st === 'COCOK' || r.st === 'DICEK' ? '' : 'rd') + '"><span>' + (r.diff < 0 ? 'Kurang' : r.diff > 0 ? 'Lebih' : 'Selisih') + '</span><b>' + rp(Math.abs(r.diff)) + '</b></div>') + '</div>';
     if (!r.orphan) {
       var isLunasUM = !!(u && u.rows.some(function (x) { return x.ket === 'LUNAS'; }));
-      if ((r.st === 'KURANG' || r.st === 'LEBIH') && isLunasUM) {
+      if ((r.st === 'KURANG' || r.st === 'LEBIH' || (r.st === 'CEK' && Math.abs(r.diff) >= 1)) && isLunasUM) {
         h += '<div class="cc-note bad">Tertulis di UANG MASUK : LUNAS , &nbsp;tapi uang masuk TIDAK = nominal FAKTUR<br>Kemungkinan TITIP, Salah Ketik Uang Masuk, Ada Retur, Ada pengurangan qty atau hal lainnya CEK ULANG !' + fixLink + '</div>';
       } else if (r.st === 'BELUM') {
         h += '<div class="cc-note bad">Belum ada data UANG MASUK untuk faktur ini.<br>Kemungkinan belum disetor, TITIP, atau No Faktur salah ketik di Uang Masuk — CEK ULANG !' + fixLink + '</div>';
