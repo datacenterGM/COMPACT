@@ -1147,6 +1147,10 @@ function openDetail(e) {
   }
   if (fl === 'nol') A.push(['w', (e.ketUM ? 'Keterangan di UM: <b>' + pe(e.ketUM) + '</b>. ' : '') + 'Uang masuk di UM hanya <b>' + R(paid) + '</b> dari total faktur <b>' + R(e.tot) + '</b> (sisa <b>' + R(e.tot - paid) + '</b>). Cocokkan dengan nota / laporan UM asli: nominalnya belum diisi, atau keterangannya salah.', e.no]);
   if (e.idn && e.idn.msgs) e.idn.msgs.forEach(m => A.push(['w', m + ' Cocokkan dengan nota asli.']));
+  if (sT > 0 && Math.abs(sT - paid) >= 1) {   // nilai Tagihan yang ditulis di UM tidak sama dengan uang masuk (Minyak + Rupa-rupa)
+    const dT = sT - paid;
+    A.push(['w', 'Nilai <b>Tagihan di UM</b> (' + R(sT) + ') berbeda dengan <b>Uang Masuk</b> (' + R(paid) + '): ' + (dT > 0 ? 'tagihan lebih besar <b>' + R(dT) + '</b> dari yang masuk (kemungkinan titip / belum dibayar penuh)' : 'uang masuk melebihi tagihan sebesar <b>' + R(-dT) + '</b>') + '. Cocokkan dengan nota / laporan UM asli: salah satu angka di UM kemungkinan salah ketik.']);
+  }
   if (!A.length) A.push(['o', 'Tidak ada perbedaan: pembayaran di UM sama dengan total faktur; toko, alamat dan sales cocok (yang terisi di UM).']);
 
   let rvInfo = '';
