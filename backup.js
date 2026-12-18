@@ -16,6 +16,8 @@ const DBS = [
   { k: 'pjbayar', db: 'pjbayar-v1', st: 'pjbayar-data' },   /* ubahan jenis bayar faktur Cash/Tempo (tab PJ & PJvsUM) */
   { k: 'pjharga', db: 'pjharga-v1', st: 'pjharga-data' },   /* perubahan harga beli (tab Penjualan) */
   { k: 'ar', db: 'piutangHarianDB', st: 'slots', kp: 'slot' },   /* data AR dari AR.html (slot A & B) */
+  { k: 'pjedit', db: 'pjedit-v1', st: 'pjedit-data', opt: true },   /* ubah item faktur (batal per produk / kurangi jumlah) di tab Penjualan */
+  { k: 'pjtitip', db: 'pjbayar-v1', st: 'pjbayar-data', key: 'titip', opt: true },   /* faktur Cash yang dikonfirmasi 'titip' (satu store dengan pjbayar, kunci berbeda) */
   { k: 'pjrev', ls: 'pjum_review_v1' },   /* tanda "Sudah dicek & Lunas" + catatan dari tab PJvsUM (disimpan di localStorage, bukan IndexedDB) */
 ];
 let QUIET = false;
@@ -91,7 +93,7 @@ async function readOne(c) {
   if (c.ls) { try { return JSON.parse(LS.getItem(c.ls) || 'null'); } catch (e) { return null; } }
   const db = await idb(c.db, c.st, c.kp);
   try { const s = db.transaction(c.st).objectStore(c.st); if (c.all) { const rk = s.getAllKeys(), rv = s.getAll(); const [ks, vs] = await Promise.all([rq(rk), rq(rv)]); return ks.map((k, i) => ({ key: k, val: vs[i] })); }
-    return await rq(c.kp ? s.getAll() : s.get('latest')); }
+    return await rq(c.kp ? s.getAll() : s.get(c.key || 'latest')); }
   finally { db.close(); }
 }
 async function snap() {
@@ -157,16 +159,17 @@ async function quick() {
   const st = fpNew(); let n = 0;
   for (const c of DBS) {
     let v = await readOne(c);
+    if (c.opt && !(v && v.items && Object.keys(v.items).length)) continue;   /* entri opsional kosong: sidik jari tetap seperti sebelum fitur ini */
     if (c.ls && !(v && Object.keys(v).length)) continue;   /* belum ada tanda dicek: sidik jari tetap seperti sebelum fitur ini, device lama tidak dianggap berubah */
     await fpWalk(c.k, st); await fpWalk(v, st);
-    if (!c.ls) n += cntOf(c.k, v); v = null;   /* tanda dicek tidak dihitung: device baru tetap dianggap kosong & otomatis ambil dari cloud */
+    if (!c.ls && !c.opt) n += cntOf(c.k, v); v = null;   /* tanda dicek tidak dihitung: device baru tetap dianggap kosong & otomatis ambil dari cloud */
   }
   return { fp: fpEnd(st), empty: !n };
 }
 /* Sidik jari dari snapshot yang SUDAH ada (dipakai setelah upload; tidak membaca ulang database). */
 async function fpOfSnap(o) {
   const st = fpNew();
-  for (const c of DBS) { if (c.ls && !(o.d[c.k] && Object.keys(o.d[c.k]).length)) continue; await fpWalk(c.k, st); await fpWalk(o.d[c.k], st); }
+  for (const c of DBS) { if (c.opt && !(o.d[c.k] && o.d[c.k].items && Object.keys(o.d[c.k].items).length)) continue; if (c.ls && !(o.d[c.k] && Object.keys(o.d[c.k]).length)) continue; await fpWalk(c.k, st); await fpWalk(o.d[c.k], st); }
   return fpEnd(st);
 }
 
@@ -207,8 +210,8 @@ async function apply(o) {
       const tx = db.transaction(c.st, 'readwrite'), s = tx.objectStore(c.st), v = o.d[c.k];
       try {
         if (c.kp && s.keyPath !== c.kp) throw new Error('Struktur penyimpanan "' + c.db + '" berbeda dari yang diharapkan. Restore bagian ini dibatalkan.');
-        s.clear();
-        if (c.all) (v || []).forEach(x => s.put(x.val, x.key)); else if (c.kp) (v || []).forEach(x => s.put(x)); else if (v) s.put(v, 'latest');
+        if (c.all || c.kp) s.clear(); else s.delete(c.key || 'latest');
+        if (c.all) (v || []).forEach(x => s.put(x.val, x.key)); else if (c.kp) (v || []).forEach(x => s.put(x)); else if (v) s.put(v, c.key || 'latest');
       } catch (e) { try { tx.abort(); } catch (_) {} throw e; }
       await txd(tx);
     } finally { db.close(); }
@@ -218,11 +221,11 @@ async function apply(o) {
 function cnt(o) {
   const d = o.d || {};
   return { p: cntOf('penjualan', d.penjualan), u: cntOf('uangmasuk', d.uangmasuk), u2: cntOf('um2', d.um2), a: cntOf('ar', d.ar),
-    b: cntOf('pjbatal', d.pjbatal), h: cntOf('pjharga', d.pjharga), m: cntOf('cekmanual', d.cekmanual), r: cntOf('pjrev', d.pjrev) };
+    b: cntOf('pjbatal', d.pjbatal), h: cntOf('pjharga', d.pjharga), m: cntOf('cekmanual', d.cekmanual), r: cntOf('pjrev', d.pjrev), e: cntOf('pjedit', d.pjedit), t: cntOf('pjtitip', d.pjtitip) };
 }
 const sum = o => {
-  const c = cnt(o), f = x => x.toLocaleString("id-ID"), man = c.b + c.h + c.m + c.r;
-  return `Penjualan: ${f(c.p)} file • Uang Masuk: ${f(c.u2)} bulan • AR: ${f(c.a)} file` + (man ? ` • Keputusan manual: ${f(man)} (batal ${f(c.b)}, harga ${f(c.h)}, cek ${f(c.m)}, dicek ${f(c.r)})` : '');
+  const c = cnt(o), f = x => x.toLocaleString("id-ID"), man = c.b + c.h + c.m + c.r + c.e + c.t;
+  return `Penjualan: ${f(c.p)} file • Uang Masuk: ${f(c.u2)} bulan • AR: ${f(c.a)} file` + (man ? ` • Keputusan manual: ${f(man)} (batal ${f(c.b)}, harga ${f(c.h)}, cek ${f(c.m)}, dicek ${f(c.r)}, ubah item ${f(c.e)}, titip ${f(c.t)})` : '');
 };
 /* Kosong = TIDAK ADA data apa pun, termasuk keputusan manual. */
 const isEmpty = o => { const c = cnt(o); return !(c.p || c.u || c.u2 || c.a || c.b || c.h || c.m); };
