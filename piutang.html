@@ -44,6 +44,7 @@ thead{position:sticky;top:0;z-index:3}
 th{background:var(--head);color:var(--text);font-weight:600;padding:5px 4px;white-space:nowrap;text-align:center;border:1px solid var(--line);font-size:.7rem}
 th.pj,th.um{color:#fff;border-color:rgba(255,255,255,.22)}
 th.pj{background:var(--pj)}th.um{background:var(--um)}
+#ptBody thead tr.grp th{font-size:.78rem;letter-spacing:.06em;padding:6px 4px}
 td{padding:4px 5px;white-space:nowrap;border-bottom:1px solid var(--line);border-right:1px solid var(--line);background:var(--card);color:var(--text)}
 td:last-child{border-right:0}
 tr:hover td{background:var(--hover)}
@@ -134,16 +135,16 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 .dash>.dash-head{display:none}
 .dash{margin-top:0}
 /* Kolom Pembayaran (Nominal, Sisa) dan Ket dilebarkan; geser ke kanan bila tidak muat */
-#ptBody thead tr:nth-child(2) th:nth-child(3n+2),#ptBody thead tr:nth-child(2) th:nth-child(3n){width:78px;min-width:78px}
+#ptBody thead tr:nth-child(3) th:nth-child(3n+2),#ptBody thead tr:nth-child(3) th:nth-child(3n){width:78px;min-width:78px}
 #ptBody td.kt{width:240px;min-width:240px;max-width:240px}
 #ptBody{overflow-x:scroll}
 /* 5 kartu ringkasan */
 .kpi.teal{--accent:#0d9488}
 @media(min-width:1001px){.kpi-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 /* Kolom No. Faktur dan Customer dibekukan saat tabel digeser ke kanan */
-#ptBody thead tr:first-child th:nth-child(5),#ptBody thead tr:first-child th:nth-child(8),#ptBody tr.rw td:nth-child(5),#ptBody tr.rw td:nth-child(8){position:sticky;left:0;z-index:2}
-#ptBody thead tr:first-child th:nth-child(8),#ptBody tr.rw td:nth-child(8){left:var(--w-faktur,120px);box-shadow:2px 0 0 var(--line),4px 0 6px -2px rgba(15,23,42,.18)}
-#ptBody thead tr:first-child th:nth-child(5),#ptBody thead tr:first-child th:nth-child(8){z-index:4}
+#ptBody thead tr:nth-child(2) th:nth-child(5),#ptBody thead tr:nth-child(2) th:nth-child(8),#ptBody tr.rw td:nth-child(5),#ptBody tr.rw td:nth-child(8){position:sticky;left:0;z-index:2}
+#ptBody thead tr:nth-child(2) th:nth-child(8),#ptBody tr.rw td:nth-child(8){left:var(--w-faktur,120px);box-shadow:2px 0 0 var(--line),4px 0 6px -2px rgba(15,23,42,.18)}
+#ptBody thead tr:nth-child(2) th:nth-child(5),#ptBody thead tr:nth-child(2) th:nth-child(8){z-index:4}
 
 /* ===== Tampilan HP: kartu per faktur, kontrol besar, tanpa scroll bersarang ===== */
 .cards{display:none}
@@ -484,8 +485,8 @@ function render() {
   $('ptQx').style.display = $('ptQ').value ? 'block' : 'none';
   $('ptCnt').textContent = rows.length + ' faktur' + (hasL ? ' (termasuk lunas)' : '');
   if (!rows.length) { bar.innerHTML = '<div class="empty">' + (!S.snap.nSales ? 'Data penjualan belum ada. Buka tab <b>PJ</b> dan upload file Excel penjualan, lalu klik <b>⟳ Muat ulang data</b>.' : !S.snap.hasUM ? 'Data Uang Masuk belum terbaca. Buka tab <b>UM</b> dan upload Excel Uang Masuk, lalu klik <b>⟳ Muat ulang data</b>.' : 'Tidak ada piutang Tempo yang cocok.') + '</div>'; $('ptFoot').innerHTML = ''; return; }
-  var h = '<table><thead><tr><th class="pj" rowspan="2">Tgl Faktur</th><th class="pj" rowspan="2">Tgl JT</th><th class="pj" rowspan="2" title="Hari sejak tanggal faktur (sama dengan PJvsUM)">OD</th><th class="pj" rowspan="2">Sales</th><th class="pj" rowspan="2">No. Faktur</th><th class="pj" rowspan="2">K Produk</th><th class="pj" rowspan="2">Total Faktur</th><th class="pj" rowspan="2">Customer</th><th class="pj" rowspan="2">Alamat</th>' +
-    '<th class="um" colspan="9">Pembayaran</th><th class="um" rowspan="2">Status</th><th class="um" rowspan="2">Ket</th><th class="pj" rowspan="2">Kd Customer</th></tr>' +
+  var h = '<table><thead><tr class="grp"><th class="pj" colspan="9">DATA PENJUALAN</th><th class="um" colspan="11">DATA UANG MASUK</th><th class="pj" rowspan="3">Kd Customer</th></tr><tr><th class="pj" rowspan="2">Tgl Faktur</th><th class="pj" rowspan="2">Tgl JT</th><th class="pj" rowspan="2" title="Hari sejak tanggal faktur (sama dengan PJvsUM)">OD</th><th class="pj" rowspan="2">Sales</th><th class="pj" rowspan="2">No. Faktur</th><th class="pj" rowspan="2">K Produk</th><th class="pj" rowspan="2">Total Faktur</th><th class="pj" rowspan="2">Customer</th><th class="pj" rowspan="2">Alamat</th>' +
+    '<th class="um" colspan="9">Pembayaran</th><th class="um" rowspan="2">Status</th><th class="um" rowspan="2">Ket</th></tr>' +
     '<tr><th class="um">Tgl Bayar 1</th><th class="um">Nominal</th><th class="um">Sisa</th><th class="um">Tgl Bayar 2</th><th class="um">Nominal</th><th class="um">Sisa</th><th class="um">Tgl Bayar 3</th><th class="um">Nominal</th><th class="um">Sisa</th></tr></thead><tbody>';
   rows.slice(0, lim).forEach(function (r, ri) {
     var j = jtCls(r), od = r.od;
