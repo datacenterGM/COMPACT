@@ -594,7 +594,7 @@ async function ccLoadAll() {
     if (!sn) { recs = []; return; }
     function mkU(o, ket) {
       return { n: 1, tgl: o.iso || o.tgl || '', no: o.no, toko: o.toko, alamat: o.alamat || '', sales: o.sales || '', ket: ket, minyak: o.mny || 0, rupa: o.rpa || 0,
-        rows: [{ tgl: o.iso || o.tgl || '', tglFk: o.tglFk || '', no: o.no, toko: o.toko, alamat: o.alamat || '', sales: o.sales || '', ket: String(ket || '').toUpperCase(), minyak: o.mny || 0, rupa: o.rpa || 0 }], foreign: [] };
+        rows: [{ tgl: o.iso || o.tgl || '', tglFk: o.tglFk || '', no: o.no, toko: o.toko, alamat: o.alamat || '', sales: o.sales || '', ket: String(ket || '').toUpperCase(), tag: o.tag || 0, minyak: o.mny || 0, rupa: o.rpa || 0 }], foreign: [] };
     }
     sn.rows.forEach(function (e) {
       var um = e.um, f = e.flag, u = um ? mkU(Object.assign({ tglFk: e.tgl }, um), e.statusUM) : null;
@@ -622,14 +622,14 @@ async function ccLoadAll() {
     (sn.orph || []).forEach(function (o) {
       /* nominal dari PJvsUM kosong -> ambil langsung dari data Uang Masuk dengan no faktur yang sama */
       if (!(o.mny || o.rpa)) {
-        var m = 0, p = 0, t = 0, key = String(o.no || '').trim().toUpperCase();
+        var m = 0, p = 0, t = 0, tg = 0, key = String(o.no || '').trim().toUpperCase();
         umRaw.forEach(function (x) {
           if (!key || String(x.no_faktur || '').trim().toUpperCase() !== key) return;
           if (o.toko && x.nama_toko && String(x.nama_toko).trim().toUpperCase() !== String(o.toko).trim().toUpperCase()) return;
-          m += (Number(x.minyak_cash) || 0) + (Number(x.minyak_tf) || 0); p += (Number(x.rupa_cash) || 0) + (Number(x.rupa_tf) || 0); t += Number(x.total_bayar) || 0;
+          m += (Number(x.minyak_cash) || 0) + (Number(x.minyak_tf) || 0); p += (Number(x.rupa_cash) || 0) + (Number(x.rupa_tf) || 0); t += Number(x.total_bayar) || 0; tg += Number(x.tagihan) || 0;
         });
         if (!(m || p)) m = t;   /* hanya total bayar yang terisi */
-        if (m || p) o = Object.assign({}, o, { mny: m, rpa: p });
+        if (m || p) o = Object.assign({}, o, { mny: m, rpa: p, tag: o.tag || tg });
       }
       var u = mkU(o, o.ket), paid = (o.mny || 0) + (o.rpa || 0), fk = String(o.no || '').trim().toUpperCase();
       out.push({ fk: fk, orphan: true, uAll: u, nFor: 0, no: o.no, tgl: '', dk: o.tgl, mk: String(o.tgl).slice(0, 7), kat: o.mny >= o.rpa ? 'MINYAK' : 'RUPA2', total: 0, sales: String(o.sales || '').trim(), cust: '', kd: '', alamat: '', od: null,
@@ -735,8 +735,8 @@ async function ccLoadAll() {
   function recOf(fk) { for (var i = 0; i < recs.length; i++) if (recs[i].fk === fk) return recs[i]; return null; }
   function umTbl(rows, frCls) {
     if (!rows.length) return '<div class="cr-empty" style="padding:14px">Tidak ada.</div>';
-    return '<div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Tgl Bayar</th><th>Tgl Faktur</th><th>No. Faktur (diketik)</th><th>Ket</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Minyak</th><th>Rupa2</th><th>Total</th></tr></thead><tbody>' +
-      rows.map(function (q) { return '<tr' + (frCls ? ' class="pt-fr"' : '') + '><td class="c">' + pe(dmy(q.tgl)) + '</td><td class="c">' + pe(q.tglFk) + '</td><td class="c">' + pe(q.no) + '</td><td class="c">' + stBadge(q.ket) + '</td><td>' + pe(q.toko) + '</td><td>' + pe(q.alamat) + '</td><td>' + pe(q.sales) + '</td><td class="r">' + cell(q.minyak) + '</td><td class="r">' + cell(q.rupa) + '</td><td class="r"><b>' + rp(q.minyak + q.rupa) + '</b></td></tr>'; }).join('') + '</tbody></table></div>';
+    return '<div class="cr-scroll"><table class="pt-tbl"><thead><tr><th>Tgl Bayar</th><th>Tgl Faktur</th><th>No. Faktur (diketik)</th><th>Ket</th><th>Nama Toko</th><th>Alamat</th><th>Sales</th><th>Tagihan</th><th>Minyak</th><th>Rupa2</th><th>Total</th></tr></thead><tbody>' +
+      rows.map(function (q) { return '<tr' + (frCls ? ' class="pt-fr"' : '') + '><td class="c">' + pe(dmy(q.tgl)) + '</td><td class="c">' + pe(q.tglFk) + '</td><td class="c">' + pe(q.no) + '</td><td class="c">' + stBadge(q.ket) + '</td><td>' + pe(q.toko) + '</td><td>' + pe(q.alamat) + '</td><td>' + pe(q.sales) + '</td><td class="r">' + cell(q.tag) + '</td><td class="r">' + cell(q.minyak) + '</td><td class="r">' + cell(q.rupa) + '</td><td class="r"><b>' + rp(q.minyak + q.rupa) + '</b></td></tr>'; }).join('') + '</tbody></table></div>';
   }
   /* tebak faktur yang benar untuk Uang Masuk yang no fakturnya tidak ada di Penjualan */
   function guessFaktur(r) {
@@ -779,13 +779,17 @@ async function ccLoadAll() {
     if (u && u.foreign.length) h += '<div class="pt-ms"><h4>UANG MASUK NO FAKTUR INI TAPI NAMA TOKO BEDA — TIDAK DIHITUNG (' + u.foreign.length + ')</h4>' + umTbl(u.foreign, true) +
       '<div class="cc-hint" style="margin-top:4px">Kemungkinan salah ketik no faktur di Uang Masuk (milik toko lain).</div></div>';
     /* ANGKA + catatan: di bawah tabel Uang Masuk */
+    var tagSum = u ? u.rows.reduce(function (a, x) { return a + (Number(x.tag) || 0); }, 0) : 0;
     h += '<div class="pt-ms"><div class="pt-am cc-am">' + (r.orphan ? '' : '<div><span>Total Faktur (Penjualan)</span><b>' + rp(r.total) + '</b></div>') +
+      '<div><span>Nilai Tagihan UM</span><b>' + (tagSum > 0 ? rp(tagSum) : '—') + '</b></div>' +
       '<div><span>Total Uang Masuk (dihitung)</span><b>' + rp(r.paid) + '</b></div>' +
       (r.orphan ? '' : '<div class="' + (r.st === 'COCOK' || r.st === 'DICEK' ? '' : 'rd') + '"><span>' + (r.diff < 0 ? 'Kurang' : r.diff > 0 ? 'Lebih' : 'Selisih') + '</span><b>' + rp(Math.abs(r.diff)) + '</b></div>') + '</div>';
     if (!r.orphan) {
       var isLunasUM = !!(u && u.rows.some(function (x) { return x.ket === 'LUNAS'; }));
       if ((r.st === 'KURANG' || r.st === 'LEBIH' || (r.st === 'CEK' && Math.abs(r.diff) >= 1)) && isLunasUM) {
-        h += '<div class="cc-note bad">Tertulis di UANG MASUK : LUNAS , &nbsp;tapi uang masuk TIDAK = nominal FAKTUR<br>Kemungkinan TITIP, Salah Ketik Uang Masuk, Ada Retur, Ada pengurangan qty atau hal lainnya CEK ULANG !' + fixLink + '</div>';
+        var tagEq = tagSum > 0 && Math.abs(tagSum - r.total) < 1;
+        var lunasTxt = tagSum <= 0 ? 'tapi uang masuk TIDAK = nominal FAKTUR' : tagEq ? 'tapi UANG MASUK TIDAK = nominal FAKTUR (NILAI TAGIHAN sudah = nominal FAKTUR)' : 'tapi UANG MASUK dan NILAI TAGIHAN TIDAK = NOMINAL FAKTUR';
+        h += '<div class="cc-note bad">Tertulis di UANG MASUK : LUNAS , &nbsp;' + lunasTxt + '<br>Kemungkinan TITIP, Salah Ketik Uang Masuk, Ada Retur, Ada pengurangan qty atau hal lainnya CEK ULANG !' + fixLink + '</div>';
       } else if (r.st === 'BELUM') {
         h += '<div class="cc-note bad">Belum ada data UANG MASUK untuk faktur ini.<br>Kemungkinan belum disetor, TITIP, atau No Faktur salah ketik di Uang Masuk — CEK ULANG !' + fixLink + '</div>';
       } else {

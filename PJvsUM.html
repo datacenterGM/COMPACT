@@ -1694,7 +1694,7 @@ window.getCashSnapshot = function () {
     cekCache.units.forEach(u => {
       if (used.has(u.id)) return;
       const k = String(u.fk0 || '').trim().toUpperCase();
-      out.orph.push({ tgl: String(u.tgl || '').slice(0, 10), no: u.fk0, toko: u.toko || '', alamat: u.alamat || '', sales: u.sales || '', mny: u.mny || 0, rpa: u.rpa || 0, ket: u.ket || '',
+      out.orph.push({ tgl: String(u.tgl || '').slice(0, 10), no: u.fk0, toko: u.toko || '', alamat: u.alamat || '', sales: u.sales || '', mny: u.mny || 0, rpa: u.rpa || 0, tag: u.tag || 0, ket: u.ket || '',
         why: batalMap[k] ? 'faktur sudah dibatalkan di PJ' : (pjKeys.has(k) ? 'nomor ada di PJ, tetapi nama toko / nominal tidak cocok' : 'nomor faktur tidak ada di data PJ') });
     });
   }
