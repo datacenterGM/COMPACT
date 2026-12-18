@@ -61,14 +61,16 @@
   .info b { color:var(--text); }
   .cards { display:flex; flex-wrap:nowrap; gap:.3rem; overflow-x:auto; padding-bottom:2px; scrollbar-width:thin; }
   .cards .sc { flex:1 0 auto; }
-  .sc { background:var(--bg); border:1px solid var(--border); border-left:3px solid var(--muted); border-radius:6px; padding:.12rem .5rem; min-width:0; line-height:1.3; }
+  .sc { --t:var(--muted); position:relative; background:var(--card); border:1px solid color-mix(in srgb, var(--t) 28%, var(--border)); border-radius:4px; padding:.12rem .55rem .15rem; min-width:0; line-height:1.3; }
+  .sc::after { content:""; position:absolute; top:-1px; right:-1px; width:7px; height:7px; border-top:2px solid var(--t); border-right:2px solid var(--t); border-top-right-radius:4px; }
   .sc span { display:block; font-size:.64rem; color:var(--muted); white-space:nowrap; }
+  .sc span::before { content:""; display:inline-block; width:5px; height:5px; background:var(--t); margin-right:5px; vertical-align:middle; position:relative; top:-1px; }
   .sc b { display:block; font-size:.76rem; font-weight:400; color:var(--text); font-variant-numeric:tabular-nums; }
   .sc small { display:block; font-size:.6rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .sc.pj { border-left-color:var(--pj); } .sc.um { border-left-color:var(--um); }
-  .sc.ok { border-left-color:#2e7d32; } .sc.bad { border-left-color:#c62828; }
-  .sc.warn { border-left-color:#f9a825; } .sc.cicil { border-left-color:#4f46e5; }
-  .sc.amb { border-left-color:#d97706; } .sc.amb b { color:#d97706; font-weight:400; }
+  .sc.pj { --t:var(--pj); } .sc.um { --t:var(--um); }
+  .sc.ok { --t:#2e7d32; } .sc.bad { --t:#c62828; }
+  .sc.warn { --t:#f9a825; } .sc.cicil { --t:#4f46e5; }
+  .sc.amb { --t:#d97706; } .sc.amb b { color:#d97706; font-weight:400; }
   .sc[data-selisih] { cursor:pointer; } .sc[data-selisih]:hover { background:var(--row-hover); }
   .snote { margin-top:.45rem; font-size:.76rem; }
   .info a { color:#2563eb; text-decoration:underline; }
