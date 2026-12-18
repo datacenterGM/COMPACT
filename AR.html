@@ -124,6 +124,9 @@ th.alamat{white-space:normal;min-width:140px;max-width:220px}
 td.ket{white-space:normal;min-width:60px;max-width:100px;color:var(--text-soft);font-size:11.5px}
 th.ket{white-space:normal;min-width:60px;max-width:100px;text-align:left}
 td.ket-batal{color:var(--red);font-weight:600}
+.colAksi{width:1%;text-align:center!important}
+.btn-row-del{font-family:inherit;font-size:12px;line-height:1;padding:4px 7px;border:1px solid var(--border-strong);background:var(--input-bg);color:var(--text-soft);border-radius:5px;cursor:pointer;transition:all .15s}
+.btn-row-del:hover{border-color:var(--red);color:var(--red);background:var(--red-soft)}
 .colUmur{display:none}
 table.show-umur .colUmur{display:table-cell}
 table.show-umur .colDibayar{display:none}
@@ -156,6 +159,7 @@ body{background:#fff;padding:0}
 .table-scroll{max-height:none!important;overflow:visible!important}
 table{font-size:11px}
 thead th{position:static}
+.colAksi{display:none!important}
 thead th{background:#fff!important;color:#000!important;border-bottom:1px solid #000!important}
 tbody td{color:#000!important}
 }
@@ -292,7 +296,7 @@ tbody td{color:#000!important}
 <th class="num">Nominal</th><th class="num colDibayar">Sudah Dibayar</th><th class="num">Sisa</th>
 <th class="num colUmur" title="OD = Overdue, jumlah hari sejak Jatuh Tempo (JT = Tgl Faktur + 12 hari)">OD</th>
 <th class="colPelunasan" title="Tanggal Pelunasan">Tgl Pelunasan</th>
-<th>Status</th><th>Sumber</th><th class="ket">KET</th>
+<th>Status</th><th>Sumber</th><th class="ket">KET</th><th class="colAksi">Aksi</th>
 </tr>
 </thead>
 <tbody id="tbody"></tbody>
@@ -1033,6 +1037,7 @@ function fmtBreakdown(m){
   return keys.map(k=>'<div class="flex justify-between items-center"><span class="bd-label flex items-center gap-1">'+sumberIcon(k)+' '+escapeHtml(sumberLabel(k))+'</span><span class="bd-value font-light">'+fmtNum(m[k])+'</span></div>').join('');
 }
 
+let __pageRows=[];
 function render(){
   const rows=allRows();
   const sv=getSumberVal();
@@ -1128,10 +1133,11 @@ function render(){
   if(activeCat==='lunas')te.classList.add('show-lunas');else te.classList.remove('show-lunas');
 
   const sl={belum:'BELUM LUNAS',titip:'TITIP',lunas:'LUNAS'};
+  __pageRows=pr;
   tb.innerHTML=pr.map((r,idx)=>{
     const od=fmtOD(hitungOD(r.tglJatuhTempo));
     const gn=si+idx+1;
-    return`<tr><td>${gn}</td><td>${escapeHtml(r.sales)}</td><td>${escapeHtml(String(r.noFaktur))}</td><td class="toko">${escapeHtml(r.toko)}</td><td class="alamat">${escapeHtml(r.alamat||'-')}</td><td>${fmtDate(r.tglFaktur)}</td><td>${fmtDate(r.tglJatuhTempo)}</td><td class="num">${fmtRp(r.nominal)}</td><td class="num colDibayar">${fmtRp(r.totalPayment)}</td><td class="num">${fmtRp(r.sisaRiil)}</td><td class="num colUmur ${od.cls}">${od.text}</td><td class="colPelunasan">${fmtDate(r.tglPelunasan)}</td><td><span class="badge ${r.kategori}">${sl[r.kategori]}</span></td><td>${escapeHtml(r.sumber)}</td><td class="ket${String(r.keterangan||'').toUpperCase().includes('BATAL')?' ket-batal':''}">${escapeHtml(r.keterangan||'-')}</td></tr>`;
+    return`<tr><td>${gn}</td><td>${escapeHtml(r.sales)}</td><td>${escapeHtml(String(r.noFaktur))}</td><td class="toko">${escapeHtml(r.toko)}</td><td class="alamat">${escapeHtml(r.alamat||'-')}</td><td>${fmtDate(r.tglFaktur)}</td><td>${fmtDate(r.tglJatuhTempo)}</td><td class="num">${fmtRp(r.nominal)}</td><td class="num colDibayar">${fmtRp(r.totalPayment)}</td><td class="num">${fmtRp(r.sisaRiil)}</td><td class="num colUmur ${od.cls}">${od.text}</td><td class="colPelunasan">${fmtDate(r.tglPelunasan)}</td><td><span class="badge ${r.kategori}">${sl[r.kategori]}</span></td><td>${escapeHtml(r.sumber)}</td><td class="ket${String(r.keterangan||'').toUpperCase().includes('BATAL')?' ket-batal':''}">${escapeHtml(r.keterangan||'-')}</td><td class="colAksi"><button type="button" class="btn-row-del" data-del="${idx}" title="Hapus faktur ini" aria-label="Hapus faktur ${escapeHtml(String(r.noFaktur))}">🗑</button></td></tr>`;
   }).join('');
 }
 
@@ -1186,6 +1192,28 @@ async function deleteSlot(slot){
 }
 document.getElementById('inputBtnA').addEventListener('click',()=>{window.__closeArMenu();openInputModal('A')});
 document.getElementById('inputBtnB').addEventListener('click',()=>{window.__closeArMenu();openInputModal('B')});
+/* Hapus satu faktur (baris) dari tabel */
+async function deleteRow(r){
+  if(!r)return;
+  const slot=['A','B'].find(k=>state[k]&&state[k].rows.indexOf(r)>-1);
+  if(!slot){alert('Data faktur tidak ditemukan.');return}
+  if(!confirm('Hapus faktur ini?\n\nNo Faktur: '+r.noFaktur+'\nToko: '+r.toko+'\nNominal: '+fmtRp(r.nominal)+'\n\nTindakan ini tidak bisa dibatalkan.'))return;
+  const ym=curMonth;
+  state[slot].rows.splice(state[slot].rows.indexOf(r),1);
+  cancelPendingSave(slot,ym);
+  const empty=state[slot].rows.length===0;
+  if(empty)state[slot]=null;else state[slot].ts=new Date();
+  let savedOK=true;
+  try{await saveSlot(slot,ym)}catch(_){savedOK=false}
+  if(empty){await refreshAfterDelete()}
+  else{updateUploadStatus();rebuildSumberFilter();rebuildSalesFilter();render()}
+  if(!savedOK)alert('PERINGATAN: gagal menyimpan ke storage. Data bisa muncul kembali setelah reload.');
+}
+document.getElementById('tbody').addEventListener('click',function(e){
+  const b=e.target.closest('.btn-row-del');
+  if(!b)return;
+  deleteRow(__pageRows[+b.dataset.del]);
+});
 document.getElementById('delBtnA').addEventListener('click',()=>{window.__closeArMenu();deleteSlot('A')});
 document.getElementById('delBtnB').addEventListener('click',()=>{window.__closeArMenu();deleteSlot('B')});
 document.getElementById('modalCloseBtn').addEventListener('click',closeInputModal);
