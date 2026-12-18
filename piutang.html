@@ -72,7 +72,9 @@ tr.rw.kcl td:not(.oy):not(.or):not(.jy):not(.jr){background:#fce7f3}
 #dtCard .sis{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--blue)}
 #dtCard .sis span{font-size:.72rem;font-weight:800;letter-spacing:.05em}
 #dtCard .sis b{font-size:1.3rem}
-#dtCard .kt2{font-size:.8rem;margin-top:8px;color:var(--mute)}
+#dtCard .kt2{font-size:.8rem;margin-top:14px;color:var(--mute)}
+#dtCard .ket.pc{background:rgba(245,158,11,.18);color:#b45309;border:1px solid #f59e0b}
+:root[data-theme="dark"] #dtCard .ket.pc{color:#fbbf24}
 #dtCard .kt2.cek{font-weight:800;color:#b45309;background:rgba(245,158,11,.13);border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;line-height:1.4}
 :root[data-theme="dark"] #dtCard .kt2.cek{color:#fbbf24}
 #dtCard .ft{font-size:.66rem;color:var(--mute);margin-top:10px;text-align:right}
@@ -719,7 +721,7 @@ function showDetail(r) {
       r.pl.map(function (q) { return '<tr><td>' + pe(dmy(q.tgl)) + '</td><td>' + rp(q.bayar) + '</td><td>' + rp(q.s) + '</td></tr>'; }).join('') + '</tbody></table>'
     : '<div class="nop">Belum ada pembayaran tercatat.</div>';
   $('dtCard').innerHTML =
-    '<div class="tt"><span>RINCIAN PIUTANG TEMPO</span><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + r.st + '</span></div>' +
+    '<div class="tt"><span>RINCIAN PIUTANG TEMPO</span>' + (CEK_FLAG[r.flag] ? '<span class="ket pc">PERLU DI CEK</span>' : '<span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + r.st + '</span>') + '</div>' +
     '<div class="cu2">' + pe(r.cust) + '</div><div class="sb">' + pe(r.alamat) + (r.kd ? ' · Kode ' + pe(r.kd) : '') + ' · Sales ' + pe(r.sales) + '</div>' +
     '<div class="gd">' +
       '<div><span>No. Faktur</span><b>' + pe(r.no) + '</b></div><div><span>Produk</span><b>' + (r.kat === 'MINYAK' ? 'Minyak' : r.kat === 'CAMPUR' ? 'Minyak + Rupa-rupa' : 'Rupa-rupa') + '</b></div>' +
@@ -727,7 +729,6 @@ function showDetail(r) {
       '<div><span>Total Faktur</span><b>Rp ' + rp(r.awal) + '</b></div><div><span>OD (hari sejak faktur)</span><b class="' + (big ? 'red' : '') + '">' + r.od + ' hari</b></div>' +
     '</div>' +
     '<div style="font-size:.72rem;font-weight:800;letter-spacing:.05em;color:var(--mute)">RIWAYAT PEMBAYARAN</div>' + pay +
-    '<div class="sis"><span>' + (r.lunas ? 'STATUS' : 'SISA PIUTANG') + '</span><b>' + (r.lunas ? 'LUNAS' : 'Rp ' + rp(r.sisa)) + '</b></div>' +
     '<div class="kt2' + (CEK_FLAG[r.flag] ? ' cek' : '') + '">' + (CEK_FLAG[r.flag] ? '⚠ PERLU DI CEK — ' : '') + pe(r.ket) + '</div>' +
     '<div class="ft">Posisi per ' + nowStr() + '</div>';
   $('dtOv').classList.add('on');
