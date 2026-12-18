@@ -62,7 +62,7 @@ tr.rw.kcl td:not(.oy):not(.or):not(.jy):not(.jr){background:#fce7f3}
 #dtCard .sb{font-size:.8rem;color:var(--mute);margin-top:2px}
 #dtCard .gd{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:12px 0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 #dtCard .gd div span{display:block;font-size:.66rem;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
-#dtCard .gd div b{font-size:.92rem}
+#dtCard .gd div b{font-size:.92rem;font-weight:400}
 #dtCard .gd .red{color:#dc2626}
 #dtCard table.py{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:4px}
 #dtCard table.py th{background:var(--head);padding:5px 6px;font-size:.68rem;text-align:right;border:1px solid var(--line)}
@@ -73,6 +73,8 @@ tr.rw.kcl td:not(.oy):not(.or):not(.jy):not(.jr){background:#fce7f3}
 #dtCard .sis span{font-size:.72rem;font-weight:800;letter-spacing:.05em}
 #dtCard .sis b{font-size:1.3rem}
 #dtCard .kt2{font-size:.8rem;margin-top:8px;color:var(--mute)}
+#dtCard .kt2.cek{font-weight:800;color:#b45309;background:rgba(245,158,11,.13);border:1px solid #f59e0b;border-radius:8px;padding:8px 10px;line-height:1.4}
+:root[data-theme="dark"] #dtCard .kt2.cek{color:#fbbf24}
 #dtCard .ft{font-size:.66rem;color:var(--mute);margin-top:10px;text-align:right}
 #dtAct{display:flex;gap:8px;justify-content:center;margin-top:10px}
 #dtAct button{height:36px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:.86rem;font-weight:600;cursor:pointer}
@@ -726,7 +728,7 @@ function showDetail(r) {
     '</div>' +
     '<div style="font-size:.72rem;font-weight:800;letter-spacing:.05em;color:var(--mute)">RIWAYAT PEMBAYARAN</div>' + pay +
     '<div class="sis"><span>' + (r.lunas ? 'STATUS' : 'SISA PIUTANG') + '</span><b>' + (r.lunas ? 'LUNAS' : 'Rp ' + rp(r.sisa)) + '</b></div>' +
-    '<div class="kt2">' + pe(r.ket) + '</div>' +
+    '<div class="kt2' + (CEK_FLAG[r.flag] ? ' cek' : '') + '">' + (CEK_FLAG[r.flag] ? '⚠ PERLU DI CEK — ' : '') + pe(r.ket) + '</div>' +
     '<div class="ft">Posisi per ' + nowStr() + '</div>';
   $('dtOv').classList.add('on');
 }
