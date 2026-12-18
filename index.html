@@ -167,15 +167,13 @@
     <button class="tab" data-tab="piutang">💳 PIUTANG ( AR )</button>
     <button class="tab" data-tab="cekcash">💵 CEK CASH</button>
     <span class="spacer"></span>
-    <button class="menu-btn" id="menuBtn" title="Menu lainnya: PJvsUM, CEK, CROSSCHECK, REKON, AR, DATA HARGA SISTER" aria-haspopup="true" aria-expanded="false">⚙</button>
+    <button class="menu-btn" id="menuBtn" title="Menu lainnya: PJvsUM, CROSSCHECK, AR, DATA HARGA SISTER" aria-haspopup="true" aria-expanded="false">⚙</button>
     <button class="theme" id="themeBtn" title="Mode gelap / terang">🌙</button>
   </nav>
   <div class="menu" id="menu" role="menu" hidden>
     <div class="menu-h">Menu lainnya</div>
     <button class="mi" data-tab="pjum" role="menuitem"><b>PJvsUM</b><small>Pencocokan Penjualan Tempo dengan Uang Masuk</small></button>
-    <button class="mi" data-tab="cek" role="menuitem"><b>CEK</b><small>Pengecekan manual (hasilnya dipakai REKON)</small></button>
     <button class="mi" data-tab="cross" role="menuitem"><b>✅ CROSSCHECK</b><small>Cocokkan total Uang Masuk (UM) dengan PJvsUM</small></button>
-    <button class="mi" data-tab="rekon" role="menuitem"><b>REKON</b><small>Rekonsiliasi (memakai hasil CEK)</small></button>
     <button class="mi" data-tab="ar" role="menuitem"><b>AR</b><small>Account Receivable (piutang)</small></button>
     <button class="mi" data-tab="harga" role="menuitem"><b>💲 DATA HARGA SISTER</b><small>Cek harga beli &amp; margin dari data Sister</small></button>
   </div>
@@ -193,7 +191,7 @@
 
 <script>
 (function () {
-  var PAGES = { cari:'cari.html', pj:'PJ.html', um:'UM.html', titip:'UM.html', cek:'CEK.html', pjum:'PJvsUM.html', ar:'AR.html', piutang:'piutang.html', cekcash:'cekcash.html', cross:'crosscheck.html', rekon:'REKON.html', harga:'Data-Harga-Sister.html' };
+  var PAGES = { cari:'cari.html', pj:'PJ.html', um:'UM.html', titip:'UM.html', pjum:'PJvsUM.html', ar:'AR.html', piutang:'piutang.html', cekcash:'cekcash.html', cross:'crosscheck.html', harga:'Data-Harga-Sister.html' };
   var QUERY = { titip:'?view=titip' };   // TITIP = UM.html dalam mode khusus TITIP
   var frames = {};          // key -> iframe (dibuat saat tab pertama kali dibuka)
   var stale  = {};          // key -> true bila data PJ/UM mungkin berubah sejak dimuat
@@ -259,13 +257,12 @@
     return f;
   }
 
-  /* Muat ulang data tab CARI / CEK tanpa menghilangkan kata kunci & filter */
+  /* Muat ulang data tab CARI tanpa menghilangkan kata kunci & filter */
   function refresh(key) {
     var f = frames[key];
     stale[key] = false;
     try {
       var w = f.contentWindow, d = f.contentDocument;
-      if (key === 'cek') { d.getElementById('bReload').click(); return; }
       if (key === 'pjum') { w.reloadAll(); return; }
       if (key === 'cekcash' && typeof w.cekcashRender === 'function') { w.cekcashRender(); return; }   // hitung ulang tanpa muat ulang halaman
       if (key === 'piutang' && typeof w.refresh === 'function') { w.refresh(); return; }   // perbarui data saja, tanpa muat ulang halaman
@@ -284,7 +281,7 @@
     else if (search && !QUERY[key]) { f.src = PAGES[key] + search; stale[key] = false; }   // dibuka dari link (mis. ▲ / ▼)
     else if (stale[key]) refresh(key);
 
-    if (key === 'pj' || key === 'um') { stale.cari = true; stale.cek = true; stale.pjum = true; stale.titip = true; stale.rekon = true; stale.piutang = true; stale.cekcash = true; stale.cross = true; }
+    if (key === 'pj' || key === 'um') { stale.cari = true; stale.pjum = true; stale.titip = true; stale.piutang = true; stale.cekcash = true; stale.cross = true; }
 
     for (var k in frames) frames[k].classList.toggle('show', k === key);
     document.querySelectorAll('[data-tab]').forEach(function (b) {
@@ -304,7 +301,7 @@
     var b = e.target.closest('.tab'); if (b) show(b.dataset.tab);
   });
 
-  /* ===== menu gerigi: tab yang jarang dipakai (PJvsUM, CEK, CROSSCHECK, REKON, AR, DATA HARGA SISTER) ===== */
+  /* ===== menu gerigi: tab yang jarang dipakai (PJvsUM, CROSSCHECK, AR, DATA HARGA SISTER) ===== */
   function closeMenu() { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); }
   function openMenu() {
     var r = menuBtn.getBoundingClientRect();
@@ -357,7 +354,7 @@
     };
   } catch (e) {}
 
-  /* ===== mulai: #pj / #um / #cek / #ar / #rekon / #cari (default CARI) ===== */
+  /* ===== mulai: #pj / #um / #ar / #cari (default CARI) ===== */
   window.addEventListener('hashchange', function () {
     var k = location.hash.slice(1).toLowerCase();
     if (PAGES[k] && k !== current) show(k);
