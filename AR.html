@@ -124,7 +124,12 @@ th.alamat{white-space:normal;min-width:140px;max-width:220px}
 td.ket{white-space:normal;min-width:60px;max-width:100px;color:var(--text-soft);font-size:11.5px}
 th.ket{white-space:normal;min-width:60px;max-width:100px;text-align:left}
 td.ket-batal{color:var(--red);font-weight:600}
-.colAksi{width:1%;text-align:center!important}
+.colAksi{width:1%;text-align:center!important;position:sticky;right:0;background:var(--card);box-shadow:-1px 0 0 var(--border);padding-left:8px!important;padding-right:8px!important}
+thead th.colAksi{background:var(--primary);z-index:3;box-shadow:none}
+tbody td.colAksi{z-index:1}
+tbody tr:nth-child(even) td.colAksi{background:var(--row-even)}
+tbody tr:hover td.colAksi{background:var(--row-hover)}
+tbody tr:nth-child(even):hover td.colAksi{background:var(--row-even-hover)}
 .btn-row-del{font-family:inherit;font-size:12px;line-height:1;padding:4px 7px;border:1px solid var(--border-strong);background:var(--input-bg);color:var(--text-soft);border-radius:5px;cursor:pointer;transition:all .15s}
 .btn-row-del:hover{border-color:var(--red);color:var(--red);background:var(--red-soft)}
 .colUmur{display:none}
