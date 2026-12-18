@@ -1132,7 +1132,7 @@ function openDetail(e) {
   if (Math.abs(diff) >= 1 && !um.some(r => r.beda)) {
     if (diff > 0 && sR > 0 && Math.abs(sM - e.tot) < 1) A.push(['w', 'Pembayaran <b>Minyak saja = ' + R(sM) + '</b> sudah sama dengan total faktur; <b>Rupa-rupa ' + R(sR) + '</b> ikut terjumlah sehingga tampil kelebihan. Kemungkinan itu pembayaran faktur lain yang nomornya tertulis sama di UM.']);
     else if (diff > 0) A.push(['w', 'Total pembayaran lebih besar <b>' + R(diff) + '</b> dari faktur.']);
-    else if (paid > 0) A.push(['w', 'Pembayaran masih kurang <b>' + R(-diff) + '</b> dari faktur.']);
+    else if (paid > 0) A.push(['w', 'Pembayaran masih kurang <b>' + R(-diff) + '</b> dari faktur.' + (no => ' <button type="button" class="btn golink" data-act="goum" data-no="' + pe(no) + '" title="Buka Rincian Harian di tab UM dan cari nomor ini, lalu klik barisnya untuk edit">✏️ LIHAT / EDIT UM ↗</button>')((um[0] && (um[0].mv || um[0].no)) || e.no)]);
     else A.push(['w', 'Belum ada pembayaran tercatat di Uang Masuk untuk faktur ini.']);
   }
   if (diff >= 1 && e.k && cekUM && !um.some(r => r.beda)) {
