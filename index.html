@@ -167,12 +167,13 @@
     <button class="tab" data-tab="piutang">💳 PIUTANG ( AR )</button>
     <button class="tab" data-tab="cekcash">💵 CEK CASH</button>
     <span class="spacer"></span>
-    <button class="menu-btn" id="menuBtn" title="Menu lainnya: PJvsUM, CROSSCHECK, AR, DATA HARGA SISTER" aria-haspopup="true" aria-expanded="false">⚙</button>
+    <button class="menu-btn" id="menuBtn" title="Menu lainnya: PJvsUM, CEKCEK, CROSSCHECK, AR, DATA HARGA SISTER" aria-haspopup="true" aria-expanded="false">⚙</button>
     <button class="theme" id="themeBtn" title="Mode gelap / terang">🌙</button>
   </nav>
   <div class="menu" id="menu" role="menu" hidden>
     <div class="menu-h">Menu lainnya</div>
     <button class="mi" data-tab="pjum" role="menuitem"><b>PJvsUM</b><small>Pencocokan Penjualan Tempo dengan Uang Masuk</small></button>
+    <button class="mi" data-tab="cekcek" role="menuitem"><b>CEKCEK</b><small>Pemeriksaan Penjualan &amp; Uang Masuk</small></button>
     <button class="mi" data-tab="cross" role="menuitem"><b>✅ CROSSCHECK</b><small>Cocokkan total Uang Masuk (UM) dengan PJvsUM</small></button>
     <button class="mi" data-tab="ar" role="menuitem"><b>AR</b><small>Account Receivable (piutang)</small></button>
     <button class="mi" data-tab="harga" role="menuitem"><b>💲 DATA HARGA SISTER</b><small>Cek harga beli &amp; margin dari data Sister</small></button>
@@ -191,7 +192,7 @@
 
 <script>
 (function () {
-  var PAGES = { cari:'cari.html', pj:'PJ.html', um:'UM.html', titip:'UM.html', pjum:'PJvsUM.html', ar:'AR.html', piutang:'piutang.html', cekcash:'cekcash.html', cross:'crosscheck.html', harga:'Data-Harga-Sister.html' };
+  var PAGES = { cari:'cari.html', pj:'PJ.html', um:'UM.html', titip:'UM.html', pjum:'PJvsUM.html', cekcek:'CEKCEK.html', ar:'AR.html', piutang:'piutang.html', cekcash:'cekcash.html', cross:'crosscheck.html', harga:'Data-Harga-Sister.html' };
   var QUERY = { titip:'?view=titip' };   // TITIP = UM.html dalam mode khusus TITIP
   var frames = {};          // key -> iframe (dibuat saat tab pertama kali dibuka)
   var stale  = {};          // key -> true bila data PJ/UM mungkin berubah sejak dimuat
@@ -281,7 +282,7 @@
     else if (search && !QUERY[key]) { f.src = PAGES[key] + search; stale[key] = false; }   // dibuka dari link (mis. ▲ / ▼)
     else if (stale[key]) refresh(key);
 
-    if (key === 'pj' || key === 'um') { stale.cari = true; stale.pjum = true; stale.titip = true; stale.piutang = true; stale.cekcash = true; stale.cross = true; }
+    if (key === 'pj' || key === 'um') { stale.cari = true; stale.cekcek = true; stale.pjum = true; stale.titip = true; stale.piutang = true; stale.cekcash = true; stale.cross = true; }
 
     for (var k in frames) frames[k].classList.toggle('show', k === key);
     document.querySelectorAll('[data-tab]').forEach(function (b) {
@@ -301,7 +302,7 @@
     var b = e.target.closest('.tab'); if (b) show(b.dataset.tab);
   });
 
-  /* ===== menu gerigi: tab yang jarang dipakai (PJvsUM, CROSSCHECK, AR, DATA HARGA SISTER) ===== */
+  /* ===== menu gerigi: tab yang jarang dipakai (PJvsUM, CEKCEK, CROSSCHECK, AR, DATA HARGA SISTER) ===== */
   function closeMenu() { menu.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); }
   function openMenu() {
     var r = menuBtn.getBoundingClientRect();

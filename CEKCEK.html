@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CEKCEK — Pemeriksaan Penjualan & Uang Masuk</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--text:#172033;--muted:#64748b;--line:#e2e8f0;--blue:#2563eb;--green:#15803d;--amber:#b45309;--red:#b91c1c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+button,select,input{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:white;border-radius:8px;padding:8px 12px;color:var(--text);font-weight:600}
+button.primary{background:var(--blue);border-color:var(--blue);color:white}button.active{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8}
+main{padding:16px 20px;max-width:1800px;margin:auto}
+.notice{padding:10px 13px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;color:#1e40af;margin-bottom:13px;font-size:13px}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.toolbar input,.toolbar select{background:white;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--text)}
+.toolbar input{min-width:230px;flex:1}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:8px;margin:10px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px;min-width:0}
+.card small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;font-weight:600;letter-spacing:.03em}
+.card strong{display:block;font-size:15px;font-weight:400;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card span{color:var(--muted);font-size:10px}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.filters button{font-size:12px;padding:7px 11px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tablewrap{overflow:auto;max-height:calc(100vh - 340px);min-height:240px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px}
+th{position:sticky;top:0;background:#eaf0f8;color:#334155;text-align:left;padding:10px 9px;z-index:2;font-size:11px}
+td{padding:9px;border-bottom:1px solid #edf0f5}tr:hover td{background:#f8fbff}
+.num{text-align:right;font-variant-numeric:tabular-nums}.center{text-align:center}
+.tag{display:inline-block;padding:3px 7px;border-radius:20px;font-size:10px;font-weight:800}
+.ok{background:#dcfce7;color:#166534}.warn{background:#fef3c7;color:#92400e}.bad{background:#fee2e2;color:#991b1b}.info{background:#dbeafe;color:#1e40af}.muted{color:var(--muted)}
+.empty{text-align:center;padding:45px 15px;color:var(--muted)}
+.foot{padding:9px 12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px}
+#modal{display:none;position:fixed;inset:0;background:#0f172a99;z-index:10;align-items:center;justify-content:center;padding:16px}
+#modal.show{display:flex}.modalbox{background:white;border-radius:12px;max-width:760px;width:100%;max-height:88vh;overflow:auto;padding:18px;color:#172033}
+.modalhead{display:flex;justify-content:space-between;gap:10px;align-items:center}.modalbox h2{font-size:17px;margin:0 0 12px}.detailgrid{display:grid;grid-template-columns:150px 1fr;gap:7px 12px;font-size:13px}.detailgrid div:nth-child(odd){color:#64748b}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.tablewrap{max-height:65vh}}
+@media(max-width:520px){main{padding:10px}.cards{grid-template-columns:1fr 1fr}.card strong{font-size:13px}.detailgrid{grid-template-columns:110px 1fr}}
+</style></head>
+<body>
+<main>
+<div class="notice" id="sourceInfo">Menghubungkan ke penyimpanan PJ dan UM pada browser ini…</div>
+<div class="cards">
+ <div class="card"><small>Total Faktur PJ</small><strong id="kPJ">—</strong><span id="kPJsub">Menunggu data</span></div>
+ <div class="card"><small>Nominal Penjualan</small><strong id="kNom">—</strong><span>Seluruh faktur PJ terbaca</span></div>
+ <div class="card"><small>Sudah Cocok</small><strong id="kOK">—</strong><span id="kOKsub">Nominal sesuai</span></div>
+ <div class="card"><small>Perlu Pemeriksaan</small><strong id="kCheck">—</strong><span>Nomor / nominal berbeda</span></div>
+ <div class="card"><small>Belum Ditemukan UM</small><strong id="kMiss">—</strong><span id="kMissSub">Belum ada pasangan di UM</span></div>
+</div>
+<div class="toolbar">
+ <select id="month"><option value="">Semua Bulan PJ</option></select>
+ <select id="pay"><option value="">Semua Pembayaran</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select>
+ <input id="search" placeholder="Cari faktur, customer, alamat, sales…">
+ <button class="primary" id="reload">↻ Muat Ulang Data</button>
+ <button id="export">⬇ Export Excel</button>
+</div>
+<div class="filters" id="filters">
+ <button class="active" data-filter="ALL">Semua <b id="nALL">0</b></button>
+ <button data-filter="OK">✓ Cocok <b id="nOK">0</b></button>
+ <button data-filter="NOMOR">Nomor berbeda <b id="nNOMOR">0</b></button>
+ <button data-filter="BEDA">Nominal berbeda <b id="nBEDA">0</b></button>
+ <button data-filter="BELUM">Belum ditemukan <b id="nBELUM">0</b></button>
+ <button data-filter="PIUTANG">Tercatat PIUTANG <b id="nPIUTANG">0</b></button>
+ <button data-filter="TEMPO">Penjualan Tempo <b id="nTEMPO">0</b></button>
+</div>
+<div class="panel"><div class="tablewrap" id="table"><div class="empty">Klik “Muat Ulang Data” untuk membaca data PJ dan UM.</div></div><div class="foot"><span id="rowInfo">Belum ada data</span><span id="sumInfo"></span></div></div>
+</main>
+<div id="modal"><div class="modalbox"><div class="modalhead"><h2 id="mtitle">Detail pemeriksaan</h2><button id="close">✕</button></div><div class="detailgrid" id="details"></div></div></div>
+<script>
+const $=id=>document.getElementById(id);
+let rows=[], active='ALL', rawPJ=0, rawUM=0;
+const rup=v=>'Rp '+Math.round(Number(v)||0).toLocaleString('id-ID');
+const num=v=>{if(typeof v==='number')return v;let s=String(v??'').trim().replace(/[^\d,.-]/g,'');if(!s)return 0;if(s.includes(',')&&s.includes('.'))s=s.replace(/\./g,'').replace(',','.');else if(s.includes(','))s=s.replace(',','.');return Number(s)||0};
+const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+const fkey=v=>norm(v).replace(/\s/g,'');
+const dateISO=v=>{if(!v)return '';if(v instanceof Date)return v.toISOString().slice(0,10);if(typeof v==='number'&&v>20000){let d=XLSX.SSF.parse_date_code(v);return d?`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`:''}let s=String(v).trim();let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);if(m){let y=+m[3];if(y<100)y+=2000;return `${y}-${String(+m[2]).padStart(2,'0')}-${String(+m[1]).padStart(2,'0')}`}m=s.match(/^(\d{4})-(\d\d)-(\d\d)/);return m?m[0]:''};
+function idbRead(dbName,store,key){return new Promise((resolve,reject)=>{let req=indexedDB.open(dbName);req.onerror=()=>reject(req.error);req.onsuccess=()=>{let db=req.result;if(!db.objectStoreNames.contains(store)){db.close();resolve(null);return}let q=db.transaction(store,'readonly').objectStore(store).get(key);q.onsuccess=()=>{resolve(q.result??null);db.close()};q.onerror=()=>{reject(q.error);db.close()}}})}
+function getField(r,names){for(const n of names)if(r[n]!==undefined&&r[n]!==null&&String(r[n]).trim()!=='')return r[n];return ''}
+async function readPJ(){
+ const saved=await idbRead('pj-v1','pj-data','latest');if(!saved?.files?.length)throw Error('Data PJ belum tersimpan. Buka PJ.html dan pastikan file penjualan sudah di-upload.');
+ if(!window.XLSX)throw Error('Library pembaca Excel belum termuat. Periksa koneksi internet lalu muat ulang.');
+ let out=[];
+ for(const file of saved.files){if(!file.buf)continue;let wb=XLSX.read(file.buf,{type:'array',cellDates:true});let ws=wb.Sheets[wb.SheetNames[0]];if(!ws)continue;let data=XLSX.utils.sheet_to_json(ws,{defval:'',raw:true});
+ for(const r of data){let fk=String(getField(r,['No. Faktur','No Faktur','No.Faktur','No Faktur '])).trim();if(!fk)continue;
+ let total=num(getField(r,['Total','Jumlah Total','Total Faktur']));let tgl=dateISO(getField(r,['Tanggal','Tgl','Tanggal Faktur']));
+ out.push({fk,customer:String(getField(r,['Customer','Nama Customer','Toko'])).trim(),alamat:String(getField(r,['Alamat'])).trim(),sales:String(getField(r,['Sales'])).trim(),produk:String(getField(r,['Produk'])).trim(),total,tgl,pay:String(getField(r,['Pembayaran','Bayar'])).trim(),file:file.name});
+ }}
+ return out;
+}
+async function readUM(){
+ const v=await idbRead('um-fixv1','um-data','latest');if(!v?.records?.length)throw Error('Data UM belum tersedia. Buka UM.html, tunggu data tersimpan/sinkron, lalu coba lagi.');
+ return v;
+}
+function aggregatePJ(list){
+ const map=new Map();for(const r of list){let k=fkey(r.fk);if(!k)continue;let x=map.get(k);if(!x){x={...r,total:0,products:[],sourceFiles:new Set(),payTypes:new Set()};map.set(k,x)}
+ x.total+=r.total;if(r.produk)x.products.push(r.produk);if(r.file)x.sourceFiles.add(r.file);if(r.pay)x.payTypes.add(norm(r.pay));
+ if(!x.customer&&r.customer)x.customer=r.customer;if(!x.alamat&&r.alamat)x.alamat=r.alamat;if(!x.sales&&r.sales)x.sales=r.sales;if(!x.tgl&&r.tgl)x.tgl=r.tgl;
+ }return [...map.values()].map(x=>({...x,sourceFiles:[...x.sourceFiles],payTypes:[...x.payTypes]}));
+}
+function aggregateUM(v){
+ const map=new Map();for(const r of v.records){let fk=String(r.no_faktur||'').trim();if(!fk)continue;let key=fkey(fk)+'|'+norm(r.nama_toko)+'|'+(r.section||'CASH');let x=map.get(key);if(!x){x={fk,customer:r.nama_toko||'',alamat:r.alamat||'',sales:r.sales||'',total:0,tagihan:0,tgl:r.tanggal_laporan_str||'',section:r.section||'CASH',mny:0,rpa:0,ket:r.status||''};map.set(key,x)}
+ x.total+=num(r.total_bayar);x.tagihan+=num(r.tagihan);x.mny+=num(r.minyak_cash)+num(r.minyak_tf);x.rpa+=num(r.rupa_cash)+num(r.rupa_tf);if(r.tanggal_laporan_str>x.tgl)x.tgl=r.tanggal_laporan_str;if(r.status)x.ket=r.status;
+ }return [...map.values()];
+}
+function nameSimilarity(a,b){let x=norm(a),y=norm(b);if(!x||!y)return 0;if(x===y)return 1;let ax=x.split(' ').filter(Boolean),by=y.split(' ').filter(Boolean);let inter=ax.filter(t=>by.includes(t)).length;return inter/Math.max(ax.length,by.length)}
+function classify(p,umRows){
+ const candidates=umRows;
+ let exact=candidates.filter(u=>fkey(u.fk)===fkey(p.fk));
+ let found=exact.find(u=>norm(u.customer)===norm(p.customer))||exact[0];
+ let method='Nomor faktur';
+ if(!found){
+  let ranked=candidates.map(u=>{let ns=nameSimilarity(p.customer,u.customer),addr=nameSimilarity(p.alamat,u.alamat),amt=Math.abs(p.total-u.total),days=(p.tgl&&u.tgl)?Math.abs((new Date(p.tgl)-new Date(u.tgl))/86400000):999;return {u,ns,addr,amt,days,score:ns*4+addr*2+(amt<1?3:0)+(days<=7?1:0)}})
+   .filter(z=>z.ns>=.75&&(z.amt<1||z.addr>=.8&&z.days<=7)).sort((a,b)=>b.score-a.score);
+  if(ranked.length){found=ranked[0].u;method='Nama toko / alamat / nominal';}
+ }
+ if(!found){
+  let opposite=umRows.find(u=>fkey(u.fk)===fkey(p.fk));
+  if(opposite)return {status:'PIUTANG',u:opposite,method:'Nomor faktur',note:'Faktur ditemukan pada bagian '+opposite.section+'. Periksa jenis pembayaran PJ.'};
+  return {status:(p.payTypes||[]).some(x=>x.includes('TEMPO'))?'TEMPO':'BELUM',note:'Belum ditemukan pasangan yang cukup kuat di UM.'};
+ }
+ let diff=p.total-found.total;
+ let status=Math.abs(diff)<1?'OK':(method==='Nomor faktur'?'BEDA':'NOMOR');
+ return {status,u:found,method,diff,note:status==='OK'?'Nominal sesuai.':status==='BEDA'?'Faktur ditemukan, tetapi nominal PJ dan UM berbeda.':'Ditemukan lewat identitas toko, bukan nomor faktur yang sama.'};
+}
+function buildRows(pjRaw,umRaw){let pjs=aggregatePJ(pjRaw), ums=aggregateUM(umRaw);rawPJ=pjs.length;rawUM=ums.length;
+ rows=pjs.map(p=>{let c=classify(p,ums);return {...p,...c}}).sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||'')||a.customer.localeCompare(b.customer));}
+function filtered(){let m=$('month').value,pay=$('pay').value,q=norm($('search').value);return rows.filter(r=>(!m||(r.tgl||'').slice(0,7)===m)&&(!pay||(pay==='CASH'?!r.payTypes.some(x=>x.includes('TEMPO')):r.payTypes.some(x=>x.includes('TEMPO'))))&&(active==='ALL'||r.status===active)&&( !q||norm([r.fk,r.customer,r.alamat,r.sales].join(' ')).includes(q)));}
+function render(){
+ let list=filtered(),counts={ALL:0,OK:0,NOMOR:0,BEDA:0,BELUM:0,PIUTANG:0,TEMPO:0};rows.forEach(r=>{counts.ALL++;counts[r.status]=(counts[r.status]||0)+1});
+ Object.keys(counts).forEach(k=>{let el=$('n'+k);if(el)el.textContent=counts[k]||0});
+ $('kPJ').textContent=rows.length.toLocaleString('id-ID');$('kPJsub').textContent=rawPJ.toLocaleString('id-ID')+' baris detail';
+ $('kNom').textContent=rup(rows.reduce((s,r)=>s+r.total,0));$('kOK').textContent=(counts.OK||0).toLocaleString('id-ID');
+ $('kOKsub').textContent=rup(rows.filter(r=>r.status==='OK').reduce((s,r)=>s+r.total,0));
+ $('kCheck').textContent=((counts.NOMOR||0)+(counts.BEDA||0)+(counts.PIUTANG||0)).toLocaleString('id-ID');$('kMiss').textContent=(counts.BELUM||0).toLocaleString('id-ID');$('kMissSub').textContent=rup(rows.filter(r=>r.status==='BELUM').reduce((s,r)=>s+r.total,0));
+ document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===active));
+ if(!list.length){$('table').innerHTML='<div class="empty">Tidak ada transaksi pada filter ini.</div>';$('rowInfo').textContent='0 transaksi';$('sumInfo').textContent='';return}
+ let h='<table><thead><tr><th>Status</th><th>Tanggal PJ</th><th>No. Faktur PJ</th><th>Customer / Toko</th><th>Alamat</th><th>Sales</th><th class="num">Nominal PJ</th><th>No. Faktur UM</th><th>Tanggal UM</th><th class="num">Uang Masuk UM</th><th class="num">Selisih</th><th>Dasar pencocokan</th></tr></thead><tbody>';
+ for(const r of list){let u=r.u||{},label={OK:'COCOK',NOMOR:'NOMOR BEDA',BEDA:'NOMINAL BEDA',BELUM:'BELUM ADA UM',PIUTANG:'DI UM PIUTANG',TEMPO:'PENJUALAN TEMPO'}[r.status]||r.status;let cls=r.status==='OK'?'ok':['NOMOR','BEDA','PIUTANG'].includes(r.status)?'warn':r.status==='BELUM'?'bad':'info';
+ h+=`<tr data-id="${rows.indexOf(r)}"><td><span class="tag ${cls}">${label}</span></td><td>${r.tgl||'—'}</td><td><b>${esc(r.fk)}</b></td><td>${esc(r.customer)}</td><td>${esc(r.alamat)}</td><td>${esc(r.sales)}</td><td class="num">${rup(r.total)}</td><td>${esc(u.fk||'—')}</td><td>${u.tgl||'—'}</td><td class="num">${u?rup(u.total):'—'}</td><td class="num">${u?rup(r.total-u.total):'—'}</td><td>${esc(r.method||'—')}</td></tr>`}
+ h+='</tbody></table>';$('table').innerHTML=h;$('rowInfo').textContent=`Menampilkan ${list.length.toLocaleString('id-ID')} dari ${rows.length.toLocaleString('id-ID')} faktur PJ`;$('sumInfo').textContent='Nominal tampil: '+rup(list.reduce((s,r)=>s+r.total,0));
+ $('table').querySelectorAll('tbody tr').forEach(tr=>tr.addEventListener('click',()=>detail(rows[+tr.dataset.id])));
+}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function detail(r){let u=r.u||{};$('mtitle').textContent='Detail Faktur '+r.fk;let pairs=[['Status',r.status],['Customer PJ',r.customer],['Customer UM',u.customer||'Tidak ditemukan'],['Alamat PJ',r.alamat],['Alamat UM',u.alamat||'—'],['Sales PJ',r.sales],['Sales UM',u.sales||'—'],['Tanggal PJ',r.tgl||'—'],['Tanggal UM',u.tgl||'—'],['Nominal PJ',rup(r.total)],['Nominal UM',u?rup(u.total):'—'],['Selisih',u?rup(r.total-u.total):'—'],['No. Faktur UM',u.fk||'—'],['Bagian UM',u.section||'—'],['Cara cocok',r.method||'—'],['Keterangan',r.note||'']];$('details').innerHTML=pairs.map(x=>`<div>${esc(x[0])}</div><div><b>${esc(x[1])}</b></div>`).join('');$('modal').classList.add('show')}
+async function load(){ $('sourceInfo').textContent='Membaca data dari IndexedDB…';try{let [p,u]=await Promise.all([readPJ(),readUM()]);buildRows(p,u);let months=[...new Set(rows.map(r=>(r.tgl||'').slice(0,7)).filter(Boolean))].sort().reverse();let old=$('month').value;$('month').innerHTML='<option value="">Semua Bulan PJ</option>'+months.map(m=>`<option value="${m}">${m}</option>`).join('');if(months.includes(old))$('month').value=old;
+ $('sourceInfo').innerHTML=`<b>Terhubung.</b> PJ: ${p.length.toLocaleString('id-ID')} baris detail · UM: ${u.records.length.toLocaleString('id-ID')} catatan · pembaruan UM: ${u.updatedAt?new Date(u.updatedAt).toLocaleString('id-ID'):'—'}. Data dibaca dari browser dan origin yang sama.`;render();
+ }catch(e){$('sourceInfo').textContent=e.message+' Pastikan PJ.html dan UM.html dibuka dari alamat/domain yang sama, bukan satu dari file lokal dan satu dari website.';$('table').innerHTML='<div class="empty">Data belum dapat dibaca.<br>'+esc(e.message)+'</div>'}}
+$('reload').onclick=load;$('month').onchange=render;$('pay').onchange=render;$('search').oninput=render;
+$('filters').onclick=e=>{let b=e.target.closest('button[data-filter]');if(b){active=b.dataset.filter;render()}};
+$('close').onclick=()=>$('modal').classList.remove('show');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('show')};
+$('export').onclick=()=>{if(!rows.length)return alert('Belum ada data');let data=filtered().map(r=>({'Status':r.status,'Tanggal PJ':r.tgl,'No Faktur PJ':r.fk,'Customer':r.customer,'Alamat':r.alamat,'Sales':r.sales,'Nominal PJ':r.total,'No Faktur UM':r.u?.fk||'','Tanggal UM':r.u?.tgl||'','Uang Masuk UM':r.u?.total||0,'Selisih':r.u?r.total-r.u.total:'','Dasar Cocok':r.method||'','Keterangan':r.note||''}));let ws=XLSX.utils.json_to_sheet(data);let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'CEKCEK');XLSX.writeFile(wb,'Hasil_CEKCEK.xlsx')};
+load();
+</script></body></html>
