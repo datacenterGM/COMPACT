@@ -40,14 +40,6 @@
   }
   * { box-sizing:border-box; margin:0; padding:0; }
   html, body { height:100%; }
-
-  /* ===== UKURAN DEFAULT 90% (hanya laptop/PC; HP tetap normal) =====
-     Untuk mengubah ukuran, ganti angka 0.9 di dua baris di bawah (mis. 0.85). */
-  @media (min-width: 769px) {
-    html { zoom: 0.9; }
-    html, body { height: calc(100% / 0.9); }   /* supaya tidak ada celah kosong di bawah layar */
-  }
-
   body {
     font-family:'Segoe UI', system-ui, -apple-system, sans-serif;
     background:var(--bg); color:var(--text);
