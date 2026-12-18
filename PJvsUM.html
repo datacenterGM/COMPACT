@@ -33,7 +33,7 @@
     padding:.15rem .4rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text);
     font-size:.78rem; font-family:inherit; outline:none; line-height:1.3; }
   .bar select:focus, .bar input:focus { border-color:var(--pj); }
-  .msel { position:relative; flex:1 1 15rem; min-width:15rem; }
+  .msel { position:relative; flex:0 1 11rem; min-width:8rem; }
   .msel-btn { display:block; width:100%; box-sizing:border-box; padding:.15rem .4rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text); font-size:.78rem; font-family:inherit; cursor:pointer; text-align:left; white-space:normal; line-height:1.25; }
   .msel-btn:focus, .msel.open .msel-btn { border-color:var(--pj); outline:none; }
   .msel-panel { position:absolute; top:calc(100% + 3px); left:0; z-index:60; min-width:12rem; max-height:320px; overflow:auto; background:var(--card); border:1px solid var(--border); border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.18); padding:.3rem; display:none; }
@@ -43,6 +43,7 @@
   .msel-i.all { border-bottom:1px solid var(--border); border-radius:5px 5px 0 0; margin-bottom:.2rem; font-weight:600; }
   .bar input[type="date"] { flex:0 0 9.5rem; width:9.5rem; box-sizing:border-box; }
   .bar input[type="search"] { width:320px; max-width:100%; }
+  #fStat { max-width:15rem; text-overflow:ellipsis; }
   .bar .brk { flex-basis:100%; height:0; }
   .bar .lbl { color:var(--muted); font-size:.78rem; }
   .bar .sp { flex:1; }
@@ -52,8 +53,24 @@
   .btn-g:hover { background:rgba(127,127,127,.15); }
   .dx { border:1px solid var(--border); background:var(--input); color:#c62828; border-radius:6px; width:24px; height:24px; cursor:pointer; display:none; }
 
-  .info { padding:.45rem .75rem; font-size:.78rem; color:var(--muted); line-height:1.55; border-bottom:1px solid var(--border); background:var(--card); }
+  .sum { background:var(--card); border-bottom:1px solid var(--border); flex:0 0 auto; }
+  .sumh { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.15rem .75rem; font-size:.78rem; font-weight:700; color:var(--muted); letter-spacing:.03em; }
+  .sumh .btn { padding:.1rem .6rem; font-weight:600; }
+  .sum.hide .info { display:none; }
+  .info { padding:0 .75rem .4rem; font-size:.78rem; color:var(--muted); line-height:1.5; max-height:38vh; overflow:auto; }
   .info b { color:var(--text); }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:.3rem; }
+  .sc { background:var(--bg); border:1px solid var(--border); border-left:3px solid var(--muted); border-radius:6px; padding:.12rem .5rem; min-width:0; line-height:1.3; }
+  .sc span { display:block; font-size:.64rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sc b { display:block; font-size:.76rem; font-weight:400; color:var(--text); font-variant-numeric:tabular-nums; }
+  .sc small { display:block; font-size:.6rem; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sc.pj { border-left-color:var(--pj); } .sc.um { border-left-color:var(--um); }
+  .sc.ok { border-left-color:#2e7d32; } .sc.bad { border-left-color:#c62828; }
+  .sc.warn { border-left-color:#f9a825; } .sc.cicil { border-left-color:#4f46e5; }
+  .sc.amb { border-left-color:#d97706; } .sc.amb b { color:#d97706; font-weight:400; }
+  .sc[data-selisih] { cursor:pointer; } .sc[data-selisih]:hover { background:var(--row-hover); }
+  .snote { margin-top:.45rem; font-size:.76rem; }
+  .info a { color:#2563eb; text-decoration:underline; }
   .legend { display:inline-flex; gap:.35rem; flex-wrap:wrap; margin-left:.4rem; vertical-align:middle; }
   .lg { padding:0 7px; border-radius:4px; font-size:.7rem; font-weight:700; border:1px solid var(--border); }
   .lg.belum { background:var(--c-belum); color:var(--c-belum-t); }
@@ -187,6 +204,10 @@
 </head>
 <body>
 
+<div class="sum" id="sumBox">
+  <div class="sumh"><span>📊 RINGKASAN</span><button type="button" class="btn btn-g" id="sumTgl">▲ Sembunyikan</button></div>
+  <div class="info" id="info">Memuat data…</div>
+</div>
 <div class="bar">
   <select id="fPay" title="Pembayaran">
     <option value="ALL">Penjualan Semua</option>
@@ -223,7 +244,6 @@
   <button type="button" class="btn btn-x" id="bXlsx" title="Simpan tabel yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print">📥 Simpan Excel</button>
   <button type="button" class="btn btn-x" id="bXlsxUM" title="Simpan HANYA tabel DATA UANG MASUK yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print, untuk cek manual">📥 Simpan Excel UM</button>
 </div>
-<div class="info" id="info">Memuat data…</div>
 <div class="wrap" id="wrap"><div class="msg">Memuat data…</div></div>
 <div class="pg" id="pg"></div>
 <div class="ov" id="mdl"><div class="md" id="mdBox"></div></div>
@@ -1003,20 +1023,37 @@ function render() {
     }
   });
   const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
-  let infoUM;
-  if (!cekUM) infoUM = ' · <span style="color:#d97706">Data Uang Masuk belum terbaca — buka tab UM (pastikan Excel Uang Masuk sudah di-upload), lalu klik ↻ Muat ulang.</span>';
-  else if (ALL) infoUM = ' · Cash: <b>' + nCsh.toLocaleString('id-ID') + '</b> · Tempo: <b>' + nTmp.toLocaleString('id-ID') + '</b> · Ada di Uang Masuk: <b>' + nAda.toLocaleString('id-ID') + '</b> (' + R(sU) + ') · Belum ada / belum bayar: <b>' + (nBelum + nTB).toLocaleString('id-ID') + '</b> · Perlu dicek: <b>' + nCek.toLocaleString('id-ID') + '</b> · Titip (Tempo): <b>' + nCicil.toLocaleString('id-ID') + '</b> · Sisa piutang Tempo: <b>' + R(sSisa) + '</b> · Laporan UM terakhir: <b>' + cekFmtIso(cekUM.last) + '</b>' + (curBy ? '<br>Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur yang dibayar pada periode terpilih.' : '')
-  else if (T) infoUM = ' · ' + (curBy ? 'Uang masuk di periode ini' : 'Terbayar') + ': <b>' + R(sU) + '</b> · Sisa piutang: <b>' + R(sSisa) + '</b> · Lunas: <b>' + nLunas.toLocaleString('id-ID') + '</b> · Titip: <b>' + nCicil.toLocaleString('id-ID') + '</b> · Belum bayar: <b>' + nTB.toLocaleString('id-ID') + '</b> · Perlu dicek: <b>' + nCek.toLocaleString('id-ID') + '</b> · Laporan UM terakhir: <b>' + cekFmtIso(cekUM.last) + '</b>' +
-    (curBy ? '<br>Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur yang dibayar pada periode terpilih (faktur boleh dari bulan lain). Kolom Total = pembayaran di periode ini; Sisa Piutang = sisa sampai data UM terakhir.' : '');
-  else infoUM = ' · Ada di Uang Masuk: <b>' + nAda.toLocaleString('id-ID') + '</b> (Rp ' + Math.round(sU).toLocaleString('id-ID') + ') · Belum ada: <b>' + nBelum.toLocaleString('id-ID') + '</b> · Perlu dicek: <b>' + nCek.toLocaleString('id-ID') + '</b> · Laporan UM terakhir: <b>' + cekFmtIso(cekUM.last) + '</b>' +
-    (curBy ? '<br>Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur cash yang masuk di UM / dropping pada periode terpilih (faktur boleh dari bulan lain). Faktur yang belum ada di UM tidak ditampilkan.' : '');
-  if ((T || ALL) && cekUM && cekUM.moved && cekUM.moved.length) infoUM += ' · Nomor UM salah ketik, dipindah otomatis ke faktur toko yang benar: <b>' + cekUM.moved.length + '</b>';
-  if (nDicek) infoUM += ' · Sudah dicek &amp; lunas: <b>' + nDicek.toLocaleString('id-ID') + '</b>';
-  if (nSel) infoUM += ' · <span style="color:#b45309">Selisih Total PJ − Terbayar: <b>' + (sSel < 0 ? '−' : '') + R(Math.abs(sSel)) + '</b></span> (<a href="#" data-selisih style="color:#2563eb;text-decoration:underline">' + nSel.toLocaleString('id-ID') + ' faktur</a>' + ')';
-  info.innerHTML = 'Faktur: <b>' + list.length.toLocaleString('id-ID') + '</b> · Total PJ: <b>' + R(sPJ) + '</b>' + infoUM;
+  const N = v => v.toLocaleString('id-ID');
+  const C = (lbl, val, tone, attr, sub) => '<div class="sc ' + (tone || '') + '"' + (attr || '') + '><span>' + lbl + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
+  const cs = [C('Faktur', N(list.length), 'pj'), C('Total PJ', R(sPJ), 'pj')];
+  let note = '';
+  if (!cekUM) note = '<span style="color:#d97706">Data Uang Masuk belum terbaca — buka tab UM (pastikan Excel Uang Masuk sudah di-upload), lalu klik ↻ Muat ulang.</span>';
+  else {
+    const lastUM = C('Laporan UM terakhir', cekFmtIso(cekUM.last), 'um');
+    if (ALL) {
+      cs.push(C('Cash', N(nCsh)), C('Tempo', N(nTmp)), C('Ada di Uang Masuk', R(sU), 'um', '', N(nAda) + ' faktur'),
+        C('Belum ada / belum bayar', N(nBelum + nTB), 'bad'), C('Perlu dicek', N(nCek), 'warn'), C('Titip (Tempo)', N(nCicil), 'cicil'),
+        C('Sisa piutang Tempo', R(sSisa), 'amb'), lastUM);
+      if (curBy) note = 'Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur yang dibayar pada periode terpilih.';
+    } else if (T) {
+      cs.push(C(curBy ? 'Uang masuk di periode ini' : 'Terbayar', R(sU), 'um'), C('Sisa piutang', R(sSisa), 'amb'), C('Lunas', N(nLunas), 'ok'),
+        C('Titip', N(nCicil), 'cicil'), C('Belum bayar', N(nTB), 'bad'), C('Perlu dicek', N(nCek), 'warn'), lastUM);
+      if (curBy) note = 'Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur yang dibayar pada periode terpilih (faktur boleh dari bulan lain). Kolom Total = pembayaran di periode ini; Sisa Piutang = sisa sampai data UM terakhir.';
+    } else {
+      cs.push(C('Ada di Uang Masuk', R(sU), 'um', '', N(nAda) + ' faktur'), C('Belum ada', N(nBelum), 'bad'), C('Perlu dicek', N(nCek), 'warn'), lastUM);
+      if (curBy) note = 'Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur cash yang masuk di UM / dropping pada periode terpilih (faktur boleh dari bulan lain). Faktur yang belum ada di UM tidak ditampilkan.';
+    }
+  }
+  if ((T || ALL) && cekUM && cekUM.moved && cekUM.moved.length) cs.push(C('Nomor UM salah ketik', N(cekUM.moved.length), 'warn', '', 'dipindah otomatis ke faktur toko yang benar'));
+  if (nDicek) cs.push(C('Sudah dicek &amp; lunas', N(nDicek), 'ok'));
+  if (nSel) cs.push(C('Selisih Total PJ − Terbayar', (sSel < 0 ? '−' : '') + R(Math.abs(sSel)), 'amb', ' data-selisih role="button" title="Klik untuk menampilkan faktur yang selisih"', N(nSel) + ' faktur · klik untuk lihat'));
+  const lengkap = '<div class="cards">' + cs.join('') + '</div>' + (note ? '<div class="snote">' + note + '</div>' : '');
+  info.innerHTML = lengkap;
   if ($('fStat').value === 'PIUTANG' && cekUM) {
-    const lengkap = info.innerHTML;
-    info.innerHTML = '<span style="font-size:.9rem">Belum bayar (<b>' + P.nB.toLocaleString('id-ID') + '</b> faktur): <b>' + R(P.sB) + '</b> + Sisa titip (<b>' + P.nT.toLocaleString('id-ID') + '</b> faktur): <b>' + R(P.sT) + '</b> + Kurang bayar / Rp 0 (<b>' + P.nK.toLocaleString('id-ID') + '</b> faktur): <b>' + R(P.sK) + '</b> = <b style="color:#d97706">TOTAL PIUTANG ' + R(P.s) + '</b></span> · <a href="#" data-ket style="color:#2563eb;text-decoration:underline">Ket Lengkap</a><div data-ketbox style="display:none;margin-top:4px">' + lengkap + '</div>';
+    info.innerHTML = '<div class="cards">' +
+      C('Belum bayar', R(P.sB), 'bad', '', N(P.nB) + ' faktur') + C('Sisa titip', R(P.sT), 'cicil', '', N(P.nT) + ' faktur') +
+      C('Kurang bayar / Rp 0', R(P.sK), 'warn', '', N(P.nK) + ' faktur') + C('TOTAL PIUTANG', R(P.s), 'amb') +
+      '</div><div class="snote"><a href="#" data-ket>Ket Lengkap</a></div><div data-ketbox style="display:none;margin-top:6px">' + lengkap + '</div>';
   }
 
   if (!list.length) {
@@ -1333,6 +1370,14 @@ function syncBasis() {
 $('fPay').addEventListener('change', () => { syncBasis(); refilter(); });
 $('fBasis').addEventListener('change', () => { populateSales(); refilter(); });
 ['fProd', 'fStat'].forEach(id => $(id).addEventListener('change', refilter));
+/* tombol Sembunyikan / Tampilkan ringkasan (ingat pilihan di browser ini) */
+(function () {
+  const box = $('sumBox'), btn = $('sumTgl');
+  const apply = h => { box.classList.toggle('hide', h); btn.textContent = h ? '▼ Tampilkan' : '▲ Sembunyikan'; };
+  let h = false; try { h = localStorage.getItem('pjum_sum_hide') === '1'; } catch (e) {}
+  apply(h);
+  btn.addEventListener('click', () => { h = !box.classList.contains('hide'); apply(h); try { localStorage.setItem('pjum_sum_hide', h ? '1' : '0'); } catch (e) {} });
+})();
 $('info').addEventListener('click', e => {
   if (e.target.closest('[data-ket]')) {
     e.preventDefault();
