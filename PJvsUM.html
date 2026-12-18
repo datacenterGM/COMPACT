@@ -73,6 +73,13 @@
   .sc.amb { --t:#d97706; } .sc.amb b { color:#d97706; font-weight:400; }
   .sc[data-selisih], .sc[data-tokobeda] { cursor:pointer; } .sc[data-selisih]:hover, .sc[data-tokobeda]:hover { background:var(--row-hover); }
   .snote { margin-top:.45rem; font-size:.76rem; }
+  .ck { width:100%; border-collapse:collapse; font-size:.8rem; margin-bottom:.8rem; }
+  .ck td, .ck th { padding:.22rem .45rem; border-bottom:1px solid var(--cell-line); white-space:normal; vertical-align:top; text-align:left; }
+  .ck th { color:var(--muted); font-weight:600; font-size:.74rem; }
+  .ck td.r { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .ck-h { font-weight:700; margin:.5rem 0 .25rem; font-size:.86rem; }
+  .ck-ok { color:#2e7d32; font-weight:700; } .ck-w { color:#d97706; font-weight:700; }
+  .ck-n { color:var(--muted); font-size:.74rem; line-height:1.5; }
   .info a { color:#2563eb; text-decoration:underline; }
   .legend { display:inline-flex; gap:.35rem; flex-wrap:wrap; margin-left:.4rem; vertical-align:middle; }
   .lg { padding:0 7px; border-radius:4px; font-size:.7rem; font-weight:700; border:1px solid var(--border); }
@@ -208,7 +215,7 @@
 <body>
 
 <div class="sum" id="sumBox">
-  <div class="sumh"><span>📊 RINGKASAN</span><button type="button" class="btn btn-g" id="sumTgl">▲ Sembunyikan</button></div>
+  <div class="sumh"><span>📊 RINGKASAN</span><span><button type="button" class="btn btn-g" id="chkBtn" title="Periksa apakah ada data penjualan / uang masuk yang tidak ikut terhitung">🔎 Cek kelengkapan data</button> <button type="button" class="btn btn-g" id="sumTgl">▲ Sembunyikan</button></span></div>
   <div class="info" id="info">Memuat data…</div>
 </div>
 <div class="bar">
@@ -258,7 +265,7 @@
 /* ===================== STATE ===================== */
 const PAGE = 100;
 let allData = [], batalMap = {}, payMap = {}, invTotals = new Map();
-let cekUM = null, cekCache = null;
+let cekUM = null, cekCache = null, pjFileInfo = [];
 let curList = [], curPage = 1, curMeta = null, curBy = false;
 /* Tanda "sudah dicek & lunas" + catatan: disimpan di browser ini (localStorage), tidak mengubah data PJ / UM */
 const REV_KEY = 'pjum_review_v1';
@@ -693,11 +700,11 @@ async function reloadAll() {
   batalMap = (bt && bt.items) || {};
   editMap = (ed && ed.items) || {};
   payMap = (py && py.items) || {};
-  const rows = [];
+  const rows = []; pjFileInfo = [];
   if (pc && pc.files) {
     for (const name in pc.files) {
       const c = pc.files[name];
-      if (c && Array.isArray(c.rows)) for (const r of c.rows) rows.push(r);
+      if (c && Array.isArray(c.rows)) { for (const r of c.rows) rows.push(r); pjFileInfo.push({ name, n: c.rows.length, full: Array.isArray(c.full) ? c.full.length : c.rows.length }); }
     }
   }
   /* pembayaran yang diubah manual di PJ (Cash <-> Tempo) ikut berlaku */
@@ -1387,6 +1394,96 @@ function syncBasis() {
 $('fPay').addEventListener('change', () => { syncBasis(); refilter(); });
 $('fBasis').addEventListener('change', () => { populateSales(); refilter(); });
 ['fProd', 'fStat'].forEach(id => $(id).addEventListener('change', refilter));
+/* ===================== CEK KELENGKAPAN DATA =====================
+   Menunjukkan dari mana angka berasal dan apa yang TIDAK ikut terhitung (penjualan: bukan Cash/Tempo, batal, retur, total 0, dsb;
+   uang masuk: pembayaran yang tidak punya faktur pasangan). Hanya membaca data, tidak mengubah perhitungan apa pun. */
+function dataCheck() {
+  const d = { nRows: allData.length, files: pjFileInfo.slice() };
+  const byK = new Map(), noFk = { n: 0, sum: 0, ct: 0, ctOk: 0 };
+  let noDate = 0, pairRows = 0, maxTk = '';
+  allData.forEach(r => {
+    if (r._pair) pairRows++;
+    const tk = dateKey(r.Tanggal); if (!tk) noDate++; else if (tk > maxTk) maxTk = tk;
+    const k = fkey(r);
+    if (!k) { noFk.n++; noFk.sum += Number(r.Total) || 0; if (isCash(r) || isTempo(r)) { noFk.ct++; if (Math.abs(Number(r.Total) || 0) >= 1) noFk.ctOk++; } return; }
+    let o = byK.get(k); if (!o) byK.set(k, o = { c: 0, t: 0, x: 0, xs: new Set() });
+    if (isCash(r)) o.c++; else if (isTempo(r)) o.t++; else { o.x++; o.xs.add(String(r.Pembayaran || '').trim() || '(kosong)'); }
+  });
+  const cat = { cash: [0, 0], tempo: [0, 0], campur: [0, 0], lain: [0, 0], batal: [0, 0], nol: [0, 0] }, lainNama = {};
+  let sebagian = 0;
+  byK.forEach((o, k) => {
+    const tot = invTotals.get(k) || 0;
+    const c = batalMap[k] ? 'batal' : Math.abs(tot) < 1 ? 'nol' : (o.c && o.t) ? 'campur' : o.c ? 'cash' : o.t ? 'tempo' : 'lain';
+    cat[c][0]++; cat[c][1] += tot;
+    if (c === 'lain') o.xs.forEach(n => { lainNama[n] = (lainNama[n] || 0) + 1; });
+    if ((c === 'cash' || c === 'tempo') && o.x) sebagian++;
+  });
+  d.cat = cat; d.lainNama = lainNama; d.sebagian = sebagian; d.noFk = noFk; d.noDate = noDate; d.pairRows = pairRows; d.maxTk = maxTk; d.nFaktur = byK.size;
+  d.usedCash = buildFakturRows('CASH', allData.filter(isCash), false).length;
+  d.usedTempo = buildFakturRows('TEMPO', allData.filter(isTempo), false).length;
+  d.expect = cat.cash[0] + cat.tempo[0] + 2 * cat.campur[0] + noFk.ctOk;
+  d.um = null;
+  if (cekUM) {
+    const cx = getCrosscheckSnapshot(), g = { tempo: [0, 0], cash: [0, 0], none: [0, 0] };
+    cx.ent.forEach(x => { const t = g[x.st] || g.none; t[0]++; t[1] += x.bayar; });
+    const sec = { P: [0, 0], D: [0, 0] };
+    cx.raw.forEach(x => { const t = sec[x.sec]; t[0]++; t[1] += x.bayar; });
+    d.um = { nRec: cx.raw.length, last: cekUM.last, g, sec, rawSum: sec.P[1] + sec.D[1], entSum: g.tempo[1] + g.cash[1] + g.none[1],
+      moved: (cekUM.moved || []).length, orph: cx.ent.filter(x => x.st === 'none').sort((a, b) => b.bayar - a.bayar) };
+  }
+  return d;
+}
+function openCheck() {
+  if (!loaded) return;
+  const d = dataCheck();
+  const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID'), N = v => Number(v).toLocaleString('id-ID');
+  const OK = '<span class="ck-ok">✓</span>', W = '<span class="ck-w">⚠</span>';
+  const tr = (a, b, c, st) => '<tr><td>' + a + '</td><td class="r">' + b + '</td><td>' + (c || '') + '</td><td>' + (st || '') + '</td></tr>';
+  const head = t => '<div class="ck-h">' + t + '</div>';
+  let h = head('A. DATA PENJUALAN (dari PJ)');
+  h += '<table class="ck"><thead><tr><th>Sumber / jenis</th><th style="text-align:right">Jumlah</th><th>Keterangan</th><th></th></tr></thead><tbody>';
+  d.files.forEach(f => { h += tr('File: ' + pe(f.name), N(f.n) + ' baris', f.full > f.n ? 'masih ada ' + N(f.full - f.n) + ' baris di file ini yang tidak dipakai (faktur kembar antar file, atau file / bulan dimatikan di PJ.html)' : '', f.full > f.n ? W : OK); });
+  h += tr('Total baris dibaca', N(d.nRows) + ' baris', N(d.nFaktur) + ' faktur unik · tanggal faktur terakhir ' + (d.maxTk ? cekFmtIso(d.maxTk) : '-'));
+  h += tr('Faktur Cash', N(d.cat.cash[0]), R(d.cat.cash[1]));
+  h += tr('Faktur Tempo', N(d.cat.tempo[0]), R(d.cat.tempo[1]));
+  if (d.cat.campur[0]) h += tr('Faktur campur Cash &amp; Tempo', N(d.cat.campur[0]), R(d.cat.campur[1]) + ' — muncul di DUA daftar dengan total penuh, kemungkinan terhitung dobel di mode "Semua"', W);
+  if (d.sebagian) h += tr('Faktur Cash/Tempo yang sebagian barisnya berjenis lain', N(d.sebagian), 'barisnya ikut terhitung lewat total faktur', W);
+  const lain = Object.keys(d.lainNama).map(n => pe(n) + ' (' + N(d.lainNama[n]) + ')').join(', ');
+  h += tr('TIDAK ikut: pembayaran bukan Cash / Tempo', N(d.cat.lain[0]), d.cat.lain[0] ? R(d.cat.lain[1]) + ' — jenis: ' + lain : 'tidak ada', d.cat.lain[0] ? W : OK);
+  h += tr('TIDAK ikut: faktur dibatalkan di PJ', N(d.cat.batal[0]), d.cat.batal[0] ? R(d.cat.batal[1]) : '', '');
+  h += tr('TIDAK ikut: total faktur Rp 0 (retur / koreksi penuh)', N(d.cat.nol[0]), d.pairRows ? N(d.pairRows) + ' baris saling meniadakan (retur berpasangan)' : '', '');
+  h += tr('Baris tanpa No. Faktur', N(d.noFk.n), d.noFk.n ? R(d.noFk.sum) + ' — ' + N(d.noFk.ct) + ' baris Cash/Tempo tetap tampil, sisanya tidak' : '', d.noFk.n ? W : OK);
+  h += tr('Baris dengan tanggal tidak terbaca', N(d.noDate), d.noDate ? 'hanya tampil kalau filter bulan = Semua Bulan' : '', d.noDate ? W : OK);
+  const tot = d.usedCash + d.usedTempo;
+  h += tr('<b>Faktur yang tampil di PJvsUM</b>', '<b>' + N(tot) + '</b>', 'Cash ' + N(d.usedCash) + ' + Tempo ' + N(d.usedTempo) + (tot === d.expect ? ' — sama dengan hitungan dari data mentah' : ' — hitungan dari data mentah: ' + N(d.expect) + ' (selisih ' + N(tot - d.expect) + ')'), tot === d.expect ? OK : W);
+  h += '</tbody></table>';
+  h += head('B. DATA UANG MASUK (dari UM)');
+  if (!d.um) h += '<div class="ck-n">Data Uang Masuk belum terbaca.</div>';
+  else {
+    const u = d.um, nn = u.orph.length;
+    h += '<table class="ck"><thead><tr><th>Jenis</th><th style="text-align:right">Jumlah</th><th>Nominal</th><th></th></tr></thead><tbody>';
+    h += tr('Baris UM dibaca', N(u.nRec) + ' baris', 'Piutang Tempo ' + N(u.sec.P[0]) + ' (' + R(u.sec.P[1]) + ') · Cash Dropping ' + N(u.sec.D[0]) + ' (' + R(u.sec.D[1]) + ') · laporan terakhir ' + cekFmtIso(u.last));
+    h += tr('Dibayarkan ke faktur Tempo', N(u.g.tempo[0]), R(u.g.tempo[1]));
+    h += tr('Dibayarkan ke faktur Cash', N(u.g.cash[0]), R(u.g.cash[1]));
+    h += tr('TIDAK punya faktur pasangan', N(u.g.none[0]), R(u.g.none[1]), u.g.none[0] ? W : OK);
+    h += tr('Nomor UM salah ketik, dipindah otomatis', N(u.moved), '');
+    const dif = Math.abs(u.rawSum - u.entSum);
+    h += tr('<b>Cocok dengan total UM?</b>', dif < 1 ? 'Ya' : 'Tidak', 'Total baris UM ' + R(u.rawSum) + ' · terbagi ke tiga jenis di atas ' + R(u.entSum) + (dif < 1 ? '' : ' (selisih ' + R(dif) + ')'), dif < 1 ? OK : W);
+    h += '</tbody></table>';
+    if (nn) {
+      h += head('Pembayaran UM tanpa faktur pasangan (terbesar ' + Math.min(nn, 15) + ' dari ' + N(nn) + ')');
+      h += '<table class="ck"><thead><tr><th>Tgl</th><th>No. di UM</th><th>Toko</th><th style="text-align:right">Bayar</th><th>Sebab</th></tr></thead><tbody>';
+      u.orph.slice(0, 15).forEach(x => { h += '<tr><td>' + pe(cekFmtIso(x.tgl)) + '</td><td>' + pe(x.no) + '</td><td>' + pe(x.toko) + '</td><td class="r">' + N(x.bayar) + '</td><td>' + pe(x.why) + '</td></tr>'; });
+      h += '</tbody></table>';
+    }
+  }
+  h += '<div class="ck-n">Yang tidak bisa dilihat dari halaman ini: baris di Excel UM yang dilewati saat import (nomor faktur tidak terbaca, atau barisnya memuat kata seperti PEMBAYARAN / NAMA TOKO / TOTAL) beserta peringatan "selisih total sheet vs jumlah faktur" — keduanya hanya terlihat di UM.html. File atau bulan yang dimatikan di PJ.html juga tidak ikut sampai ke sini.</div>';
+  mdItem = null;
+  $('mdBox').innerHTML = '<div class="mh"><div><b>🔎 Cek kelengkapan data</b></div><span></span><button class="mx" data-act="close">✕</button></div><div class="mb">' + h + '</div><div class="mf"><button class="btn btn-g" data-act="close">Tutup</button></div>';
+  $('mdl').classList.add('show');
+}
+$('chkBtn').addEventListener('click', openCheck);
+
 /* tombol Sembunyikan / Tampilkan ringkasan (ingat pilihan di browser ini) */
 (function () {
   const box = $('sumBox'), btn = $('sumTgl');
