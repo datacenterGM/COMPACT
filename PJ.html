@@ -221,7 +221,7 @@
       max-height: calc(100vh - 205px);
     }
     /* ===== CARD TOTAL PENJUALAN ===== */
-    .kpi-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .kpi-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
     .kpi { background: var(--card); border: 1px solid var(--border); border-left: 3px solid #1b5e20;
       border-radius: 6px; padding: 5px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 0; align-items: baseline; min-width: 0; }
     .kpi .kl { font-size: 11px; line-height: 1.35; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -230,14 +230,10 @@
     .kpi.k-faktur { border-left-color: #1f3b73; } .kpi.k-faktur .kv { color: #1f3b73; }
     .kpi.k-jual { border-left-color: #2e7d32; } .kpi.k-jual .kv { color: #2e7d32; }
     .kpi.k-modal { border-left-color: #ef6c00; } .kpi.k-modal .kv { color: #ef6c00; }
-    .kpi.k-profit { border-left-color: #c62828; } .kpi.k-profit .kv { color: #c62828; }
-    .kpi.k-profit.pos { border-left-color: #1b5e20; } .kpi.k-profit.pos .kv { color: #1b5e20; }
     :root[data-theme="dark"] .kpi.k-faktur .kv { color: #58a6ff; } :root[data-theme="dark"] .kpi.k-faktur { border-left-color: #58a6ff; }
     :root[data-theme="dark"] .kpi.k-jual .kv { color: #56d364; } :root[data-theme="dark"] .kpi.k-jual { border-left-color: #56d364; }
     :root[data-theme="dark"] .kpi.k-modal .kv { color: #f0883e; } :root[data-theme="dark"] .kpi.k-modal { border-left-color: #f0883e; }
-    :root[data-theme="dark"] .kpi.k-profit.pos .kv { color: #56d364; } :root[data-theme="dark"] .kpi.k-profit.pos { border-left-color: #56d364; }
-    :root[data-theme="dark"] .kpi.k-profit .kv { color: #ff7b72; }
-    @media (max-width: 720px) { .kpi-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 720px) { .kpi-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpi-cards .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; } }
     
     table {
       width: 100%;
@@ -628,7 +624,6 @@
         <div class="kpi k-faktur"><div class="kl">Total Faktur</div><div class="kv" id="kpiFaktur">0</div><div class="ks" id="kpiFakturSub">0 baris item</div></div>
         <div class="kpi k-jual"><div class="kl">Total Penjualan</div><div class="kv" id="kpiJual">Rp 0</div><div class="ks" id="kpiJualSub">Cash: 0 • Tempo: 0</div></div>
         <div class="kpi k-modal"><div class="kl">Total Modal (HPP)</div><div class="kv" id="kpiModal">Rp 0</div><div class="ks" id="kpiModalSub">Harga beli × qty</div></div>
-        <div class="kpi k-profit" id="kpiProfitBox"><div class="kl">Total Profit</div><div class="kv" id="kpiProfit">Rp 0</div><div class="ks" id="kpiProfitSub">Margin 0%</div></div>
       </div>
     </div>
 
@@ -1504,8 +1499,6 @@
       }
       let nFak = 0;
       per.forEach(v => { if (Math.abs(v) >= 1) nFak++; });
-      const profit = omzet - hpp;
-      const margin = omzet ? (profit / omzet * 100) : 0;
       const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
       const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
       set('kpiFaktur', nFak.toLocaleString('id-ID'));
@@ -1513,10 +1506,6 @@
       set('kpiJual', R(omzet));
       set('kpiJualSub', 'Cash: ' + Math.round(cash).toLocaleString('id-ID') + ' • Tempo: ' + Math.round(tempo).toLocaleString('id-ID'));
       set('kpiModal', R(hpp));
-      set('kpiProfit', R(profit));
-      set('kpiProfitSub', 'Margin ' + margin.toFixed(1).replace('.', ',') + '%');
-      const pb = document.getElementById('kpiProfitBox');
-      if (pb) pb.classList.toggle('pos', profit >= 0);
     }
 
     function renderTab(key) {
