@@ -137,10 +137,10 @@
 #tab-cekcash .cc-tbl td.pt-tot { font-weight: 700; }
 #tab-cekcash .cc-tbl td.pt-ok { color: #15803d; font-weight: 600; }
 #tab-cekcash .cc-tbl td.pt-df { color: #b91c1c; font-weight: 800; background: #fff1f1; }
-#tab-cekcash .cc-tbl td.cc-no { color: #92400e; font-weight: 700; background: #fff7e6; }
+#tab-cekcash .cc-tbl td.cc-no { color: var(--cr-mute, #64748b); font-weight: 600; }
 :root[data-theme="dark"] #tab-cekcash .cc-tbl td.pt-ok { color: #4ade80; }
 :root[data-theme="dark"] #tab-cekcash .cc-tbl td.pt-df { color: #fca5a5; background: #2a1414; }
-:root[data-theme="dark"] #tab-cekcash .cc-tbl td.cc-no { color: #fbbf24; background: #2a2010; }
+:root[data-theme="dark"] #tab-cekcash .cc-tbl td.cc-no { color: #94a3b8; }
 #tab-cekcash .cc-tbl td.pt-od-y { background: #fff0a8; color: #854d0e; font-weight: 700; }
 #tab-cekcash .cc-tbl td.pt-od-r { background: #fca5a5; color: #7f1d1d; font-weight: 800; }
 :root[data-theme="dark"] #tab-cekcash .cc-tbl td.pt-od-y { background: #4d3f0a; color: #fde68a; }
@@ -201,10 +201,10 @@
 #tab-cekcash #ccSum > span { position: relative; }
 #tab-cekcash #ccSum > span::after { content: "KLIK UNTUK DETAIL"; position: absolute; left: 50%; top: calc(100% + 7px); transform: translate(-50%, -4px); z-index: 30; padding: 5px 10px; border-radius: 6px; background: #1e3a8a; color: #fff; font-size: .68rem; font-weight: 700; letter-spacing: .06em; white-space: nowrap; box-shadow: 0 6px 16px rgba(30,58,138,.35); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, transform .15s, visibility .15s; }
 #tab-cekcash #ccSum > span:hover::after, #tab-cekcash #ccSum > span:focus-visible::after { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
-/* baris anomali: oranye (menyolok) di sisi Penjualan dan Uang Masuk */
-#tab-cekcash .cc-tbl tbody tr.cc-kurang td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-lebih td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-belum td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-cek td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-tanpa td:not(.cc-orph) { background: #ffd199 !important; }
-#tab-cekcash .cc-tbl tbody tr.cc-kurang:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-lebih:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-belum:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-cek:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-tanpa:hover td:not(.cc-orph) { background: #ffbd78 !important; }
-:root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-kurang td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-lebih td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-belum td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-cek td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-tanpa td:not(.cc-orph) { background: #5c3510 !important; }
+/* baris anomali (Kurang / Lebih / Perlu dicek / Tanpa faktur): oranye menyolok. 'Belum ada uang masuk' = netral, bukan anomali */
+#tab-cekcash .cc-tbl tbody tr.cc-kurang td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-lebih td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-cek td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-tanpa td:not(.cc-orph) { background: #ffd199 !important; }
+#tab-cekcash .cc-tbl tbody tr.cc-kurang:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-lebih:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-cek:hover td:not(.cc-orph), #tab-cekcash .cc-tbl tbody tr.cc-tanpa:hover td:not(.cc-orph) { background: #ffbd78 !important; }
+:root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-kurang td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-lebih td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-cek td:not(.cc-orph), :root[data-theme="dark"] #tab-cekcash .cc-tbl tbody tr.cc-tanpa td:not(.cc-orph) { background: #5c3510 !important; }
 #tab-cekcash .cc-note.bad { border-color: #f59e0b; background: rgba(245,158,11,.10); }
 #tab-cekcash .cc-note.ok { border-color: #22c55e; background: rgba(34,197,94,.10); }
 #tab-cekcash .cc-hint { font-size: .72rem; color: var(--cr-mute); }
