@@ -998,11 +998,12 @@ function computeList() {
 
 /* Total piutang: faktur belum ada uang masuk (seluruh nilai faktur) + sisa faktur titip */
 function piutangSum(list) {
-  const p = { nB: 0, sB: 0, nT: 0, sT: 0, nK: 0, sK: 0 };
+  const p = { nB: 0, sB: 0, nT: 0, sT: 0, nK: 0, sK: 0, c: { n: 0, s: 0, nl: 0 }, t: { n: 0, s: 0 } };
+  const bucket = (e, v) => { const b = e.pay === 'CASH' ? p.c : p.t; b.n++; b.s += v; if (b === p.c && e.flag === 'laporan') b.nl++; };
   list.forEach(e => {
-    if (e.flag === 'belum' || e.flag === 'laporan' || e.flag === 'tbelum') { p.nB++; p.sB += e.tot; }
-    else if (e.flag === 'cicil') { p.nT++; p.sT += e.sisa || 0; }
-    else if (e.flag === 'nol') { p.nK++; p.sK += e.sisa || 0; }
+    if (e.flag === 'belum' || e.flag === 'laporan' || e.flag === 'tbelum') { p.nB++; p.sB += e.tot; bucket(e, e.tot); }
+    else if (e.flag === 'cicil') { p.nT++; p.sT += e.sisa || 0; bucket(e, e.sisa || 0); }
+    else if (e.flag === 'nol') { p.nK++; p.sK += e.sisa || 0; bucket(e, e.sisa || 0); }
   });
   p.n = p.nB + p.nT + p.nK; p.s = p.sB + p.sT + p.sK;
   return p;
@@ -1076,6 +1077,7 @@ function render() {
     info.innerHTML = '<div class="cards">' +
       C('Belum bayar', R(P.sB), 'bad', '', N(P.nB) + ' faktur') + C('Sisa titip', R(P.sT), 'cicil', '', N(P.nT) + ' faktur') +
       C('Kurang bayar / Rp 0', R(P.sK), 'warn', '', N(P.nK) + ' faktur') + C('TOTAL PIUTANG', R(P.s), 'amb') +
+      (ALL ? C('Piutang Cash', R(P.c.s), 'um', '', N(P.c.n) + ' faktur' + (P.c.nl ? ' (' + N(P.c.nl) + ' belum masuk laporan)' : '')) + C('Piutang Tempo', R(P.t.s), 'pj', '', N(P.t.n) + ' faktur') : '') +
       '</div><div class="snote"><a href="#" data-ket>Ket Lengkap</a></div><div data-ketbox style="display:none;margin-top:6px">' + lengkap + '</div>';
   }
 
