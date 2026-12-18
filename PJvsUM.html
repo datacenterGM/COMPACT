@@ -1497,7 +1497,12 @@ function buildUMWorkbook(ExcelJS, c) {
     cell.font = { bold: !!bold, size: size || 10, color: { argb: color || 'FF000000' } }; cell.alignment = { horizontal: 'left', vertical: 'middle' };
   };
   const rows = c.list.filter(e => e.um);
-  line(1, 'DATA UANG MASUK — ' + c.name.toUpperCase(), true, 14);
+  const ttl = 'DATA UANG MASUK — ' + c.name.toUpperCase(), lbl = c.statLabel || '';
+  line(1, ttl + (lbl ? '  ' + lbl : ''), true, 14);
+  if (lbl) ws.getCell(1, 1).value = { richText: [
+    { text: ttl + '  ', font: { bold: true, size: 14, color: { argb: 'FF000000' } } },
+    { text: lbl, font: { bold: true, size: 14, color: { argb: 'FFC00000' } } }
+  ] };
   line(2, 'Periode: ' + c.periode + (c.byPay ? '  (menurut TANGGAL UANG MASUK — faktur boleh dari bulan lain)' : '  (menurut tanggal faktur)'));
   line(3, 'Filter: ' + c.filter + '  |  Jumlah baris: ' + rows.length.toLocaleString('id-ID') + '  |  Dicetak: ' + c.printed);
   line(4, 'Kuning = nomor faktur UM beda ketik  |  Oranye = perlu dicek (nominal / toko / alamat / sales / status beda)  |  Hijau = sudah dicek & lunas  |  Kolom Cek diisi manual.', false, 9, 'FF555555');
@@ -1606,8 +1611,9 @@ function buildUMWorkbook(ExcelJS, c) {
       if (sales) fl.push('Sales ' + sales);
       if ($('fStat').value !== 'ALL') fl.push($('fStat').selectedOptions[0].text);
       if (q) fl.push('Cari "' + q + '"');
+      const STAT_LBL = { ADA: 'ADA DI UANG MASUK', BELUM: 'BELUM ADA DI UANG MASUK', CEK: 'PERLU DI CEK', CICIL: 'TITIP / 2× TITIP', PIUTANG: 'SEMUA PIUTANG', DICEKOK: 'SUDAH DICEK & LUNAS', SELISIH: 'ADA SELISIH' };
       const wb = buildUMWorkbook(window.ExcelJS, {
-        name, list, isTmp: $('fPay').value === 'TEMPO', byPay: curBy, periode,
+        name, list, isTmp: $('fPay').value === 'TEMPO', byPay: curBy, periode, statLabel: STAT_LBL[$('fStat').value] || '',
         filter: fl.length ? fl.join(', ') : 'Semua data', printed: new Date().toLocaleString('id-ID')
       });
       const buf = await wb.xlsx.writeBuffer();
