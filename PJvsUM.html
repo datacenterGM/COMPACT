@@ -237,6 +237,7 @@
   <div class="msel" id="fMonthBox"><button type="button" class="msel-btn" id="fMonthBtn" title="Bulan — bisa centang lebih dari satu">Semua Bulan ▾</button><div class="msel-panel" id="fMonthPanel"></div></div>
   <input type="date" id="fFrom" title="Tanggal (tunggal)"><input type="hidden" id="fTo">
   <button type="button" class="dx" id="fClr" title="Hapus filter tanggal">✕</button>
+  <span class="lbl" id="umLast" title="Tanggal laporan Uang Masuk terakhir"></span>
   <span class="brk"></span>
   <input type="search" id="fQ" placeholder="Cari customer / faktur / sales / toko UM...">
   <span class="sp"></span>
@@ -1025,22 +1026,22 @@ function render() {
   const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
   const N = v => v.toLocaleString('id-ID');
   const C = (lbl, val, tone, attr, sub) => '<div class="sc ' + (tone || '') + '"' + (attr || '') + '><span>' + lbl + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>';
+  $('umLast').textContent = cekUM ? 'Data UM ' + cekFmtIso(cekUM.last) : '';
   const cs = [C('Faktur', N(list.length), 'pj'), C('Total PJ', R(sPJ), 'pj')];
   let note = '';
   if (!cekUM) note = '<span style="color:#d97706">Data Uang Masuk belum terbaca — buka tab UM (pastikan Excel Uang Masuk sudah di-upload), lalu klik ↻ Muat ulang.</span>';
   else {
-    const lastUM = C('Laporan UM terakhir', cekFmtIso(cekUM.last), 'um');
     if (ALL) {
       cs.push(C('Cash', N(nCsh)), C('Tempo', N(nTmp)), C('Ada di Uang Masuk', R(sU), 'um', '', N(nAda) + ' faktur'),
         C('Belum ada / belum bayar', N(nBelum + nTB), 'bad'), C('Perlu dicek', N(nCek), 'warn'), C('Titip (Tempo)', N(nCicil), 'cicil'),
-        C('Sisa piutang Tempo', R(sSisa), 'amb'), lastUM);
+        C('Sisa piutang Tempo', R(sSisa), 'amb'));
       if (curBy) note = 'Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur yang dibayar pada periode terpilih.';
     } else if (T) {
       cs.push(C(curBy ? 'Uang masuk di periode ini' : 'Terbayar', R(sU), 'um'), C('Sisa piutang', R(sSisa), 'amb'), C('Lunas', N(nLunas), 'ok'),
-        C('Titip', N(nCicil), 'cicil'), C('Belum bayar', N(nTB), 'bad'), C('Perlu dicek', N(nCek), 'warn'), lastUM);
+        C('Titip', N(nCicil), 'cicil'), C('Belum bayar', N(nTB), 'bad'), C('Perlu dicek', N(nCek), 'warn'));
       if (curBy) note = 'Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur yang dibayar pada periode terpilih (faktur boleh dari bulan lain). Kolom Total = pembayaran di periode ini; Sisa Piutang = sisa sampai data UM terakhir.';
     } else {
-      cs.push(C('Ada di Uang Masuk', R(sU), 'um', '', N(nAda) + ' faktur'), C('Belum ada', N(nBelum), 'bad'), C('Perlu dicek', N(nCek), 'warn'), lastUM);
+      cs.push(C('Ada di Uang Masuk', R(sU), 'um', '', N(nAda) + ' faktur'), C('Belum ada', N(nBelum), 'bad'), C('Perlu dicek', N(nCek), 'warn'));
       if (curBy) note = 'Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur cash yang masuk di UM / dropping pada periode terpilih (faktur boleh dari bulan lain). Faktur yang belum ada di UM tidak ditampilkan.';
     }
   }
