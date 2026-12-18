@@ -342,6 +342,29 @@
     #titipSubCek th.cek-grp, #titipSubCek td.cek-grp { border-left: 1px solid var(--border); }
     #titipSubCek th.cek-mth { text-align: center; }
     .cek-na { color: var(--muted); opacity: 0.45; }
+    /* ===== Cek TITIP: header tabel lebih jelas & rapi ===== */
+    #titipSubCek table.cek-month-table thead tr:not(.cek-month-row) th {
+      vertical-align: middle; color: var(--text); font-weight: 700; font-size: 0.72rem; letter-spacing: 0.05em;
+      padding: 11px 8px; line-height: 1.25;
+      background: linear-gradient(rgba(59,130,246,0.10), rgba(59,130,246,0.10)), var(--thead-bg);
+      border-bottom: 2px solid var(--accent);
+    }
+    /* judul grup bulan (NOV 26 / DES 26) */
+    #titipSubCek table.cek-month-table thead th.cek-mth {
+      padding: 8px 8px; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-align: center; color: #93c5fd;
+      background: linear-gradient(rgba(59,130,246,0.24), rgba(59,130,246,0.24)), var(--thead-bg);
+      border-bottom: 1px solid rgba(59,130,246,0.55);
+    }
+    html[data-theme="light"] #titipSubCek table.cek-month-table thead th.cek-mth { color: #1d4ed8; }
+    /* sub judul (Tgl Titip / Nominal) */
+    #titipSubCek table.cek-month-table thead tr.cek-h2 th {
+      padding: 7px 8px; font-size: 0.68rem; font-weight: 700; color: var(--muted);
+      background: linear-gradient(rgba(59,130,246,0.16), rgba(59,130,246,0.16)), var(--thead-bg);
+    }
+    #titipSubCek table.cek-month-table thead th.cek-c { text-align: center; }
+    /* garis pemisah antar bagian, termasuk sebelum Sisa TITIP */
+    #titipSubCek table.cek-month-table thead th.cek-grp { border-left: 1px solid rgba(59,130,246,0.45); }
+    #titipSubCek table.cek-month-table tbody td.cek-grp { border-left: 1px solid var(--border); }
     .cek-pay { color: #38bdf8; font-weight: 600; }
     html[data-theme="light"] .cek-pay { color: #0369a1; }
     .badge-sebagian { background: rgba(245,158,11,0.22); color: #fcd34d; border: 1px solid rgba(245,158,11,0.7); font-weight: 700; }
@@ -2744,7 +2767,7 @@ function toggleMenu(e) {
             return p.length ? `<td class="center cek-grp">${p.map(x => esc(x.tgl)).join('<br>')}</td><td><span class="cek-pay">${p.map(x => fmt(x.n)).join('<br>')}</span></td>`
               : '<td class="center cek-grp"><span class="cek-na">-</span></td><td><span class="cek-na">-</span></td>';
           }).join('')}
-          <td><b>${fmt(r._sisa)}</b></td>
+          <td class="cek-grp"><b>${fmt(r._sisa)}</b></td>
           <td class="text-left"><span class="${badge}">${esc(st)}</span>${r._manual ? `<span class="kor-mark" title="Dilunasi manual (selisih Rp ${fmt(r._manual.sisaAsli)})">✎</span>` : ''}${r._anom && r._anom.length ? `<span class="kor-mark" title="${esc(r._anom.join(' • '))}">⚠</span>` : ''}</td>
         </tr>`);
       });
@@ -2756,16 +2779,16 @@ function toggleMenu(e) {
               <th class="text-left" rowspan="2">Nama Toko</th><th class="text-left" rowspan="2">Alamat</th><th class="text-left" rowspan="2">Sales</th>
               <th rowspan="2">Tagihan</th>
               ${cols.map(m => `<th class="cek-mth cek-grp" colspan="2">${esc(cekShortMonth(m))}</th>`).join('')}
-              <th rowspan="2">Sisa TITIP</th><th class="text-left" rowspan="2">Status</th>
+              <th class="cek-grp" rowspan="2">Sisa TITIP</th><th class="text-left" rowspan="2">Status</th>
             </tr>
-            <tr>${cols.map(() => '<th class="cek-grp">Tgl Titip</th><th>Nominal</th>').join('')}</tr>
+            <tr class="cek-h2">${cols.map(() => '<th class="cek-grp cek-c">Tgl Titip</th><th>Nominal</th>').join('')}</tr>
           </thead>
           <tbody>${out.join('')}
             <tr class="total-row">
               <td></td><td class="text-left" colspan="5">TOTAL ${esc(label)}</td>
               <td>${fmtCell(g.tag)}</td>
               ${cols.map(m => `<td class="cek-grp"></td><td>${fmtCell(cekJumlahBulan(rows.filter(x => cekFakturMonth(x).key === month), m))}</td>`).join('')}
-              <td><b>${fmt(g.sisa)}</b></td><td></td>
+              <td class="cek-grp"><b>${fmt(g.sisa)}</b></td><td></td>
             </tr>
           </tbody>
         </table>`);
