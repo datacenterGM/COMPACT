@@ -19,7 +19,7 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--
 .grow{flex:1 1 260px;min-width:200px}
 .inwrap{position:relative;display:block}
 .f input,.f select{height:26px;border:1px solid var(--line);border-radius:5px;background:var(--in);color:var(--text);font:inherit;font-size:.78rem;padding:0 8px;outline:none}
-.inwrap input{width:100%;padding-right:26px;border-color:var(--pri);box-shadow:0 0 0 1px var(--pri) inset}
+.inwrap input{width:100%;padding-right:26px}
 .f select{min-width:110px;cursor:pointer}
 .msw{position:relative}
 .msbtn{height:26px;min-width:140px;max-width:260px;border:1px solid var(--line);border-radius:5px;background:var(--in);color:var(--text);font:inherit;font-size:.78rem;padding:0 26px 0 8px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
@@ -194,7 +194,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   <h1>💳 Piutang (AR) — Tempo per Faktur</h1>
   <span class="st" id="stat">Memuat data…</span>
   <button class="btn" id="btnRefresh" title="Minta PJvsUM menghitung ulang dari data PJ & UM terbaru">⟳ Muat ulang data</button>
-  <button class="btn active" id="btnDashToggle" title="Tampilkan / sembunyikan ringkasan">📊 Ringkasan</button>
+  <button class="btn" id="btnDashToggle" title="Tampilkan / sembunyikan ringkasan">📊 Ringkasan</button>
   <button class="btn" id="btnTheme" title="Terang / gelap">🌓</button>
 </div>
 <div class="err" id="err"></div>
@@ -247,11 +247,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   var dash = document.querySelector('.dash');
   var btn = document.getElementById('btnDashToggle');
   if (!dash || !btn) return;
-  var show = true;
-  try {
-    var saved = localStorage.getItem('pt-dash');
-    if (saved === '0' || saved === 'hide') show = false;
-  } catch (e) {}
+  var show = false; // default tersembunyi; tampil hanya setelah tombol Ringkasan diklik
   function apply() {
     dash.classList.toggle('is-hidden', !show);
     dash.hidden = !show;
@@ -262,7 +258,6 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   apply();
   btn.onclick = function () {
     show = !show;
-    try { localStorage.setItem('pt-dash', show ? '1' : '0'); } catch (e) {}
     apply();
   };
 })();
