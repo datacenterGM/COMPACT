@@ -493,6 +493,12 @@
     .lv-anom.ok{background:rgba(34,197,94,.12);border-color:#22c55e}
     .lv-anom.bad{background:rgba(239,68,68,.12);border-color:#ef4444}
     .lv-anom ul{margin:6px 0 0 18px}.lv-anom li{margin:2px 0}
+    .an-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
+    .an-sum{font-size:.85rem;color:var(--muted);flex:1 1 260px}
+    .an-sum b{color:inherit}
+    .an-card .an-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
+    .an-card .an-date{background:none;border:0;padding:0;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-decoration:underline dotted}
+    .an-card .an-cnt{font-size:.75rem;color:var(--muted)}
     .lv-anom .t-warn{color:#d97706;font-weight:700}.lv-anom .t-err{color:#dc2626;font-weight:700}
     .empty {
       text-align: center; padding: 60px 20px; color: var(--muted);
@@ -952,17 +958,23 @@
       <div class="toolbar"><div class="toolbar-left">
         <button type="button" class="filter-btn active" id="lvSubLembar" onclick="lvSub('lembar')">Lembar Laporan</button>
         <button type="button" class="filter-btn" id="lvSubCek" onclick="lvSub('cek')">Cek UM Harian</button>
+        <button type="button" class="filter-btn" id="lvSubAnom" onclick="lvSub('anom')">⚠ Keterangan Anomali</button>
       </div></div>
       <div class="toolbar"><div class="toolbar-left">
         <select id="lvMonth" onchange="lvMonthChange()"></select>
+        <span id="lvDateCtl" style="display:contents">
         <button type="button" class="btn btn-ghost btn-sm" onclick="lvStep(-1)">◀</button>
         <select id="lvDate" onchange="lvRender(true)"></select>
         <button type="button" class="btn btn-ghost btn-sm" onclick="lvStep(1)">▶</button>
         <label style="font-size:.8rem;color:var(--muted)"><input type="checkbox" id="lvOnlyAnom" onchange="lvRender(true)"> Hanya hari ber-anomali</label>
+        </span>
         <span id="lvInfo" style="color:var(--muted);font-size:.78rem"></span>
       </div></div>
       <div id="lvPaneCek" style="display:none">
         <div id="cuOut"></div>
+      </div>
+      <div id="lvPaneAnom" style="display:none">
+        <div id="anOut"></div>
       </div>
       <div id="lvPaneLembar">
       <div id="lvOut"></div>
@@ -5295,6 +5307,7 @@ function toggleMenu(e) {
       out.innerHTML = show.length ? show.map(d => lvSheet(key, d, an.get(d))).join('') : '<div class="empty">Tidak ada hari yang cocok dengan filter.</div>';
       const nRow = show.reduce((a, d) => a + an.get(d).rows.size, 0), nAll = show.reduce((a, d) => a + an.get(d).list.length, 0);
       if (document.getElementById('lvPaneCek').style.display !== 'none') await cuRender();
+      if (document.getElementById('lvPaneAnom').style.display !== 'none') await anRender();
       info.innerHTML = `${only ? pilihan.length + ' dari ' : ''}${days.length} hari · ${nBad ? '<a href="#" onclick="lvAnomPopup();return false" style="color:#dc2626;font-weight:700;text-decoration:underline">⚠ ' + nBad + ' hari ada anomali</a>' : '✓ tanpa anomali'} · ${ds.value === 'all' ? 'Tampil' : 'Tanggal ini'}: ${nRow ? '⚠ ' + nRow + ' baris anomali' + (nAll > nRow ? ' (' + nAll + ' catatan)' : '') : '✓ 0 baris anomali'}`;
     }
 
@@ -5329,12 +5342,68 @@ function toggleMenu(e) {
 
     // ===== Sub tab: Cek UM Harian =====
     function lvSub(n) {
-      const cek = n === 'cek';
-      document.getElementById('lvPaneCek').style.display = cek ? '' : 'none';
-      document.getElementById('lvPaneLembar').style.display = cek ? 'none' : '';
-      document.getElementById('lvSubCek').classList.toggle('active', cek);
-      document.getElementById('lvSubLembar').classList.toggle('active', !cek);
-      if (cek) cuRender();
+      const pane = { lembar: 'lvPaneLembar', cek: 'lvPaneCek', anom: 'lvPaneAnom' }, btn = { lembar: 'lvSubLembar', cek: 'lvSubCek', anom: 'lvSubAnom' };
+      Object.keys(pane).forEach(k => {
+        document.getElementById(pane[k]).style.display = k === n ? '' : 'none';
+        document.getElementById(btn[k]).classList.toggle('active', k === n);
+      });
+      // Keterangan Anomali selalu satu bulan penuh, jadi pilihan tanggal disembunyikan
+      document.getElementById('lvDateCtl').style.display = n === 'anom' ? 'none' : 'contents';
+      if (n === 'cek') cuRender();
+      if (n === 'anom') anRender();
+    }
+    // ===== Sub tab: Keterangan Anomali (semua kartu keterangan dalam satu bulan) =====
+    let anLv = 'all';
+    function anSetLv(v) { anLv = v; anRender(); }
+    async function anData() {
+      const key = document.getElementById('lvMonth').value;
+      if (!key || !store[key]) return null;
+      const bulan = monthKeys().slice().sort(), i = bulan.indexOf(key), dipakai = i > 0 ? [bulan[i - 1], key] : [key];
+      for (const k of dipakai) await ensureMonthLoaded(k);
+      lvBuildPrior(dipakai);
+      const days = lvSorted(key).map(d => ({ d, label: lvDayInfo(key, d).label, list: lvAnalyze(d).list }));
+      return { key, days, label: (store[key] && store[key].label) || key };
+    }
+    async function anRender() {
+      const out = document.getElementById('anOut'), D = await anData();
+      if (!D) { out.innerHTML = '<div class="empty">Belum ada data.</div>'; return; }
+      const cnt = { err: 0, warn: 0 }; D.days.forEach(x => x.list.forEach(z => cnt[z.lv]++));
+      const bad = D.days.filter(x => x.list.length);
+      const shown = bad.map(x => ({ ...x, list: x.list.filter(z => anLv === 'all' || z.lv === anLv) })).filter(x => x.list.length);
+      const fb = (v, t) => `<button type="button" class="filter-btn${anLv === v ? ' active' : ''}" onclick="anSetLv('${v}')">${t}</button>`;
+      let h = `<div class="an-bar"><div class="an-sum"><b>${esc(D.label)}</b> · <b>${bad.length}</b> dari ${D.days.length} hari ber-anomali · ${cnt.err + cnt.warn} catatan (<span class="t-err" style="color:#dc2626;font-weight:700">${cnt.err} SALAH</span>, <span style="color:#d97706;font-weight:700">${cnt.warn} CEK</span>)</div>` +
+        fb('all', 'Semua') + fb('err', 'SALAH') + fb('warn', 'CEK') +
+        `<button type="button" class="btn btn-ghost btn-sm" onclick="anCopy()">📋 Salin teks</button></div>`;
+      if (!bad.length) h += '<div class="lv-anom ok">✓ Tidak ada anomali pada bulan ini.</div>';
+      else if (!shown.length) h += '<div class="empty">Tidak ada catatan dengan filter ini.</div>';
+      else h += shown.map(x => {
+        const e = x.list.filter(z => z.lv === 'err').length, w = x.list.length - e;
+        return `<div class="lv-anom bad an-card"><div class="an-head"><b>⚠ <button type="button" class="an-date" title="Buka lembar laporan hari ini" onclick="anOpen('${esc(x.d.tgl)}')">${esc(x.label)}</button> (${x.list.length})</b><span class="an-cnt">${e ? e + ' SALAH' : ''}${e && w ? ' · ' : ''}${w ? w + ' CEK' : ''}</span></div><ul>` +
+          x.list.map(z => `<li><span class="t-${z.lv}">${z.lv === 'err' ? 'SALAH' : 'CEK'}</span> ${z.x ? '<b>' + esc(z.x.faktur) + '</b> · ' + esc(z.x.toko) + ' — ' : ''}${esc(z.msg)}</li>`).join('') + '</ul></div>';
+      }).join('');
+      out.innerHTML = h;
+    }
+    function anOpen(tgl) {
+      const ds = document.getElementById('lvDate');
+      document.getElementById('lvOnlyAnom').checked = false;
+      lvSub('lembar');
+      if (![...ds.options].some(o => o.value === tgl)) ds.add(new Option(tgl, tgl));
+      ds.value = tgl; lvRender(true);
+    }
+    async function anCopy() {
+      const D = await anData();
+      if (!D) return;
+      const t = [`KETERANGAN ANOMALI — ${D.label}`];
+      D.days.filter(x => x.list.length && (true)).forEach(x => {
+        const L = x.list.filter(z => anLv === 'all' || z.lv === anLv);
+        if (!L.length) return;
+        t.push('', x.label);
+        L.forEach(z => t.push(`- ${z.lv === 'err' ? 'SALAH' : 'CEK'} ${z.x ? z.x.faktur + ' · ' + z.x.toko + ' — ' : ''}${z.msg}`));
+      });
+      const txt = t.join('\n');
+      try { await navigator.clipboard.writeText(txt); }
+      catch (e) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+      alert('Keterangan anomali disalin (' + (t.length - 1) + ' baris).');
     }
     async function cuRender() {
       const key = document.getElementById('lvMonth').value, pick = document.getElementById('lvDate').value, out = document.getElementById('cuOut');
