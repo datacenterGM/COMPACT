@@ -48,11 +48,11 @@
   }
   .tabbar {
     display:flex; align-items:center; gap:6px; flex:0 0 auto;
-    padding:6px 10px; border-bottom:1px solid var(--border);
+    padding:3px 10px; border-bottom:1px solid var(--border);
     background:var(--bg); overflow-x:auto;
   }
   .tab {
-    height:28px; min-width:54px; padding:0 14px; border-radius:5px;
+    height:24px; min-width:54px; padding:0 14px; border-radius:5px;
     border:1px solid var(--border); background:var(--card); color:var(--text);
     font:700 0.78rem/1 'Segoe UI', system-ui, sans-serif; letter-spacing:.04em;
     cursor:pointer; white-space:nowrap; transition:background .15s, border-color .15s;
@@ -67,12 +67,12 @@
   .tab.busy::after { content:' …'; opacity:.7; }
   .spacer { flex:1; }
   .theme {
-    height:28px; width:34px; border-radius:5px; border:1px solid var(--border);
+    height:24px; width:34px; border-radius:5px; border:1px solid var(--border);
     background:transparent; color:var(--text); cursor:pointer; font-size:.85rem;
   }
   .theme:hover { border-color:var(--accent); background:var(--card2); }
   .menu-btn {
-    height:28px; min-width:34px; padding:0 9px; border-radius:5px; border:1px solid var(--border);
+    height:24px; min-width:34px; padding:0 9px; border-radius:5px; border:1px solid var(--border);
     background:transparent; color:var(--text); cursor:pointer; font:700 0.8rem/1 'Segoe UI', system-ui, sans-serif; white-space:nowrap;
   }
   .menu-btn:hover { border-color:var(--accent); background:var(--card2); }
