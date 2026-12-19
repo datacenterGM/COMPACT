@@ -255,6 +255,11 @@
   .cv-note { font-size:.76rem; color:var(--muted); line-height:1.55; }
   .cv-note summary { cursor:pointer; font-weight:600; }
   .cv-grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:.9rem; }
+  .cv-chips { display:flex; flex-wrap:wrap; gap:.35rem; margin:.4rem 0; }
+  .cv-chip { border:1px solid var(--border); background:var(--input); color:var(--text); border-radius:999px; padding:.15rem .7rem; font-size:.74rem; cursor:pointer; font-family:inherit; }
+  .cv-chip.on { background:var(--pj); color:#fff; border-color:var(--pj); }
+  .cv-scroll { max-height:420px; overflow:auto; border:1px solid var(--border); border-radius:8px; }
+  .cv-scroll th { position:sticky; top:0; background:var(--card); z-index:1; }
 </style>
 <script>
   (function () {
@@ -1557,9 +1562,9 @@ function renderCheck() {
   // --- kartu angka ---
   h += '<div class="cv-kpi">' +
     '<div class="cv-k" style="--kc:#3b82f6"><span>FAKTUR DI DATA PENJUALAN</span><b>' + N(d.nFaktur) + '</b><small>' + 'dari ' + N(d.nRows) + ' baris, ' + N(files.length) + ' file' + '</small></div>' +
-    '<div class="cv-k" style="--kc:#2e7d32"><span>FAKTUR DI PJvsUM</span><b>' + N(tot) + '</b><small>' + 'Cash ' + N(d.usedCash) + ' · Tempo ' + N(d.usedTempo) + (tidakIkut ? ' · ' + N(tidakIkut) + ' faktur tidak ikut' : '') + '</small></div>' +
+    '<div class="cv-k" style="--kc:#2e7d32"><span>FAKTUR DI PJvsUM</span><b>' + N(tot) + '</b><small>' + 'Cash ' + N(d.usedCash) + ' · Tempo ' + N(d.usedTempo) + (tidakIkut ? '<br>= ' + N(d.nFaktur) + ' − ' + N(tidakIkut) + ' faktur dibatalkan / Rp 0 / lainnya' : '') + '</small></div>' +
     '<div class="cv-k" style="--kc:#8b5cf6"><span>FAKTUR DI DATA UM</span><b>' + (d.um ? N(d.um.fakUM) : '-') + '</b><small>' + (d.um ? N(d.um.nRec) + ' baris pembayaran' : 'UM belum terbaca') + '</small></div>' +
-    '<div class="cv-k" style="--kc:#d97706"><span>FAKTUR UM DI PJvsUM</span><b>' + (d.um ? N(d.um.fakOk) : '-') + '</b><small>' + (d.um ? (d.um.fakNone ? N(d.um.fakNone) + ' faktur UM tanpa pasangan di PJ' : 'semua faktur UM punya pasangan') : '') + '</small></div>' +
+    '<div class="cv-k" style="--kc:#d97706"><span>FAKTUR UM DI PJvsUM</span><b>' + (d.um ? N(d.um.fakOk) : '-') + '</b><small>' + (d.um ? (d.um.fakNone ? '= ' + N(d.um.fakUM) + ' − ' + N(d.um.fakNone) + ' faktur UM tanpa pasangan di PJ' : 'semua faktur UM punya pasangan') : '') + '</small></div>' +
     '</div>';
 
   // --- alur faktur ---
@@ -1616,9 +1621,20 @@ function renderCheck() {
     h += '<tr class="tot"><td>Total baris UM (' + N(u.nRec) + ' baris)</td><td class="r"></td><td class="r">' + R(u.rawSum) + '</td><td>' + (dif < 1 ? '<span class="cv-pill">Cocok</span>' : '<span class="cv-pill warn">Selisih ' + R(dif) + '</span>') + '</td></tr></tbody></table>';
     h += '<div class="cv-note" style="margin-top:.5rem">Piutang Tempo ' + N(u.sec.P[0]) + ' baris (' + R(u.sec.P[1]) + ') · Cash Dropping ' + N(u.sec.D[0]) + ' baris (' + R(u.sec.D[1]) + ')' + (u.moved ? ' · ' + N(u.moved) + ' nomor UM salah ketik dipindah otomatis' : '') + '</div>';
     if (nn) {
-      h += '<h4 style="margin-top:.8rem">Pembayaran UM tanpa faktur pasangan <span class="m" style="font-weight:400;color:var(--muted)">(terbesar ' + Math.min(nn, 15) + ' dari ' + N(nn) + ')</span></h4>';
-      h += '<div style="overflow-x:auto"><table class="cv-t"><thead><tr><th>Tgl</th><th>No. di UM</th><th>Toko</th><th class="r">Bayar</th><th>Sebab</th></tr></thead><tbody>';
-      u.orph.slice(0, 15).forEach(x => { h += '<tr><td>' + pe(cekFmtIso(x.tgl)) + '</td><td>' + pe(x.no) + '</td><td>' + pe(x.toko) + '</td><td class="r">' + N(x.bayar) + '</td><td class="m">' + pe(x.why) + '</td></tr>'; });
+      const G = new Map();
+      u.orph.forEach(x => { const w = x.why || 'Tidak diketahui'; let o = G.get(w); if (!o) G.set(w, o = { w, fak: new Set(), n: 0, sum: 0 }); o.fak.add(x.no); o.n++; o.sum += x.bayar; });
+      const gs = [...G.values()].sort((m, n2) => n2.sum - m.sum);
+      const tip = w => /dibatalkan/i.test(w) ? ['bad', 'Faktur sudah dibatalkan di PJ tetapi ada pembayarannya. Cek apakah pembatalan benar.']
+        : /tidak cocok/i.test(w) ? ['warn', 'Nomor faktur ada di PJ, tetapi nama toko / nominal / sisa tagihan berbeda. Perlu dicek manual: bisa salah ketik atau nominal berbeda.']
+        : /tidak ada di data PJ/i.test(w) ? ['info', 'Nomor tidak ditemukan di semua file penjualan. Biasanya pembayaran untuk faktur lama sebelum file penjualan pertama, atau nomor salah ketik di UM.'] : ['info', ''];
+      h += '<h4 style="margin-top:.9rem">Kenapa ' + N(u.fakNone) + ' faktur UM tidak punya pasangan?</h4>';
+      h += '<div style="overflow-x:auto"><table class="cv-t"><thead><tr><th>Sebab</th><th class="r">Faktur</th><th class="r">Pembayaran</th><th class="r">Nominal</th></tr></thead><tbody>';
+      gs.forEach(g => { const t = tip(g.w); h += '<tr><td><span class="cv-pill ' + t[0] + '">' + pe(g.w) + '</span>' + (t[1] ? '<div class="m" style="margin-top:.2rem">' + t[1] + '</div>' : '') + '</td><td class="r">' + N(g.fak.size) + '</td><td class="r">' + N(g.n) + '</td><td class="r">' + R(g.sum) + '</td></tr>'; });
+      h += '<tr class="tot"><td>Total</td><td class="r">' + N(u.fakNone) + '</td><td class="r">' + N(nn) + '</td><td class="r">' + R(u.g.none[1]) + '</td></tr></tbody></table></div>';
+      h += '<h4 style="margin-top:.9rem">Daftar lengkap (' + N(nn) + ' pembayaran, terbesar di atas)</h4>';
+      h += '<div class="cv-chips" id="cvChips"><button type="button" class="cv-chip on" data-w="*">Semua (' + N(nn) + ')</button>' + gs.map((g, i) => '<button type="button" class="cv-chip" data-w="' + i + '">' + pe(g.w) + ' (' + N(g.n) + ')</button>').join('') + '</div>';
+      h += '<div class="cv-scroll"><table class="cv-t"><thead><tr><th>Tgl</th><th>No. di UM</th><th>Toko</th><th class="r">Bayar</th><th>Sebab</th></tr></thead><tbody id="cvOrph">';
+      u.orph.forEach(x => { const w = x.why || 'Tidak diketahui'; h += '<tr data-w="' + gs.findIndex(g => g.w === w) + '"><td>' + pe(cekFmtIso(x.tgl)) + '</td><td>' + pe(x.no) + '</td><td>' + pe(x.toko) + '</td><td class="r">' + N(x.bayar) + '</td><td class="m">' + pe(w) + '</td></tr>'; });
       h += '</tbody></table></div>';
     }
   }
@@ -1629,6 +1645,12 @@ function renderCheck() {
   box.innerHTML = h;
   $('cvRe').addEventListener('click', renderCheck);
   $('cvBack').addEventListener('click', () => setView('pj'));
+  const chips = $('cvChips');
+  if (chips) chips.addEventListener('click', e => {
+    const b = e.target.closest('.cv-chip'); if (!b) return;
+    chips.querySelectorAll('.cv-chip').forEach(x => x.classList.toggle('on', x === b));
+    $('cvOrph').querySelectorAll('tr').forEach(tr => { tr.style.display = (b.dataset.w === '*' || tr.dataset.w === b.dataset.w) ? '' : 'none'; });
+  });
   const dot = $('vtDot'); if (dot) dot.className = 'dot ' + lvl;
 }
 $('chkBtn').addEventListener('click', () => setView('chk'));
