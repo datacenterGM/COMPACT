@@ -7,6 +7,9 @@
   <meta name="theme-color" content="#0f172a">
   <title>Pencarian Toko / Customer — Penjualan &amp; Uang Masuk</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Oxanium:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root, html[data-theme="dark"] {
       --bg: #0f172a;
@@ -273,12 +276,63 @@
     html[data-theme="dark"] .badge-cash  { background: rgba(34,197,94,0.22); color: #86efac; border-color: rgba(34,197,94,0.45); }
     html[data-theme="dark"] .badge-tempo { background: rgba(249,115,22,0.22); color: #fdba74; border-color: rgba(249,115,22,0.45); }
 
+    /* ===== PETUNJUK AWAL (futuristik, beranimasi) ===== */
+    @property --hint-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
     .hint {
-      background: var(--card); border: 1px dashed var(--border);
-      border-radius: 12px; padding: 28px 20px; text-align: center;
-      color: var(--muted); margin-top: 8px;
+      --h-bg: radial-gradient(circle at 50% 0%, rgba(56,189,248,.14), transparent 70%), linear-gradient(180deg, #1e293b 0%, #172033 100%);
+      --h-text: #cbd5e1;
+      --h-sh-a: 0 6px 24px rgba(14,165,233,.12), inset 0 0 14px rgba(56,189,248,.06);
+      --h-sh-b: 0 8px 28px rgba(56,189,248,.22), inset 0 0 18px rgba(56,189,248,.12);
+      --h-sweep: linear-gradient(115deg, transparent 0%, rgba(255,255,255,.09) 50%, rgba(125,211,252,.10) 65%, transparent 100%);
+      --h-s1: #38bdf8; --h-s2: #7dd3fc; --h-s3: #a5b4fc;
+      position: relative; width: min(720px, 100%); box-sizing: border-box; margin: 8px auto 0;
+      padding: 18px 24px 22px; border-radius: 12px; text-align: center; overflow: hidden; z-index: 1;
+      background: var(--h-bg); color: var(--h-text);
+      font-family: 'Oxanium', 'Segoe UI', system-ui, sans-serif;
+      box-shadow: var(--h-sh-a);
+      animation: hintBreath 4s ease-in-out infinite;
     }
-    .hint strong { color: var(--text); }
+    html[data-theme="light"] .hint {
+      --h-bg: radial-gradient(circle at 50% 0%, rgba(56,189,248,.16), transparent 70%), linear-gradient(180deg, #ffffff 0%, #f5faff 100%);
+      --h-text: #475569;
+      --h-sh-a: 0 6px 24px rgba(14,165,233,.14), inset 0 0 14px rgba(56,189,248,.08);
+      --h-sh-b: 0 8px 28px rgba(56,189,248,.24), inset 0 0 18px rgba(56,189,248,.14);
+      --h-sweep: linear-gradient(115deg, transparent 0%, rgba(255,255,255,.75) 50%, rgba(125,211,252,.25) 65%, transparent 100%);
+      --h-s1: #0284c7; --h-s2: #0ea5e9; --h-s3: #6366f1;
+    }
+    /* cahaya berputar di bingkai */
+    .hint::before {
+      content: ""; position: absolute; inset: -2px; border-radius: 13px; padding: 1.5px; pointer-events: none; z-index: -1;
+      background: conic-gradient(from var(--hint-angle), rgba(56,189,248,.15) 0%, rgba(56,189,248,.15) 60%, #38bdf8 80%, #818cf8 90%, rgba(56,189,248,.15) 100%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude;
+      animation: hintBeam 4s linear infinite;
+    }
+    /* sapuan cahaya lembut */
+    .hint::after {
+      content: ""; position: absolute; top: 0; left: -150%; width: 60%; height: 100%; pointer-events: none;
+      background: var(--h-sweep); transform: skewX(-20deg);
+      animation: hintSweep 5s ease-in-out infinite;
+    }
+    .hint-icon { position: relative; display: inline-flex; justify-content: center; align-items: center; margin-bottom: 8px; z-index: 2; animation: hintFloat 3s ease-in-out infinite; }
+    .hint-icon svg { width: 26px; height: 26px; filter: drop-shadow(0 2px 6px rgba(56,189,248,.55)); }
+    .hint-ping { position: absolute; top: 5px; left: 4px; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #38bdf8; opacity: 0; animation: hintPing 2.4s ease-out infinite; }
+    .hint-text { position: relative; z-index: 2; margin: 0; font-size: 17px; line-height: 1.6; letter-spacing: .2px; white-space: nowrap; }
+    .hint-text strong {
+      font-family: 'Chakra Petch', 'Segoe UI', sans-serif; font-weight: 700; letter-spacing: .4px;
+      background: linear-gradient(90deg, var(--h-s1) 0%, var(--h-s2) 35%, var(--h-s3) 50%, var(--h-s2) 65%, var(--h-s1) 100%);
+      background-size: 220% auto; -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: drop-shadow(0 0 6px rgba(56,189,248,.35));
+      animation: hintShine 3.5s linear infinite;
+    }
+    @media (max-width: 780px) { .hint-text { white-space: normal; font-size: 15px; } }
+    @keyframes hintBeam  { to { --hint-angle: 360deg; } }
+    @keyframes hintSweep { 0% { left: -150%; } 40%, 100% { left: 180%; } }
+    @keyframes hintShine { 0% { background-position: 200% center; } 100% { background-position: -20% center; } }
+    @keyframes hintFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    @keyframes hintPing  { 0% { transform: scale(.6); opacity: .8; } 100% { transform: scale(2.1); opacity: 0; } }
+    @keyframes hintBreath { 0%, 100% { box-shadow: var(--h-sh-a); } 50% { box-shadow: var(--h-sh-b); } }
+    @media (prefers-reduced-motion: reduce) { .hint, .hint::before, .hint::after, .hint-icon, .hint-ping, .hint-text strong { animation: none; } }
 
     .toast {
       position: fixed; bottom: 20px; right: 20px;
@@ -383,9 +437,22 @@
     </div>
 
     <div id="hintBox" class="hint">
-      <div style="font-size:1.6rem;margin-bottom:8px;opacity:.5">🔎</div>
-      <p>Ketik nama <strong>toko / customer</strong> lalu tekan <strong>Cari</strong> (atau Enter).<br>
-         Hasil dari <strong>Data Penjualan</strong> dan <strong>Data Uang Masuk</strong> akan muncul berdampingan.</p>
+      <div class="hint-icon" aria-hidden="true">
+        <span class="hint-ping"></span>
+        <svg viewBox="0 0 24 24" fill="none">
+          <defs>
+            <linearGradient id="hintLensGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#a5b4fc"/></linearGradient>
+            <linearGradient id="hintHandleGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#a78bfa"/><stop offset="100%" stop-color="#c084fc"/></linearGradient>
+          </defs>
+          <circle cx="10.5" cy="10.5" r="6.5" fill="url(#hintLensGrad)" fill-opacity="0.35" stroke="#38bdf8" stroke-width="2"/>
+          <path d="M7.5 8.5 A4 4 0 0 1 10.5 6.8" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="15.5" y1="15.5" x2="20" y2="20" stroke="url(#hintHandleGrad)" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <p class="hint-text">
+        Ketik nama <strong>toko / customer</strong> lalu tekan <strong>Cari</strong> (atau Enter).<br>
+        Hasil dari <strong>Data Penjualan</strong> dan <strong>Data Uang Masuk</strong> akan muncul berdampingan.
+      </p>
     </div>
 
     <div class="panels" id="panels" style="display:none">
