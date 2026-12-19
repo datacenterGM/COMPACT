@@ -12,8 +12,9 @@
 body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);height:100vh;padding:10px 12px;display:flex;flex-direction:column;overflow:hidden}
 .top,.err,.bar,.foot{flex-shrink:0}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
-.top h1{font-size:.86rem;margin-right:auto}
-.top .st{font-size:.7rem;color:var(--mute)}
+.top .st{margin-right:auto;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:7px 12px;line-height:1.35;box-shadow:0 2px 8px rgba(15,23,42,.035)}
+.top .st b{display:block;font-size:.8rem;font-weight:700;color:var(--text)}
+.top .st small{display:block;margin-top:1px;font-size:.66rem;color:var(--mute)}
 .bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
 .f{display:flex;flex-direction:column;gap:2px;font-size:.6rem;color:var(--mute);letter-spacing:.03em;min-width:0}
 .grow{flex:1 1 260px;min-width:200px}
@@ -171,7 +172,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   .card{overflow:visible;border:0;background:none}
   .scroll{height:auto!important;min-height:0;overflow:visible!important;border-top:0}
   #ptBody{overflow:visible}
-  .top{gap:8px}.top h1{flex:1 1 100%;font-size:.95rem}.top .st{flex:1 1 100%}
+  .top{gap:8px}.top .st{flex:1 1 100%}
   .btn{height:38px;padding:0 12px;font-size:.82rem}
   .bar{gap:8px;align-items:stretch}
   .f{flex:1 1 calc(50% - 4px);font-size:.62rem}
@@ -192,8 +193,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 </head>
 <body>
 <div class="top">
-  <h1>💳 Piutang (AR) — Tempo per Faktur</h1>
-  <span class="st" id="stat">Memuat data…</span>
+  <div class="st" id="stat"><b>Memuat data…</b></div>
   <button class="btn" id="btnRefresh" title="Minta PJvsUM menghitung ulang dari data PJ & UM terbaru">⟳ Muat ulang data</button>
   <button class="btn" id="btnDashToggle" title="Tampilkan / sembunyikan ringkasan">📊 Ringkasan</button>
   <button class="btn" id="btnTheme" title="Terang / gelap">🌓</button>
@@ -264,6 +264,12 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 })();
 
 var $ = function (id) { return document.getElementById(id); };
+/* isi kartu keterangan data: baris utama (tebal) + baris keterangan kecil */
+function setStat(a, b) {
+  var st = $('stat'); st.textContent = '';
+  var x = document.createElement('b'); x.textContent = a; st.appendChild(x);
+  if (b) { var y = document.createElement('small'); y.textContent = b; st.appendChild(y); }
+}
 var BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 var BK = ['Belum jatuh tempo', 'Lewat JT, OD < 1 bulan', 'OD ≥ 1 bulan'];
 var TJ_LIMIT = 30, LIM = 300, lim = LIM;
@@ -655,16 +661,17 @@ async function refresh(force) {
   force = force === true;
   if (busy) { again = true; againForce = againForce || force; return; }
   busy = true;
-  $('stat').textContent = 'Mengambil data dari PJvsUM…'; $('err').style.display = 'none';
+  setStat('Mengambil data dari PJvsUM…'); $('err').style.display = 'none';
   try {
     await loadAll(force);
     compute(); fillSelects(); lim = LIM; render();
     var t = new Date(), sn = S.snap;
-    $('stat').textContent = S.recs.length.toLocaleString('id-ID') + ' faktur Tempo · sumber: PJvsUM' + (sn.last ? ' · laporan UM terakhir ' + dmy(String(sn.last).slice(0, 10)) : '') +
-      ' · dihitung PJvsUM ' + ((S.snapAt && new Date(S.snapAt).toDateString() !== t.toDateString()) ? dmy(new Date(S.snapAt).toISOString().slice(0, 10)) + ' ' : '') + String(new Date(S.snapAt || t).getHours()).padStart(2, '0') + ':' + String(new Date(S.snapAt || t).getMinutes()).padStart(2, '0');
+    setStat(S.recs.length.toLocaleString('id-ID') + ' faktur Tempo',
+      'sumber: PJvsUM' + (sn.last ? ' · laporan UM terakhir ' + dmy(String(sn.last).slice(0, 10)) : '') +
+      ' · dihitung PJvsUM ' + ((S.snapAt && new Date(S.snapAt).toDateString() !== t.toDateString()) ? dmy(new Date(S.snapAt).toISOString().slice(0, 10)) + ' ' : '') + String(new Date(S.snapAt || t).getHours()).padStart(2, '0') + ':' + String(new Date(S.snapAt || t).getMinutes()).padStart(2, '0'));
   } catch (e) {
     console.error(e);
-    $('stat').textContent = 'Gagal memuat';
+    setStat('Gagal memuat');
     var b = $('err'); b.style.display = 'block'; b.textContent = 'Gagal mengambil data dari PJvsUM: ' + (e && e.message || e) + '. Pastikan piutang.html dan PJvsUM.html berada di folder/alamat yang sama (bukan dibuka lewat file://).';
   } finally {
     busy = false;
