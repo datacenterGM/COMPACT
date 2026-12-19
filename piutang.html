@@ -19,6 +19,7 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--
 .top .st small{display:inline}
 .top .st small+small:before{content:' · '}
 .bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+@media(min-width:1001px){.bar{flex-wrap:nowrap;gap:6px}.bar .grow{flex:1 1 140px;min-width:110px}.bar .f select{min-width:0;max-width:150px}.bar .msbtn{min-width:0;width:112px}}
 .f{display:flex;flex-direction:column;gap:2px;font-size:.6rem;color:var(--mute);letter-spacing:.03em;min-width:0}
 .grow{flex:1 1 260px;min-width:200px}
 .inwrap{position:relative;display:block}
@@ -226,9 +227,9 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   <label class="f">UMUR<select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="3">Lewat JT, OD &lt; 30 hari</option><option value="2">OD ≥ 1 bulan (30+ hari)</option></select></label>
   <div class="f msw" id="ptMonW">BULAN FAKTUR<button type="button" class="msbtn" id="ptMonBtn">Semua Bulan</button><div class="mspanel" id="ptMon" hidden></div></div>
   <button class="btn" id="ptReset">✕ Reset</button>
-  <button class="btn" id="ptXls">⬇ Excel</button>
   <button class="btn" id="btnRefresh" title="Minta PJvsUM menghitung ulang dari data PJ & UM terbaru">⟳ Muat ulang data</button>
   <button class="btn" id="btnDashToggle" title="Tampilkan / sembunyikan ringkasan">📊 Ringkasan</button>
+  <button class="btn" id="ptXls" title="Simpan ke Excel" aria-label="Simpan ke Excel">⬇</button>
   <button class="btn" id="btnTheme" title="Terang / gelap">🌓</button>
 </div>
 <section class="card">
@@ -266,7 +267,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
     dash.hidden = !show;
     btn.classList.toggle('active', show);
     btn.title = show ? 'Sembunyikan ringkasan' : 'Tampilkan ringkasan';
-    btn.textContent = show ? '📊 Ringkasan' : '📊 Ringkasan (off)';
+    btn.textContent = '📊 Ringkasan';
   }
   apply();
   btn.onclick = function () {
@@ -553,7 +554,7 @@ function selTxt(id) { var s = $(id); return (s && s.value && s.selectedOptions[0
 
 async function exportXls() {
   if (!S.view.length) { alert('Tidak ada data untuk disimpan.'); return; }
-  var btn = $('ptXls'), old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
+  var btn = $('ptXls'), old = btn.textContent; btn.disabled = true; btn.textContent = '⏳'; btn.title = 'Menyiapkan file Excel…';
   try {
     await loadExcelJS();
     var rows = S.view, HR = 4;
@@ -665,7 +666,7 @@ async function exportXls() {
     var a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
   } catch (e) { console.error(e); alert('Gagal membuat Excel: ' + (e.message || e)); }
-  finally { btn.disabled = false; btn.textContent = old; }
+  finally { btn.disabled = false; btn.textContent = old; btn.title = 'Simpan ke Excel'; }
 }
 
 var busy = false, again = false, againForce = false;
