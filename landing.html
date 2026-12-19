@@ -223,16 +223,6 @@ h1 {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
-.pin { margin: auto; width: min(300px, 86vw); padding: 24px; border: 1px solid rgba(126,181,255,.58); border-radius: 18px; background: #0b1430; color: #edf4ff; text-align: center; }
-.pin::backdrop { background: rgba(3,6,17,.78); backdrop-filter: blur(5px); }
-.pin .restricted { display: block; margin-bottom: 8px; font-size: .68rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: #7eb5ff; animation: restrictedBlink 2.8s ease-in-out infinite; }
-@keyframes restrictedBlink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) { .pin .restricted { animation: none; } }
-.pin input { width: 100%; margin-top: 14px; padding: 12px; font-size: 22px; letter-spacing: 8px; text-align: center; border: 1px solid #4b8cff; border-radius: 10px; background: #050b1b; color: #fff; }
-.pin p { min-height: 20px; margin: 8px 0; color: #ff9c9c; font-size: .8rem; }
-.pin div { display: flex; gap: 10px; }
-.pin button { flex: 1; padding: 11px; border: 1px solid #4b8cff; border-radius: 999px; background: transparent; color: inherit; font-family: inherit; cursor: pointer; }
-.pin button[type=submit] { background: #1d3a80; }
 </style>
 </head>
 <body>
@@ -268,16 +258,6 @@ h1 {
 <div class="grain" aria-hidden="true"></div>
 <div class="scanlines" aria-hidden="true"></div>
 
-<dialog class="pin" id="pinBox" aria-labelledby="pinLabel">
-  <form id="pinForm">
-    <span class="restricted">Akses terbatas</span>
-    <label id="pinLabel" for="pinInput">Masukkan PIN</label>
-    <input id="pinInput" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
-    <p id="pinMsg" role="alert"></p>
-    <div><button type="button" id="pinCancel">Batal</button><button type="submit">Buka</button></div>
-  </form>
-</dialog>
-
 <script>
 (() => {
   const root = document.documentElement;
@@ -300,36 +280,17 @@ h1 {
   const btn = document.getElementById('enter');
   btn.setAttribute('href', dest);
 
-  const PIN = '161857';
-  const box = document.getElementById('pinBox');
-  const input = document.getElementById('pinInput');
-  const msg = document.getElementById('pinMsg');
-
-  function askPin(e) {
+  function enter(e) {
     if (e) e.preventDefault();
-    if (went || box.open) return;
-    input.value = '';
-    msg.textContent = '';
-    box.showModal();
-    input.focus();
-  }
-
-  btn.addEventListener('click', askPin);
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.repeat && !box.open) askPin(e);
-  });
-  document.getElementById('pinCancel').addEventListener('click', () => box.close());
-  document.getElementById('pinForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (input.value !== PIN) {
-      msg.textContent = 'PIN salah. Coba lagi.';
-      input.value = '';
-      input.focus();
-      return;
-    }
+    if (went) return;
     went = true;
     try { sessionStorage.setItem('landing_seen', '1'); } catch (err) {}
     location.replace(dest);
+  }
+
+  btn.addEventListener('click', enter);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.repeat) enter(e);
   });
 })();
 </script>
