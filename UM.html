@@ -658,84 +658,6 @@
     .kc-sub b { font-weight: 500; color: var(--text); }
     .kc-bar { width: 86px; height: 4px; border-radius: 4px; background: #22c55e; overflow: hidden; margin-left: auto; }
     .kc-bar > i { display: block; height: 100%; background: #3b82f6; }
-
-    /* ===== Seirama dengan tab Piutang / PJ: toolbar ringkas berlabel, kartu rapat, tabel padat ===== */
-    .toolbar, .toolbar-left, .toolbar-right { align-items: flex-end; }
-    .toolbar { gap: 6px 8px; margin-bottom: 8px; }
-    .toolbar-left, .toolbar-right { gap: 8px; }
-    .toolbar .f { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .toolbar .fl { font-size: .6rem; color: var(--muted); letter-spacing: .03em; white-space: nowrap; }
-    .toolbar select, .toolbar input[type="search"], .toolbar .msel-btn { height: 26px; font-size: .78rem; padding: 0 8px; border-radius: 5px; }
-    .toolbar .msel-btn { min-width: 110px; }
-    .toolbar .btn-sm, .toolbar .filter-btn { height: 26px; padding: 0 12px; font-size: .78rem; font-weight: 600; border-radius: 5px; }
-    .cards { gap: 8px; }
-    #detailSummary { margin-bottom: 8px !important; }
-    .card { border-radius: 11px; padding: 8px 12px; }
-    .table-wrap { border-radius: 8px; }
-    /* header berwarna hijau (Uang Masuk) bergaris putih, seperti tab Piutang */
-    #tab-detail .table-wrap th,
-    #tab-rincian .table-wrap th,
-    #titipSubList .table-wrap th,
-    #tab-laporan .table-wrap th,
-    #tab-dashboard .table-wrap th {
-      background: #1e6b34; color: #fff; text-transform: none; letter-spacing: 0; font-size: .7rem; font-weight: 600;
-      border: 1px solid rgba(255,255,255,.22); }
-    #tab-detail .table-wrap td,
-    #tab-rincian .table-wrap td,
-    #titipSubList .table-wrap td,
-    #tab-laporan .table-wrap td,
-    #tab-dashboard .table-wrap td { border-right: 1px solid rgba(71,85,105,.25); }
-    #tab-detail .table-wrap td:last-child,
-    #tab-rincian .table-wrap td:last-child,
-    #titipSubList .table-wrap td:last-child,
-    #tab-laporan .table-wrap td:last-child,
-    #tab-dashboard .table-wrap td:last-child { border-right: none; }
-    @media (min-width: 769px) {
-      #tab-detail .table-wrap table,
-    #tab-rincian .table-wrap table,
-    #titipSubList .table-wrap table,
-    #tab-laporan .table-wrap table,
-    #tab-dashboard .table-wrap table { font-size: .72rem; }
-      #tab-detail .table-wrap th,
-    #tab-rincian .table-wrap th,
-    #titipSubList .table-wrap th,
-    #tab-laporan .table-wrap th,
-    #tab-dashboard .table-wrap th { padding: 5px 4px; }
-      #tab-detail .table-wrap td,
-    #tab-rincian .table-wrap td,
-    #titipSubList .table-wrap td,
-    #tab-laporan .table-wrap td,
-    #tab-dashboard .table-wrap td { padding: 4px 5px; }
-    }
-
-    /* ===== TITIP: bar atas berlabel, sub tab ringkas, tabel Cek TITIP seirama ===== */
-    .titip-only .tabs-row { align-items: flex-end; }
-    .cek-bar, .list-bar { align-items: flex-end; }
-    .cek-bar .f-month, .list-bar .f-month { margin-left: auto; }
-    .cek-bar .msel, .list-bar #titipMonth { margin-left: 0; }
-    .cek-bar .f, .list-bar .f { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-    .cek-bar .fl, .list-bar .fl { font-size: .6rem; color: var(--muted); letter-spacing: .03em; white-space: nowrap; }
-    .cek-bar select, .cek-bar input[type="search"], .cek-bar .msel-btn,
-    .list-bar select, .list-bar input[type="search"] { height: 26px; font-size: .78rem; padding: 0 8px; border-radius: 5px; }
-    .cek-bar .filter-btn, .list-bar .filter-btn { height: 26px; padding: 0 12px; font-size: .78rem; font-weight: 600; border-radius: 5px; }
-    .titip-subtabs .filter-btn { height: 26px; padding: 0 14px; font-size: .78rem; font-weight: 600; border-radius: 5px; }
-    .titip-subtabs { margin-bottom: 8px; }
-    .titip-only .tabs-row .titip-subtabs { margin: 0; }
-    /* tabel Cek TITIP: header hijau bergaris putih, sel padat (struktur kolom tidak berubah) */
-    #titipSubCek table.cek-month-table thead tr:not(.cek-month-row) th,
-    #titipSubCek table.cek-month-table thead th.cek-mth,
-    #titipSubCek table.cek-month-table thead tr.cek-h2 th {
-      background: #1e6b34 !important; color: #fff !important; text-transform: none; letter-spacing: 0;
-      font-size: .7rem; font-weight: 600; border: 1px solid rgba(255,255,255,.22) !important; }
-    #titipSubCek table.cek-month-table thead th.cek-mth { background: #14532d !important; font-weight: 700; }
-    #titipSubCek th.cek-mth { color: #fff !important; }
-    #titipSubCek td { border-right: 1px solid rgba(71,85,105,.25); }
-    #titipSubCek td:last-child { border-right: none; }
-    @media (min-width: 769px) {
-      #titipSubCek th { padding: 5px 4px !important; }
-      #titipSubCek td { padding: 4px 5px; font-size: .72rem; }
-      #titipSubCek tr.cek-month-row td { padding: 5px 8px; }
-    }
   </style>
   <script>
     (function () {
@@ -841,8 +763,8 @@
     <div id="tab-detail" style="display: block;">
       <div class="toolbar">
         <div class="toolbar-left">
-          <label class="f"><span class="fl">BULAN</span><select id="detailMonth" onchange="(async()=>{closeRincian(); await ensureMonthLoaded(this.value); renderDetail();})()"><option value="">—</option></select></label>
-          <label class="f"><span class="fl">CARI TANGGAL</span><input type="search" id="searchDetail" placeholder="Cari tanggal..."></label>
+          <select id="detailMonth" onchange="(async()=>{closeRincian(); await ensureMonthLoaded(this.value); renderDetail();})()"><option value="">—</option></select>
+          <input type="search" id="searchDetail" placeholder="Cari tanggal...">
         </div>
         <div class="toolbar-right">
           <span style="color:var(--muted);font-size:0.8rem">Klik baris tanggal untuk lihat rincian faktur</span>
@@ -906,16 +828,16 @@
       <div class="toolbar">
         <div class="toolbar-left">
           <select id="rincianMonth" style="display:none"><option value="all">Semua Bulan</option></select>
-          <div class="f"><span class="fl">BULAN</span><div class="msel" id="rincianMonthBox"><button type="button" class="msel-btn" id="rincianMonthBtn" onclick="rinTogglePanel(event)">Semua Bulan ▾</button><div class="msel-panel" id="rincianMonthPanel" style="display:none"></div></div></div>
-          <label class="f"><span class="fl">TANGGAL</span><select id="rincianDate" onchange="pagState.rincian.page=1; renderRincianTab()"><option value="all">Semua Tanggal</option></select></label>
-          <label class="f"><span class="fl">CARI TOKO / FAKTUR / SALES</span><input type="search" id="searchRincian" placeholder="Ketik untuk mencari..." style="min-width:180px"></label>
+          <div class="msel" id="rincianMonthBox"><button type="button" class="msel-btn" id="rincianMonthBtn" onclick="rinTogglePanel(event)">Semua Bulan ▾</button><div class="msel-panel" id="rincianMonthPanel" style="display:none"></div></div>
+          <select id="rincianDate" onchange="pagState.rincian.page=1; renderRincianTab()"><option value="all">Semua Tanggal</option></select>
+          <input type="search" id="searchRincian" placeholder="Cari toko, faktur, sales..." style="min-width:180px">
         </div>
         <div class="toolbar-right">
-          <label class="f"><span class="fl">SECTION</span><select id="rincianSection" onchange="pagState.rincian.page=1; renderRincianTab()">
+          <select id="rincianSection" onchange="pagState.rincian.page=1; renderRincianTab()">
             <option value="all">Semua Section</option>
             <option value="PIUTANG">Piutang Tempo</option>
             <option value="DROPPING">Cash Dropping</option>
-          </select></label>
+          </select>
           <div class="filter-group" id="rincianKetGroup">
             <button class="filter-btn active" data-val="all" onclick="setFilterStatus('rincian', 'all')">Semua</button>
             <button class="filter-btn" data-val="LUNAS" onclick="setFilterStatus('rincian', 'LUNAS')">Lunas</button>
@@ -959,20 +881,20 @@
       <div id="titipSubList" style="display:none">
       <div class="toolbar">
         <div class="toolbar-left">
-          <label class="f f-month"><span class="fl">BULAN</span><select id="titipMonth" onchange="loadAndRenderTitip()" aria-label="Filter bulan titip">
+          <select id="titipMonth" onchange="loadAndRenderTitip()" aria-label="Filter bulan titip">
             <option value="all">Semua Bulan</option>
-          </select></label>
-          <label class="f"><span class="fl">TANGGAL</span><select id="titipDate" onchange="pagState.titip.page=1; renderTitipTab()">
+          </select>
+          <select id="titipDate" onchange="pagState.titip.page=1; renderTitipTab()">
             <option value="all">Semua Tanggal</option>
-          </select></label>
-          <label class="f"><span class="fl">CARI TOKO / FAKTUR / SALES</span><input type="search" id="searchTitip" placeholder="Ketik untuk mencari..." style="min-width:180px"></label>
+          </select>
+          <input type="search" id="searchTitip" placeholder="Cari toko, faktur, sales..." style="min-width:180px">
         </div>
         <div class="toolbar-right">
-          <label class="f"><span class="fl">SECTION</span><select id="titipSection" onchange="pagState.titip.page=1; renderTitipTab()">
+          <select id="titipSection" onchange="pagState.titip.page=1; renderTitipTab()">
             <option value="all">Semua Section</option>
             <option value="PIUTANG">Piutang Tempo</option>
             <option value="DROPPING">Cash Dropping</option>
-          </select></label>
+          </select>
           <div class="filter-group" id="titipStatusGroup" style="display:none" aria-hidden="true">
             <button type="button" class="filter-btn active" data-val="all"></button>
           </div>
@@ -1006,17 +928,17 @@
       <div id="titipSubCek">
         <div class="toolbar">
           <div class="toolbar-left">
-            <div class="f f-month"><span class="fl">BULAN TITIP</span><div class="msel" id="cekMonthBox"><button type="button" class="msel-btn" id="cekMonthBtn" onclick="cekTogglePanel(event)" aria-label="Filter bulan TITIP (bisa pilih beberapa)">Semua Bulan TITIP ▾</button><div class="msel-panel" id="cekMonthPanel" style="display:none"></div></div></div>
-            <label class="f"><span class="fl">CARI TOKO / FAKTUR / SALES</span><input type="search" id="searchCek" placeholder="Ketik untuk mencari..." style="min-width:180px"></label>
+            <div class="msel" id="cekMonthBox"><button type="button" class="msel-btn" id="cekMonthBtn" onclick="cekTogglePanel(event)" aria-label="Filter bulan TITIP (bisa pilih beberapa)">Semua Bulan TITIP ▾</button><div class="msel-panel" id="cekMonthPanel" style="display:none"></div></div>
+            <input type="search" id="searchCek" placeholder="Cari toko, faktur, sales..." style="min-width:180px">
           </div>
           <div class="toolbar-right">
             <button type="button" class="btn btn-ghost btn-sm" onclick="exportCekTitipExcel()" title="Simpan tabel Cek TITIP (sesuai filter) ke Excel siap cetak">📊 Excel siap cetak</button>
-            <div class="f"><span class="fl">STATUS</span><div class="filter-group" id="cekStatusGroup" aria-label="Filter status Cek TITIP">
+            <div class="filter-group" id="cekStatusGroup" aria-label="Filter status Cek TITIP">
               <button type="button" class="filter-btn active" data-val="OPEN" onclick="setCekStatus('OPEN')">Belum Lunas</button>
               <button type="button" class="filter-btn" data-val="LUNAS" onclick="setCekStatus('LUNAS')">Lunas</button>
               <button type="button" class="filter-btn" data-val="all" onclick="setCekStatus('all')">Semua</button>
               <button type="button" class="filter-btn" data-val="ANOMALI" onclick="setCekStatus('ANOMALI')" title="Faktur TITIP yang tidak lazim: tanpa pembayaran, pembayaran bisa tertukar, bayar melebihi tagihan, dll.">⚠ Anomali</button>
-            </div></div>
+            </div>
           </div>
         </div>
         <div class="table-wrap" data-fit style="min-height: 240px;">
@@ -4826,8 +4748,7 @@ function toggleMenu(e) {
         if (row && act && cs && cm && cq) {
           const bar = document.createElement('div');
           bar.className = 'cek-bar'; bar.id = 'cekBar';
-          const w = el => el.closest('.f') || el;   // label ikut berpindah bersama kontrolnya
-          bar.appendChild(w(cs)); bar.appendChild(w(cm)); bar.appendChild(w(cq));
+          bar.appendChild(cs); bar.appendChild(cm); bar.appendChild(cq);
           row.insertBefore(bar, act);
         }
         // Daftar TITIP: urutan status | bulan | tanggal | section | cari
@@ -4836,7 +4757,7 @@ function toggleMenu(e) {
         if (row && act && ls && lm && ld && lsec && lq) {
           const lb = document.createElement('div');
           lb.className = 'list-bar'; lb.id = 'listBar';
-          [ls, lm, ld, lsec, lq].forEach(el => lb.appendChild(el.closest('.f') || el));
+          [ls, lm, ld, lsec, lq].forEach(el => lb.appendChild(el));
           row.insertBefore(lb, act);
         }
         switchTab('titip');
