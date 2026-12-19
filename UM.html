@@ -707,6 +707,35 @@
     #tab-laporan .table-wrap td,
     #tab-dashboard .table-wrap td { padding: 4px 5px; }
     }
+
+    /* ===== TITIP: bar atas berlabel, sub tab ringkas, tabel Cek TITIP seirama ===== */
+    .titip-only .tabs-row { align-items: flex-end; }
+    .cek-bar, .list-bar { align-items: flex-end; }
+    .cek-bar .f-month, .list-bar .f-month { margin-left: auto; }
+    .cek-bar .msel, .list-bar #titipMonth { margin-left: 0; }
+    .cek-bar .f, .list-bar .f { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .cek-bar .fl, .list-bar .fl { font-size: .6rem; color: var(--muted); letter-spacing: .03em; white-space: nowrap; }
+    .cek-bar select, .cek-bar input[type="search"], .cek-bar .msel-btn,
+    .list-bar select, .list-bar input[type="search"] { height: 26px; font-size: .78rem; padding: 0 8px; border-radius: 5px; }
+    .cek-bar .filter-btn, .list-bar .filter-btn { height: 26px; padding: 0 12px; font-size: .78rem; font-weight: 600; border-radius: 5px; }
+    .titip-subtabs .filter-btn { height: 26px; padding: 0 14px; font-size: .78rem; font-weight: 600; border-radius: 5px; }
+    .titip-subtabs { margin-bottom: 8px; }
+    .titip-only .tabs-row .titip-subtabs { margin: 0; }
+    /* tabel Cek TITIP: header hijau bergaris putih, sel padat (struktur kolom tidak berubah) */
+    #titipSubCek table.cek-month-table thead tr:not(.cek-month-row) th,
+    #titipSubCek table.cek-month-table thead th.cek-mth,
+    #titipSubCek table.cek-month-table thead tr.cek-h2 th {
+      background: #1e6b34 !important; color: #fff !important; text-transform: none; letter-spacing: 0;
+      font-size: .7rem; font-weight: 600; border: 1px solid rgba(255,255,255,.22) !important; }
+    #titipSubCek table.cek-month-table thead th.cek-mth { background: #14532d !important; font-weight: 700; }
+    #titipSubCek th.cek-mth { color: #fff !important; }
+    #titipSubCek td { border-right: 1px solid rgba(71,85,105,.25); }
+    #titipSubCek td:last-child { border-right: none; }
+    @media (min-width: 769px) {
+      #titipSubCek th { padding: 5px 4px !important; }
+      #titipSubCek td { padding: 4px 5px; font-size: .72rem; }
+      #titipSubCek tr.cek-month-row td { padding: 5px 8px; }
+    }
   </style>
   <script>
     (function () {
@@ -930,7 +959,7 @@
       <div id="titipSubList" style="display:none">
       <div class="toolbar">
         <div class="toolbar-left">
-          <label class="f"><span class="fl">BULAN</span><select id="titipMonth" onchange="loadAndRenderTitip()" aria-label="Filter bulan titip">
+          <label class="f f-month"><span class="fl">BULAN</span><select id="titipMonth" onchange="loadAndRenderTitip()" aria-label="Filter bulan titip">
             <option value="all">Semua Bulan</option>
           </select></label>
           <label class="f"><span class="fl">TANGGAL</span><select id="titipDate" onchange="pagState.titip.page=1; renderTitipTab()">
@@ -977,17 +1006,17 @@
       <div id="titipSubCek">
         <div class="toolbar">
           <div class="toolbar-left">
-            <div class="msel" id="cekMonthBox"><button type="button" class="msel-btn" id="cekMonthBtn" onclick="cekTogglePanel(event)" aria-label="Filter bulan TITIP (bisa pilih beberapa)">Semua Bulan TITIP ▾</button><div class="msel-panel" id="cekMonthPanel" style="display:none"></div></div>
-            <input type="search" id="searchCek" placeholder="Cari toko, faktur, sales..." style="min-width:180px">
+            <div class="f f-month"><span class="fl">BULAN TITIP</span><div class="msel" id="cekMonthBox"><button type="button" class="msel-btn" id="cekMonthBtn" onclick="cekTogglePanel(event)" aria-label="Filter bulan TITIP (bisa pilih beberapa)">Semua Bulan TITIP ▾</button><div class="msel-panel" id="cekMonthPanel" style="display:none"></div></div></div>
+            <label class="f"><span class="fl">CARI TOKO / FAKTUR / SALES</span><input type="search" id="searchCek" placeholder="Ketik untuk mencari..." style="min-width:180px"></label>
           </div>
           <div class="toolbar-right">
             <button type="button" class="btn btn-ghost btn-sm" onclick="exportCekTitipExcel()" title="Simpan tabel Cek TITIP (sesuai filter) ke Excel siap cetak">📊 Excel siap cetak</button>
-            <div class="filter-group" id="cekStatusGroup" aria-label="Filter status Cek TITIP">
+            <div class="f"><span class="fl">STATUS</span><div class="filter-group" id="cekStatusGroup" aria-label="Filter status Cek TITIP">
               <button type="button" class="filter-btn active" data-val="OPEN" onclick="setCekStatus('OPEN')">Belum Lunas</button>
               <button type="button" class="filter-btn" data-val="LUNAS" onclick="setCekStatus('LUNAS')">Lunas</button>
               <button type="button" class="filter-btn" data-val="all" onclick="setCekStatus('all')">Semua</button>
               <button type="button" class="filter-btn" data-val="ANOMALI" onclick="setCekStatus('ANOMALI')" title="Faktur TITIP yang tidak lazim: tanpa pembayaran, pembayaran bisa tertukar, bayar melebihi tagihan, dll.">⚠ Anomali</button>
-            </div>
+            </div></div>
           </div>
         </div>
         <div class="table-wrap" data-fit style="min-height: 240px;">
@@ -4797,7 +4826,8 @@ function toggleMenu(e) {
         if (row && act && cs && cm && cq) {
           const bar = document.createElement('div');
           bar.className = 'cek-bar'; bar.id = 'cekBar';
-          bar.appendChild(cs); bar.appendChild(cm); bar.appendChild(cq);
+          const w = el => el.closest('.f') || el;   // label ikut berpindah bersama kontrolnya
+          bar.appendChild(w(cs)); bar.appendChild(w(cm)); bar.appendChild(w(cq));
           row.insertBefore(bar, act);
         }
         // Daftar TITIP: urutan status | bulan | tanggal | section | cari
@@ -4806,7 +4836,7 @@ function toggleMenu(e) {
         if (row && act && ls && lm && ld && lsec && lq) {
           const lb = document.createElement('div');
           lb.className = 'list-bar'; lb.id = 'listBar';
-          [ls, lm, ld, lsec, lq].forEach(el => lb.appendChild(el));
+          [ls, lm, ld, lsec, lq].forEach(el => lb.appendChild(el.closest('.f') || el));
           row.insertBefore(lb, act);
         }
         switchTab('titip');
