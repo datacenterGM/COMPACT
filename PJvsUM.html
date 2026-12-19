@@ -1509,6 +1509,9 @@ function dataCheck() {
     const sec = { P: [0, 0], D: [0, 0] };
     cx.raw.forEach(x => { const t = sec[x.sec]; t[0]++; t[1] += x.bayar; });
     d.um = { nRec: cx.raw.length, last: cekUM.last, g, sec, rawSum: sec.P[1] + sec.D[1], entSum: g.tempo[1] + g.cash[1] + g.none[1],
+      fakUM: new Set(cx.raw.filter(x => x.hasNo).map(x => x.no)).size,
+      fakOk: new Set(cx.ent.filter(x => x.st !== 'none' && x.fk).map(x => x.fk)).size,
+      fakNone: new Set(cx.ent.filter(x => x.st === 'none').map(x => x.no)).size,
       moved: (cekUM.moved || []).length, orph: cx.ent.filter(x => x.st === 'none').sort((a, b) => b.bayar - a.bayar) };
   }
   return d;
@@ -1553,10 +1556,10 @@ function renderCheck() {
 
   // --- kartu angka ---
   h += '<div class="cv-kpi">' +
-    '<div class="cv-k" style="--kc:#3b82f6"><span>Baris dibaca</span><b>' + N(d.nRows) + '</b><small>dari ' + N(files.length) + ' file</small></div>' +
-    '<div class="cv-k" style="--kc:#8b5cf6"><span>Faktur unik</span><b>' + N(d.nFaktur) + '</b><small>satu faktur bisa banyak baris</small></div>' +
-    '<div class="cv-k" style="--kc:#2e7d32"><span>Tampil di PJvsUM</span><b>' + N(tot) + '</b><small>Cash ' + N(d.usedCash) + ' · Tempo ' + N(d.usedTempo) + '</small></div>' +
-    '<div class="cv-k" style="--kc:' + (tidakIkut ? '#d97706' : '#2e7d32') + '"><span>Sengaja tidak ikut</span><b>' + N(tidakIkut) + '</b><small>' + (tidakIkut ? 'dibatalkan ' + N(d.cat.batal[0]) + ' · Rp 0 ' + N(d.cat.nol[0]) + ' · lainnya ' + N(d.cat.lain[0]) : 'semua faktur ikut') + '</small></div>' +
+    '<div class="cv-k" style="--kc:#3b82f6"><span>FAKTUR DI DATA PENJUALAN</span><b>' + N(d.nFaktur) + '</b><small>' + 'dari ' + N(d.nRows) + ' baris, ' + N(files.length) + ' file' + '</small></div>' +
+    '<div class="cv-k" style="--kc:#2e7d32"><span>FAKTUR DI PJvsUM</span><b>' + N(tot) + '</b><small>' + 'Cash ' + N(d.usedCash) + ' · Tempo ' + N(d.usedTempo) + (tidakIkut ? ' · ' + N(tidakIkut) + ' faktur tidak ikut' : '') + '</small></div>' +
+    '<div class="cv-k" style="--kc:#8b5cf6"><span>FAKTUR DI DATA UM</span><b>' + (d.um ? N(d.um.fakUM) : '-') + '</b><small>' + (d.um ? N(d.um.nRec) + ' baris pembayaran' : 'UM belum terbaca') + '</small></div>' +
+    '<div class="cv-k" style="--kc:#d97706"><span>FAKTUR UM DI PJvsUM</span><b>' + (d.um ? N(d.um.fakOk) : '-') + '</b><small>' + (d.um ? (d.um.fakNone ? N(d.um.fakNone) + ' faktur UM tanpa pasangan di PJ' : 'semua faktur UM punya pasangan') : '') + '</small></div>' +
     '</div>';
 
   // --- alur faktur ---
