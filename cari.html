@@ -172,7 +172,8 @@
     @media (min-width: 701px) {
       table.grid.grid-um { min-width: 956px; }
       table.grid.grid-um th, table.grid.grid-um td { padding: 6px 4px; }
-      table.grid.grid-pj { min-width: 862px; }
+      table.grid.grid-pj { min-width: 814px; }
+      table.grid.grid-pj th:nth-child(-n+3), table.grid.grid-pj td:nth-child(-n+3) { padding-left: 4px; padding-right: 4px; }
       table.grid.grid-pj td.fk { white-space: nowrap; overflow-wrap: normal; }
     }
     table.grid.grid-um td.center .badge { white-space: nowrap; }
@@ -386,7 +387,7 @@
         <div class="table-wrap">
           <table class="grid grid-pj">
             <colgroup>
-              <col style="width:74px"><col style="width:170px"><col style="width:100px"><col style="width:82px">
+              <col style="width:64px"><col style="width:148px"><col style="width:84px"><col style="width:82px">
               <col style="width:150px"><col style="width:140px"><col style="width:62px"><col style="width:84px">
             </colgroup>
             <thead>
@@ -394,7 +395,7 @@
                 <th>Tanggal</th>
                 <th>No. Faktur</th>
                 <th>Produk</th>
-                <th id="thTotPJ">TOTAL FAKTUR</th>
+                <th id="thTotPJ">Rp FAKTUR</th>
                 <th>Customer</th>
                 <th>Alamat</th>
                 <th>Sales</th>
@@ -1236,7 +1237,7 @@
 
         /* bila filter kategori aktif: total per faktur = jumlah item yang lolos filter saja */
         const totG = g => catSel.size ? g.rows.reduce((t, r) => t + (Number(r.Total) || 0), 0) : (g.rows[0]._totalFaktur || 0);
-        document.getElementById('thTotPJ').textContent = catSel.size ? 'SUBTOTAL ITEM' : 'TOTAL FAKTUR';
+        document.getElementById('thTotPJ').textContent = catSel.size ? 'SUBTOTAL ITEM' : 'Rp FAKTUR';
         const qtyBy = new Map();
         pjHit.forEach(r => { const u = r.Satuan || ''; qtyBy.set(u, (qtyBy.get(u) || 0) + (Number(r.Jumlah) || 0)); });
         const qtyTxt = catSel.size ? [...qtyBy].map(([u, n]) => fmt(n) + (u ? ' ' + esc(u) : '')).join(' + ') : '';
