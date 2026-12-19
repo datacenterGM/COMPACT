@@ -12,9 +12,13 @@
 body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);height:100vh;padding:10px 12px;display:flex;flex-direction:column;overflow:hidden}
 .top,.err,.bar,.foot{flex-shrink:0}
 .top{display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap}
-.top .st{margin-right:auto;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:7px 12px;line-height:1.35;box-shadow:0 2px 8px rgba(15,23,42,.035)}
-.top .st b{display:block;font-size:.8rem;font-weight:700;color:var(--text)}
-.top .st small{display:block;margin-top:1px;font-size:.66rem;color:var(--mute)}
+.st{position:relative;overflow:hidden;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:7px 12px;line-height:1.3;box-shadow:0 2px 8px rgba(15,23,42,.035)}
+.st b{display:block;font-size:.8rem;font-weight:700;color:var(--text)}
+.st small{display:block;font-size:.66rem;color:var(--mute)}
+/* di bar atas (Ringkasan disembunyikan): keterangan satu baris, dipisah titik */
+.top .st{margin-right:auto}
+.top .st small{display:inline}
+.top .st small+small:before{content:' · '}
 .bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
 .f{display:flex;flex-direction:column;gap:2px;font-size:.6rem;color:var(--mute);letter-spacing:.03em;min-width:0}
 .grow{flex:1 1 260px;min-width:200px}
@@ -143,6 +147,13 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 /* 5 kartu ringkasan */
 .kpi.teal{--accent:#0d9488}
 @media(min-width:1001px){.kpi-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+/* deretan kartu + kartu keterangan data dalam satu baris */
+.kpi-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.kpi-row>.kpi-grid{display:contents}
+.kpi-row>.st{display:flex;flex-direction:column;justify-content:center;padding:8px 12px 8px 16px}
+.kpi-row>.st:before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:#64748b}
+@media(min-width:769px){.kpi-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1001px){.kpi-row{grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.2fr)}}
 /* Kolom No. Faktur dan Customer dibekukan saat tabel digeser ke kanan */
 #ptBody thead tr:nth-child(2) th:nth-child(5),#ptBody thead tr:nth-child(2) th:nth-child(8),#ptBody tr.rw td:nth-child(5),#ptBody tr.rw td:nth-child(8){position:sticky;left:0;z-index:2}
 #ptBody thead tr:nth-child(2) th:nth-child(8),#ptBody tr.rw td:nth-child(8){left:var(--w-faktur,120px);box-shadow:2px 0 0 var(--line),4px 0 6px -2px rgba(15,23,42,.18)}
@@ -172,7 +183,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   .card{overflow:visible;border:0;background:none}
   .scroll{height:auto!important;min-height:0;overflow:visible!important;border-top:0}
   #ptBody{overflow:visible}
-  .top{gap:8px}.top .st{flex:1 1 100%}
+  .top{gap:8px}.top .st{flex:1 1 100%}.kpi-row>.st{grid-column:1/-1}
   .btn{height:38px;padding:0 12px;font-size:.82rem}
   .bar{gap:8px;align-items:stretch}
   .f{flex:1 1 calc(50% - 4px);font-size:.62rem}
@@ -201,12 +212,14 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 <div class="err" id="err"></div>
 <section class="dash" aria-label="Ringkasan piutang">
   <div class="dash-head"><strong>📊 Ringkasan Piutang</strong><small id="dashScope">Mengikuti filter yang aktif</small></div>
+  <div class="kpi-row" id="kpiRow">
   <div class="kpi-grid" id="ptKpis">
     <div class="kpi blue"><div class="kl">Total Sisa Piutang</div><div class="kv">Memuat…</div><div class="ks">Sisa tagihan</div></div>
     <div class="kpi green"><div class="kl">Belum Jatuh Tempo</div><div class="kv">—</div><div class="ks">Masih dalam batas waktu</div></div>
     <div class="kpi amber"><div class="kl">Terlambat · OD &lt; 30 hari</div><div class="kv">—</div><div class="ks">Perlu ditindaklanjuti</div></div>
     <div class="kpi red"><div class="kl">Piutang Kritis · OD ≥ 30 hari</div><div class="kv">—</div><div class="ks">Prioritas penagihan</div></div>
     <div class="kpi teal"><div class="kl">Data Lunas</div><div class="kv">—</div><div class="ks">Sudah dibayar penuh</div></div>
+  </div>
   </div>
 </section>
 <div class="bar">
@@ -249,7 +262,10 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   var btn = document.getElementById('btnDashToggle');
   if (!dash || !btn) return;
   var show = false; // default tersembunyi; tampil hanya setelah tombol Ringkasan diklik
+  var stat = document.getElementById('stat'), topBar = document.querySelector('.top'), row = document.getElementById('kpiRow');
   function apply() {
+    /* kartu keterangan data: satu baris dengan kartu ringkasan bila tampil, kembali ke bar atas bila disembunyikan */
+    if (stat && topBar && row) { if (show) row.appendChild(stat); else topBar.insertBefore(stat, topBar.firstChild); }
     dash.classList.toggle('is-hidden', !show);
     dash.hidden = !show;
     btn.classList.toggle('active', show);
@@ -268,7 +284,7 @@ var $ = function (id) { return document.getElementById(id); };
 function setStat(a, b) {
   var st = $('stat'); st.textContent = '';
   var x = document.createElement('b'); x.textContent = a; st.appendChild(x);
-  if (b) { var y = document.createElement('small'); y.textContent = b; st.appendChild(y); }
+  [].concat(b || []).forEach(function (t) { if (!t) return; var y = document.createElement('small'); y.textContent = t; st.appendChild(y); });
 }
 var BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 var BK = ['Belum jatuh tempo', 'Lewat JT, OD < 1 bulan', 'OD ≥ 1 bulan'];
@@ -666,9 +682,11 @@ async function refresh(force) {
     await loadAll(force);
     compute(); fillSelects(); lim = LIM; render();
     var t = new Date(), sn = S.snap;
-    setStat(S.recs.length.toLocaleString('id-ID') + ' faktur Tempo',
-      'sumber: PJvsUM' + (sn.last ? ' · laporan UM terakhir ' + dmy(String(sn.last).slice(0, 10)) : '') +
-      ' · dihitung PJvsUM ' + ((S.snapAt && new Date(S.snapAt).toDateString() !== t.toDateString()) ? dmy(new Date(S.snapAt).toISOString().slice(0, 10)) + ' ' : '') + String(new Date(S.snapAt || t).getHours()).padStart(2, '0') + ':' + String(new Date(S.snapAt || t).getMinutes()).padStart(2, '0'));
+    setStat(S.recs.length.toLocaleString('id-ID') + ' faktur Tempo', [
+      'sumber: PJvsUM',
+      sn.last ? 'laporan UM terakhir ' + dmy(String(sn.last).slice(0, 10)) : '',
+      'dihitung PJvsUM ' + ((S.snapAt && new Date(S.snapAt).toDateString() !== t.toDateString()) ? dmy(new Date(S.snapAt).toISOString().slice(0, 10)) + ' ' : '') + String(new Date(S.snapAt || t).getHours()).padStart(2, '0') + ':' + String(new Date(S.snapAt || t).getMinutes()).padStart(2, '0')
+    ]);
   } catch (e) {
     console.error(e);
     setStat('Gagal memuat');
