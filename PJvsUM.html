@@ -1716,6 +1716,46 @@ async function exportCheckXlsx() {
     const polaOK = allN >= 50 && okN / allN >= 0.95;
     const bl = k => !k ? 'Tidak terbaca' : BLN[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4);
 
+    // 0. Pemeriksaan (daftar centang, tab pertama)
+    const wsP = wb.addWorksheet('Pemeriksaan');
+    wsP.columns = [{ width: 6 }, { width: 58 }, { width: 14 }, { width: 22 }, { width: 80 }];
+    wsP.addRow(['PEMERIKSAAN OTOMATIS — PJvsUM']).font = { bold: true, size: 13 };
+    wsP.addRow(['Dicek: ' + new Date().toLocaleString('id-ID') + ' · faktur terakhir tanggal ' + maxTk + ' · status: OK = aman, PERLU DICEK = lihat keterangan, SALAH = ada data tidak tampil, INFO = untuk dibandingkan sendiri']);
+    wsP.addRow([]);
+    wsP.addRow(['No', 'Pemeriksaan', 'Status', 'Hasil', 'Keterangan']); head(wsP, 4);
+    const COL = { OK: 'FFC8E6C9', 'PERLU DICEK': 'FFFFE0B2', SALAH: 'FFFFCDD2', INFO: 'FFBBDEFB' };
+    let pn = 0;
+    const chk = (nama, st, hasil, ket) => { const r = wsP.addRow([++pn, nama, st, hasil, ket || '']); r.getCell(3).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COL[st] } }; r.getCell(3).font = { bold: true }; r.alignment = { vertical: 'top', wrapText: true }; };
+    const selFak = d.nFaktur - (d.cat.cash[0] + d.cat.tempo[0] + d.cat.campur[0] + d.cat.lain[0] + d.cat.batal[0] + d.cat.nol[0]);
+    chk('Jumlah faktur di PJvsUM sama dengan hitungan data mentah', tot === d.expect ? 'OK' : 'SALAH', 'Tampil ' + tot + ' / mentah ' + d.expect, 'Cash ' + d.usedCash + ' + Tempo ' + d.usedTempo + (tot === d.expect ? '' : '. Selisih ' + (tot - d.expect) + ' faktur: ada faktur yang tidak tampil atau terhitung dobel.'));
+    chk('Semua faktur unik masuk salah satu kelompok (Cash/Tempo/campur/batal/Rp 0/lainnya)', selFak === 0 ? 'OK' : 'SALAH', 'Selisih ' + selFak, d.nFaktur + ' faktur unik');
+    chk('Semua faktur berjenis Cash atau Tempo', d.cat.lain[0] ? 'PERLU DICEK' : 'OK', d.cat.lain[0] + ' faktur', d.cat.lain[0] ? 'Jenis: ' + Object.keys(d.lainNama).map(n => n + ' (' + d.lainNama[n] + ')').join(', ') + '. Faktur ini TIDAK tampil di PJvsUM.' : '');
+    chk('Semua baris punya No. Faktur', d.noFk.n ? 'PERLU DICEK' : 'OK', d.noFk.n + ' baris', d.noFk.n ? 'Nominal Rp ' + Math.round(d.noFk.sum).toLocaleString('id-ID') + '; ' + d.noFk.ct + ' baris Cash/Tempo tetap tampil.' : '');
+    chk('Semua tanggal faktur terbaca', d.noDate ? 'PERLU DICEK' : 'OK', d.noDate + ' baris', d.noDate ? 'Hanya tampil bila filter bulan = Semua Bulan.' : '');
+    chk('Tidak ada faktur campur Cash & Tempo', d.cat.campur[0] ? 'PERLU DICEK' : 'OK', d.cat.campur[0] + ' faktur', d.cat.campur[0] ? 'Muncul di dua daftar, kemungkinan terhitung dobel di mode "Semua".' : '');
+    const minM = allData.reduce((m, r) => { const k = monthKey(r.Tanggal); return k && (!m || k < m) ? k : m; }, '');
+    const maxM = d.maxTk ? d.maxTk.slice(0, 7) : '';
+    chk('Periode data penjualan', 'INFO', (minM ? bl(minM) : '-') + ' s/d ' + (maxM ? bl(maxM) : '-'), 'Faktur UM yang berbulan di luar periode ini wajar tidak ketemu.');
+    const bf = d.files.filter(f => f.full > f.n);
+    chk('File penjualan yang barisnya dilewati', bf.length ? 'INFO' : 'OK', bf.length + ' file', bf.length ? bf.map(f => f.name + ' (' + (f.full - f.n) + ' baris)').join('; ') + '. Normal bila file saling tumpang tindih; periksa bila ada file / bulan yang sengaja dimatikan di PJ.html.' : '');
+    const sumFile = d.files.reduce((a, f) => a + f.n, 0);
+    chk('Baris dibaca = jumlah baris dipakai semua file', sumFile === d.nRows ? 'OK' : 'INFO', 'Dibaca ' + d.nRows + ' / file ' + sumFile, sumFile === d.nRows ? '' : 'Selisih ' + (d.nRows - sumFile) + ' baris, kemungkinan dari koreksi manual di PJ (belum dipastikan).');
+    if (u) {
+      chk('Faktur UM: ketemu + tidak ketemu = faktur di data UM', u.fakOk + u.fakNone === u.fakUM ? 'OK' : 'PERLU DICEK', u.fakOk + ' + ' + u.fakNone + ' / ' + u.fakUM, u.fakOk + u.fakNone === u.fakUM ? '' : 'Selisih ' + (u.fakUM - u.fakOk - u.fakNone) + ' faktur.');
+      const dif = Math.abs(u.rawSum - u.entSum);
+      chk('Total nominal UM terbagi habis ke tiga jenis', dif < 1 ? 'OK' : 'PERLU DICEK', 'Rp ' + Math.round(u.rawSum).toLocaleString('id-ID'), dif < 1 ? '' : 'Selisih Rp ' + Math.round(dif).toLocaleString('id-ID'));
+      if (polaOK && minM) {
+        const dalam = new Set(u.orph.filter(x => { const b = bulanF(x.no); return b && b >= minM && !/dibatalkan/i.test(x.why || ''); }).map(x => x.no));
+        chk('Faktur UM tidak ketemu yang bulan fakturnya DALAM periode penjualan', dalam.size ? 'PERLU DICEK' : 'OK', dalam.size + ' faktur', dalam.size ? 'Ini kemungkinan penjualan yang belum masuk ke PJ. Lihat sheet "UM tanpa pasangan", filter Bulan faktur ≥ ' + bl(minM) + '.' : 'Semua faktur UM yang tidak ketemu berbulan sebelum ' + bl(minM) + ' (faktur lama, wajar).');
+      } else chk('Faktur UM tidak ketemu: bulan faktur dalam periode penjualan?', 'INFO', 'tidak bisa dinilai', 'Bulan faktur tidak bisa dibaca dari nomor dengan yakin.');
+      const bt = u.orph.filter(x => /dibatalkan/i.test(x.why || ''));
+      chk('Faktur dibatalkan di PJ tetapi ada pembayaran di UM', bt.length ? 'PERLU DICEK' : 'OK', new Set(bt.map(x => x.no)).size + ' faktur', bt.length ? bt.map(x => x.no + ' ' + x.toko + ' Rp ' + Math.round(x.bayar).toLocaleString('id-ID')).slice(0, 5).join('; ') + '. Cek apakah pembatalannya benar.' : '');
+    }
+    wsP.addRow([]);
+    wsP.addRow(['', 'ANGKA UNTUK DIBANDINGKAN ANTAR TANGGAL']).font = { bold: true };
+    [['Faktur di data penjualan', d.nFaktur], ['Faktur di PJvsUM', tot], ['Faktur dibatalkan', d.cat.batal[0]], ['Faktur di data UM', u ? u.fakUM : ''], ['Faktur UM ketemu di PJvsUM', u ? u.fakOk : ''], ['Faktur UM tidak ketemu', u ? u.fakNone : ''], ['Faktur terakhir tanggal', maxTk]].forEach(a => { const r = wsP.addRow(['', a[0], '', a[1]]); r.getCell(4).alignment = { horizontal: 'left' }; r.getCell(4).numFmt = '#,##0'; });
+    wsP.views = [{ state: 'frozen', ySplit: 4 }];
+
     // 1. Ringkasan
     const ws1 = wb.addWorksheet('Ringkasan');
     ws1.columns = [{ width: 52 }, { width: 14 }, { width: 20 }, { width: 70 }];
