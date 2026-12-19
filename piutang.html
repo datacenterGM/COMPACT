@@ -19,7 +19,7 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--
 .top .st small{display:inline}
 .top .st small+small:before{content:' · '}
 .bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
-@media(min-width:1001px){.bar{flex-wrap:nowrap;gap:6px}.bar .grow{flex:1 1 140px;min-width:110px}.bar .f select{min-width:0;max-width:150px}.bar .msbtn{min-width:0;width:112px}}
+@media(min-width:1001px){.bar{flex-wrap:nowrap;gap:6px}.bar .grow{flex:1 1 140px;min-width:110px}.bar .f select{min-width:0;max-width:none;width:100%}.bar .msbtn{min-width:0;width:112px}}
 .f{display:flex;flex-direction:column;gap:2px;font-size:.6rem;color:var(--mute);letter-spacing:.03em;min-width:0}
 .grow{flex:1 1 260px;min-width:200px}
 .inwrap{position:relative;display:block}
@@ -98,6 +98,7 @@ td.kp{padding:4px 3px;width:1%}
 .ket{display:inline-block;padding:1px 6px;border-radius:5px;border:1px solid;font-size:.62rem;font-weight:700}
 .ket.l{background:#dcfce7;border-color:#86efac;color:#166534}
 .ket.t{background:#fef3c7;border-color:#fcd34d;color:#92400e}
+.ket.k{background:#ffedd5;border-color:#fdba74;color:#9a3412}
 .ket.x{background:var(--head);border-color:var(--line);color:var(--mute)}
 td.jy{background:#fffef5}td.jr{background:#fff6f6}
 td.oy{background:#fff0a8;color:#854d0e;font-weight:700}
@@ -226,7 +227,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   </label>
   <label class="f">SALES<select id="ptSales"><option value="">Semua Sales</option></select></label>
   <label class="f">K PRODUK<select id="ptKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA2">Rupa2</option><option value="CAMPUR">Campur</option></select></label>
-  <label class="f">STATUS<select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="BELUM+TITIP">Belum Bayar + Titip</option><option value="LUNAS">Lunas</option><option value="CEK">⚠ Perlu dicek (nomor / nominal beda / Rp 0)</option></select></label>
+  <label class="f">STATUS<select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="KURANG">Kurang Bayar / Rp 0</option><option value="BELUM+TITIP">Semua Piutang (Belum + Titip + Kurang)</option><option value="LUNAS">Lunas</option><option value="CEK">⚠ Perlu dicek (nomor / nominal beda / Rp 0)</option></select></label>
   <label class="f">UMUR<select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="3">Lewat JT, OD &lt; 30 hari</option><option value="2">OD ≥ 1 bulan (30+ hari)</option></select></label>
   <div class="f msw" id="ptMonW">BULAN FAKTUR<button type="button" class="msbtn" id="ptMonBtn">Semua Bulan</button><div class="mspanel" id="ptMon" hidden></div></div>
   <button class="btn" id="ptReset">✕ Reset</button>
@@ -396,6 +397,17 @@ async function loadAll(force) {
   S.snapAt = Date.now();
 }
 
+/* Status mengikuti PJvsUM (flag per faktur): tbelum = BELUM BAYAR, cicil = TITIP, nol = KURANG (KET UM 'LUNAS' tapi nominal kurang / tercatat Rp 0).
+   Selain itu (flag lain tapi masih ada sisa) jatuh ke aturan lama: sudah ada bayar = TITIP, belum = BELUM BAYAR. */
+function statusPJUM(lunas, flag, paid) {
+  if (lunas) return 'LUNAS';
+  if (flag === 'tbelum') return 'BELUM BAYAR';
+  if (flag === 'cicil') return 'TITIP';
+  if (flag === 'nol') return 'KURANG';
+  return paid > 0 ? 'TITIP' : 'BELUM BAYAR';
+}
+function stCls(r) { return r.lunas ? 'l' : r.st === 'TITIP' ? 't' : r.st === 'KURANG' ? 'k' : 'x'; }
+
 /* ===== Satu baris = satu faktur Tempo, angkanya sama dengan PJvsUM (sisa, titip, lunas, ket) ===== */
 function compute() {
   var out = [];
@@ -412,7 +424,7 @@ function compute() {
     out.push({ fk: e.k, no: e.no, tgl: e.tgl, tempo: tglTempoOf(f), lewat: l, od: odFaktur(e.tk, e.tgl), b: bucket(l, odFaktur(e.tk, e.tgl)), awal: awal, paid: paid, sisa: sisa,
       cust: String(e.cust || '').trim(), kd: String(e.kd || '').trim(), alamat: e.alamat || '', sales: String(e.sales || '').trim(),
       lunas: lunas, kat: kat, pl: (function () { var r2 = awal; return pays.map(function (q, i) { r2 = Math.max(0, r2 - q.bayar); return { tgl: q.tgl, bayar: q.bayar, s: i === pays.length - 1 ? sisa : r2 }; }); })(), p1: pb[0] || null, p2: pb[1] || null, p3: pb[2] || null, np: pays.length, ket: (!lunas && !pays.length) ? 'DATA UANG MASUK TIDAK DITEMUKAN DI APLIKASI' : (e.ket || ''), detail: e.detail || '', flag: e.flag, mk: monthKey(e.tgl) || '',
-      st: lunas ? 'LUNAS' : (paid > 0 ? 'TITIP' : 'BELUM BAYAR') });
+      st: statusPJUM(lunas, e.flag, paid) });
   });
   S.recs = out;
 }
@@ -499,7 +511,7 @@ function render() {
   renderDashboard();
   var hasL = rows.some(function (r) { return r.lunas; });
   var stv = $('ptSt').value;
-  $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'BELUM+TITIP': ' — BELUM BAYAR + TITIP', 'LUNAS': ' — LUNAS', 'CEK': ' — PERLU DICEK' }[stv] || '');
+  $('ptTitle').textContent = 'PIUTANG TEMPO PER FAKTUR' + ({ 'BELUM BAYAR': ' — BELUM BAYAR', 'TITIP': ' — TITIP', 'KURANG': ' — KURANG BAYAR / Rp 0', 'BELUM+TITIP': ' — SEMUA PIUTANG', 'LUNAS': ' — LUNAS', 'CEK': ' — PERLU DICEK' }[stv] || '');
   $('ptQx').style.display = $('ptQ').value ? 'block' : 'none';
   $('ptCnt').textContent = rows.length + ' faktur' + (hasL ? ' (termasuk lunas)' : '');
   if (!rows.length) { bar.innerHTML = '<div class="empty">' + (!S.snap.nSales ? 'Data penjualan belum ada. Buka tab <b>PJ</b> dan upload file Excel penjualan, lalu klik <b>⟳ Muat ulang data</b>.' : !S.snap.hasUM ? 'Data Uang Masuk belum terbaca. Buka tab <b>UM</b> dan upload Excel Uang Masuk, lalu klik <b>⟳ Muat ulang data</b>.' : 'Tidak ada piutang Tempo yang cocok.') + '</div>'; $('ptFoot').innerHTML = ''; return; }
@@ -515,7 +527,7 @@ function render() {
       '<td class="r">' + rp(r.awal) + '</td><td class="cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>' +
       [r.p1, r.p2, r.p3].map(function (q, i) { var t = i === 2 ? t3 : '';
         return '<td class="c"' + t + '>' + (q ? pe(dmy(q.tgl).replace(/\/\d{2}(\d{2})$/, '/$1')) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.bayar) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.s) : '') + '</td>'; }).join('') +
-      '<td class="c"><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + r.st + '</span></td>' +
+      '<td class="c"><span class="ket ' + stCls(r) + '">' + r.st + '</span></td>' +
       '<td class="kt" title="' + pe(r.ket + (r.detail ? ' | Pembayaran: ' + r.detail : '')) + '">' + pe(r.ket) + '</td><td class="c">' + pe(r.kd) + '</td></tr>';
   });
   var more = rows.length > lim ? '<button type="button" class="more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button>' : '';
@@ -524,7 +536,7 @@ function render() {
   var cs = '';
   rows.slice(0, lim).forEach(function (r, ri) {
     var j = jtCls(r), oc = j.od.trim();
-    cs += '<div class="cd rw ' + oc + (kecil(r) ? ' kcl' : '') + '" data-i="' + ri + '"><div class="r1"><div class="cn">' + pe(r.cust) + '</div><span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + pe(r.st) + '</span></div>' +
+    cs += '<div class="cd rw ' + oc + (kecil(r) ? ' kcl' : '') + '" data-i="' + ri + '"><div class="r1"><div class="cn">' + pe(r.cust) + '</div><span class="ket ' + stCls(r) + '">' + pe(r.st) + '</span></div>' +
       '<div class="r2">' + pe(r.no) + ' · ' + pe(r.tgl) + (r.sales ? ' · ' + pe(r.sales) : '') + '</div>' +
       '<div class="r3"><div><span class="lb">Total Faktur</span><span class="am">' + rp(r.awal) + '</span></div><div class="sisa"><span class="lb">Sisa</span><span class="am">' + rp(r.sisa) + '</span></div></div>' +
       '<div class="r4"><span class="od ' + oc + '">OD ' + pe(r.od) + ' hr</span><span class="r2" style="margin:0">JT ' + pe(r.tempo) + '</span><span class="kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + pe(r.kat) + '</span></div>' +
@@ -644,6 +656,7 @@ async function exportXls() {
       }
       var sc = row.getCell(ST);
       if (r.lunas) { sc.fill = fill('FFDCFCE7'); sc.font = { size: 10, bold: true, color: { argb: 'FF166534' } }; }
+      else if (r.st === 'KURANG') { sc.fill = fill('FFFFE0B2'); sc.font = { size: 10, bold: true, color: { argb: 'FF9A3412' } }; }
       else if (r.st === 'TITIP') { sc.fill = fill('FFE0E7FF'); sc.font = { size: 10, bold: true, color: { argb: 'FF1E3A8A' } }; for (var k = PS; k < ST; k++) row.getCell(k).fill = fill('FFE0E7FF'); }
     });
     var tv = ['TOTAL (' + rows.length.toLocaleString('id-ID') + ' faktur)', '', '', '', '', '', totF];
@@ -743,7 +756,7 @@ function showDetail(r) {
       r.pl.map(function (q) { return '<tr><td>' + pe(dmy(q.tgl)) + '</td><td>' + rp(q.bayar) + '</td><td>' + rp(q.s) + '</td></tr>'; }).join('') + '</tbody></table>'
     : '<div class="nop">Belum ada pembayaran tercatat.</div>';
   $('dtCard').innerHTML =
-    '<div class="tt"><span>RINCIAN PIUTANG TEMPO</span>' + (CEK_FLAG[r.flag] ? '<span class="ket pc">PERLU DI CEK</span>' : '<span class="ket ' + (r.lunas ? 'l' : r.st === 'TITIP' ? 't' : 'x') + '">' + r.st + '</span>') + '</div>' +
+    '<div class="tt"><span>RINCIAN PIUTANG TEMPO</span>' + (CEK_FLAG[r.flag] ? '<span class="ket pc">PERLU DI CEK</span>' : '<span class="ket ' + stCls(r) + '">' + r.st + '</span>') + '</div>' +
     '<div class="cu2">' + pe(r.cust) + '</div><div class="sb">' + pe(r.alamat) + (r.kd ? ' · Kode ' + pe(r.kd) : '') + ' · Sales ' + pe(r.sales) + '</div>' +
     '<div class="gd">' +
       '<div><span>No. Faktur</span><b>' + pe(r.no) + '</b></div><div><span>Produk</span><b>' + (r.kat === 'MINYAK' ? 'Minyak' : r.kat === 'CAMPUR' ? 'Minyak + Rupa-rupa' : 'Rupa-rupa') + '</b></div>' +
