@@ -81,6 +81,7 @@ tr.rw.kcl td:not(.oy):not(.or):not(.jy):not(.jr){background:#fce7f3}
 #dtCard .ft{font-size:.66rem;color:var(--mute);margin-top:10px;text-align:right}
 #dtAct{display:flex;gap:8px;justify-content:center;margin-top:10px}
 #dtAct button{height:36px;padding:0 18px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:.86rem;font-weight:600;cursor:pointer}
+#dtAct button#dtPJ{padding:0;width:40px;font-size:1rem}
 #dtAct button.pri{background:var(--pri);border-color:var(--pri);color:#fff}
 td.c{text-align:center}td.r{text-align:right;font-variant-numeric:tabular-nums}
 td.cu,td.al,td.kt{white-space:normal;line-height:1.2;word-break:break-word}
@@ -226,7 +227,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   <div class="foot" id="ptFoot"></div>
 </section>
 
-<div id="dtOv"><div id="dtWrap"><div id="dtCard"></div><div id="dtAct"><button type="button" class="pri" id="dtCopy">📋 Salin teks</button><button type="button" id="dtPJ" title="Buka data faktur ini di PJvsUM">🔍 Buka di PJvsUM</button><button type="button" id="dtClose">Tutup</button></div></div></div>
+<div id="dtOv"><div id="dtWrap"><div id="dtCard"></div><div id="dtAct"><button type="button" class="pri" id="dtCopy">📋 Salin teks</button><button type="button" id="dtPJ" title="Buka detail faktur" aria-label="Buka detail faktur">🔧</button><button type="button" id="dtClose">Tutup</button></div></div></div>
 <script>
 'use strict';
 /* ===== Tema ===== */
