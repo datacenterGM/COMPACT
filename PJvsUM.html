@@ -829,7 +829,7 @@ function tempoPay(e, um, m1, m2, byPay) {
   if (!pays.length) { e.flag = 'tbelum'; e.ket = 'BELUM BAYAR'; }
   else if (e.paid < 1 && e.sisa > 1) { e.flag = 'nol'; e.ket = (ketLunas ? "KET UM 'LUNAS' TAPI TIDAK ADA NOMINAL" : 'TERCATAT DI UM TAPI Rp 0') + ' — sisa Rp ' + R(e.sisa); }
   else if (e.sisa > 1 && ketLunas && /LUNAS\s*\([^)]{3,}\)/i.test(ketU)) { e.flag = 'ok'; e.sisaAsli = e.sisa; e.sisa = 0; e.ket = 'LUNAS — selisih Rp ' + R(e.sisaAsli) + ' dijelaskan di UM: ' + ketU; }   // KET "LUNAS (alasan)" = sudah dijelaskan manual
-  else if (e.sisa > 1 && ketLunas) { e.flag = 'nol'; e.ket = "KET UM 'LUNAS' TAPI NOMINAL KURANG — sisa Rp " + R(e.sisa); }
+  else if (e.sisa > 1 && ketLunas) { e.flag = 'nol'; e.ket = "BEDA KET UM 'LUNAS' TAPI NOMINAL KURANG — sisa Rp " + R(e.sisa); }
   else if (e.sisa > 1) { e.flag = 'cicil'; e.ket = (pays.length > 1 ? pays.length + '× TITIP' : 'TITIP') + ' — sisa Rp ' + R(e.sisa); }
   else if (e.sisa < -1) { e.flag = 'lebih'; e.ket = 'KELEBIHAN BAYAR Rp ' + R(-e.sisa); }
   else {
