@@ -208,8 +208,8 @@
   .vtab { padding:.38rem .9rem; border:1px solid transparent; border-bottom:0; border-radius:8px 8px 0 0; background:transparent; color:var(--muted); font-size:.82rem; font-weight:600; cursor:pointer; font-family:inherit; margin-bottom:-1px; }
   .vtab:hover { background:rgba(127,127,127,.12); color:var(--text); }
   .vtab.on { background:var(--bg); color:var(--text); border-color:var(--border); border-bottom:1px solid var(--bg); }
-  .vtab .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-left:.4rem; vertical-align:middle; background:var(--muted); }
-  .vtab .dot.ok { background:#2e7d32; } .vtab .dot.warn { background:#d97706; } .vtab .dot.bad { background:#c62828; }
+  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-left:.4rem; vertical-align:middle; background:var(--muted); }
+  .dot.ok { background:#2e7d32; } .dot.warn { background:#d97706; } .dot.bad { background:#c62828; }
   #chkView { display:none; flex:1 1 auto; min-height:0; overflow:auto; background:var(--bg); padding:.9rem 1rem 2rem; }
   body.inchk #chkView { display:block; }
   body.inchk .sum, body.inchk .bar, body.inchk .wrap, body.inchk .pg { display:none; }
@@ -267,9 +267,8 @@
 </head>
 <body>
 
-<div class="vtabs" id="vtabs"><button type="button" class="vtab on" id="vtPJ">📋 Daftar Faktur</button><button type="button" class="vtab" id="vtChk">🔎 Cek Kelengkapan Data<span class="dot" id="vtDot"></span></button></div>
 <div class="sum" id="sumBox">
-  <div class="sumh"><span>📊 RINGKASAN</span><span><button type="button" class="btn btn-g" id="chkBtn" title="Periksa apakah ada data penjualan / uang masuk yang tidak ikut terhitung">🔎 Cek kelengkapan data</button> <button type="button" class="btn btn-g" id="sumTgl">▲ Sembunyikan</button></span></div>
+  <div class="sumh"><span>📊 RINGKASAN</span><span><button type="button" class="btn btn-g" id="chkBtn" title="Periksa apakah ada data penjualan / uang masuk yang tidak ikut terhitung">🔎 Cek kelengkapan data<span class="dot" id="vtDot"></span></button> <button type="button" class="btn btn-g" id="sumTgl">▲ Sembunyikan</button></span></div>
   <div class="info" id="info">Memuat data…</div>
 </div>
 <div class="bar">
@@ -1518,8 +1517,6 @@ let curView = 'pj';
 function setView(v) {
   curView = v;
   document.body.classList.toggle('inchk', v === 'chk');
-  $('vtPJ').classList.toggle('on', v === 'pj');
-  $('vtChk').classList.toggle('on', v === 'chk');
   if (v === 'chk') renderCheck();
 }
 function checkVerdict(d) {
@@ -1631,8 +1628,6 @@ function renderCheck() {
   $('cvBack').addEventListener('click', () => setView('pj'));
   const dot = $('vtDot'); if (dot) dot.className = 'dot ' + lvl;
 }
-$('vtPJ').addEventListener('click', () => setView('pj'));
-$('vtChk').addEventListener('click', () => setView('chk'));
 $('chkBtn').addEventListener('click', () => setView('chk'));
 
 /* tombol Sembunyikan / Tampilkan ringkasan (ingat pilihan di browser ini) */
