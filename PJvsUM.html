@@ -72,6 +72,7 @@
   .sc.warn { --t:#f9a825; } .sc.cicil { --t:#4f46e5; }
   .sc.amb { --t:#d97706; } .sc.amb b { color:#d97706; font-weight:400; }
   .sc[data-selisih], .sc[data-tokobeda], .sc[data-nomorum] { cursor:pointer; } .sc[data-selisih]:hover, .sc[data-tokobeda]:hover, .sc[data-nomorum]:hover { background:var(--row-hover); }
+  .sc[data-pk] { cursor:pointer; } .sc[data-pk]:hover { background:var(--row-hover); }
   .snote { margin-top:.45rem; font-size:.76rem; }
   .ck { width:100%; border-collapse:collapse; font-size:.8rem; margin-bottom:.8rem; }
   .ck td, .ck th { padding:.22rem .45rem; border-bottom:1px solid var(--cell-line); white-space:normal; vertical-align:top; text-align:left; }
@@ -1150,9 +1151,9 @@ function render() {
   info.innerHTML = lengkap;
   if ($('fStat').value === 'PIUTANG' && cekUM) {
     info.innerHTML = '<div class="cards">' +
-      C('Belum bayar', R(P.sB), 'bad', '', N(P.nB) + ' faktur') + C('Sisa titip', R(P.sT), 'cicil', '', N(P.nT) + ' faktur') +
-      C('Kurang bayar / Rp 0', R(P.sK), 'warn', '', N(P.nK) + ' faktur') + C('TOTAL PIUTANG', R(P.s), 'amb') +
-      (ALL ? C('Piutang Cash', R(P.c.s), 'um', '', N(P.c.n) + ' faktur' + (P.c.nl ? ' (' + N(P.c.nl) + ' belum masuk laporan)' : '')) + C('Piutang Tempo', R(P.t.s), 'pj', '', N(P.t.n) + ' faktur') : '') +
+      C('Belum bayar', R(P.sB), 'bad', ' data-pk="belum" role="button" title="Klik untuk melihat daftar fakturnya"', N(P.nB) + ' faktur') + C('Sisa titip', R(P.sT), 'cicil', ' data-pk="titip" role="button" title="Klik untuk melihat daftar fakturnya"', N(P.nT) + ' faktur') +
+      C('Kurang bayar / Rp 0', R(P.sK), 'warn', ' data-pk="kurang" role="button" title="Klik untuk melihat daftar fakturnya"', N(P.nK) + ' faktur') + C('TOTAL PIUTANG', R(P.s), 'amb', ' data-pk="total" role="button" title="Klik untuk melihat daftar fakturnya"', N(P.n) + ' faktur') +
+      (ALL ? C('Piutang Cash', R(P.c.s), 'um', ' data-pk="cash" role="button" title="Klik untuk melihat daftar fakturnya"', N(P.c.n) + ' faktur' + (P.c.nl ? ' (' + N(P.c.nl) + ' belum masuk laporan)' : '')) + C('Piutang Tempo', R(P.t.s), 'pj', ' data-pk="tempo" role="button" title="Klik untuk melihat daftar fakturnya"', N(P.t.n) + ' faktur') : '') +
       '</div><div class="snote"><a href="#" data-ket>Ket Lengkap</a></div><div data-ketbox style="display:none;margin-top:6px">' + lengkap + '</div>';
   }
 
@@ -1483,6 +1484,31 @@ function syncBasis() {
 $('fPay').addEventListener('change', () => { syncBasis(); refilter(); });
 $('fBasis').addEventListener('change', () => { populateSales(); refilter(); });
 ['fProd', 'fStat'].forEach(id => $(id).addEventListener('change', refilter));
+/* Klik kartu piutang -> modal berisi daftar fakturnya (mengikuti filter yang sedang aktif) */
+function openPiutang(kind) {
+  const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID'), N = v => Number(v).toLocaleString('id-ID');
+  const isB = e => e.flag === 'belum' || e.flag === 'laporan' || e.flag === 'tbelum', isT = e => e.flag === 'cicil', isK = e => e.flag === 'nol';
+  const any = e => isB(e) || isT(e) || isK(e);
+  const def = {
+    belum: ['Belum bayar', isB], titip: ['Sisa titip', isT], kurang: ['Kurang bayar / Rp 0', isK], total: ['Total piutang', any],
+    cash: ['Piutang Cash', e => any(e) && e.pay === 'CASH'], tempo: ['Piutang Tempo', e => any(e) && e.pay === 'TEMPO']
+  }[kind];
+  if (!def) return;
+  const rows = curList.filter(def[1]);
+  const val = e => isB(e) ? e.tot : (e.sisa || 0);
+  const st = e => e.flag === 'laporan' ? 'Belum masuk laporan UM' : isB(e) ? 'Belum ada uang masuk' : isT(e) ? 'Titip' : 'Kurang bayar / Rp 0';
+  let sum = 0, tb = 0;
+  let h = '<table class="ck"><thead><tr><th>#</th><th>Tanggal</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th>Jenis</th><th>Status</th><th style="text-align:right">Total faktur</th><th style="text-align:right">Piutang</th></tr></thead><tbody>';
+  rows.forEach((e, i) => {
+    sum += val(e); tb += e.tot;
+    h += '<tr><td>' + (i + 1) + '</td><td>' + pe(cekFmtIso(e.tk)) + '</td><td>' + pe(e.no) + '</td><td>' + pe(e.cust) + '</td><td>' + pe(e.sales) + '</td><td>' + (e.pay === 'CASH' ? 'Cash' : 'Tempo') + '</td><td>' + st(e) + '</td><td class="r">' + N(e.tot) + '</td><td class="r">' + N(val(e)) + '</td></tr>';
+  });
+  h += '</tbody><tfoot><tr><td colspan="7" style="text-align:left;position:static">TOTAL (' + N(rows.length) + ' faktur)</td><td class="r" style="position:static">' + N(tb) + '</td><td class="r" style="position:static">' + N(sum) + '</td></tr></tfoot></table>';
+  if (!rows.length) h = '<div class="ck-n">Tidak ada faktur.</div>';
+  mdItem = null;
+  $('mdBox').innerHTML = '<div class="mh"><div><b>' + pe(def[0]) + ' — ' + N(rows.length) + ' faktur · ' + R(sum) + '</b></div><span></span><button class="mx" data-act="close">✕</button></div><div class="mb">' + h + '<div class="ck-n" style="margin-top:.4rem">Mengikuti filter yang sedang aktif (bulan, sales, produk). Piutang = seluruh nilai faktur untuk "belum bayar", atau sisa tagihan untuk "titip" dan "kurang bayar".</div></div><div class="mf"><button class="btn btn-g" data-act="close">Tutup</button></div>';
+  $('mdl').classList.add('show');
+}
 /* ===================== CEK KELENGKAPAN DATA =====================
    Menunjukkan dari mana angka berasal dan apa yang TIDAK ikut terhitung (penjualan: bukan Cash/Tempo, batal, retur, total 0, dsb;
    uang masuk: pembayaran yang tidak punya faktur pasangan). Hanya membaca data, tidak mengubah perhitungan apa pun. */
@@ -1849,6 +1875,7 @@ $('info').addEventListener('click', e => {
     e.target.closest('[data-ket]').textContent = buka ? 'Tutup Ket' : 'Ket Lengkap';
     return;
   }
+  { const pk = e.target.closest('[data-pk]'); if (pk) { e.preventDefault(); openPiutang(pk.dataset.pk); return; } }
   if (e.target.closest('[data-nomorum]')) { e.preventDefault(); $('fStat').value = 'NOMORUM'; refilter(); if (!curList.length) toast('Tidak ada di bulan/filter ini — pilih "Semua Bulan" untuk melihat semuanya'); return; }
   if (e.target.closest('[data-tokobeda]')) { e.preventDefault(); $('fStat').value = 'TOKOBEDA'; refilter(); return; }
   if (!e.target.closest('[data-selisih]')) return;
