@@ -5189,7 +5189,8 @@ function toggleMenu(e) {
         const lalu = lvPrior.get(x) || 0, sisa = tag - paid - lalu;
         if (f.lunas && f.titip) add(x, 'err', 'Keterangan berisi LUNAS dan TITIP sekaligus');
         if (tag <= 0) add(x, 'warn', 'Tagihan kosong / 0');
-        if (f.lunas && tag > 0 && sisa > 1) add(x, 'err', `Ket "LUNAS" tapi nominal kurang — sisa ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}). Mungkin seharusnya TITIP.`);
+        if (f.lunas && tag > 0 && sisa > 1 && sisa <= 1000) add(x, 'warn', `Ket "LUNAS" selisih kecil ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}) — kemungkinan pembulatan.`);
+        else if (f.lunas && tag > 0 && sisa > 1000) add(x, 'err', `Ket "LUNAS" tapi nominal kurang — sisa ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}). Mungkin seharusnya TITIP.`);
         if (tag > 0 && sisa < -1) add(x, 'err', `Pembayaran melebihi tagihan ${lvRp(-sisa)}`);
         if (f.titip && !f.lunas && tag > 0 && sisa <= 1 && paid > 0) add(x, 'warn', 'Ket TITIP tapi nominal sudah penuh — seharusnya LUNAS?');
         if (f.titip && paid <= 0) add(x, 'warn', 'Ket TITIP tapi tidak ada nominal pembayaran');
