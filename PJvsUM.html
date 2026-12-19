@@ -1596,7 +1596,7 @@ function renderCheck() {
   h += li(d.noDate ? 'warn' : 'ok', d.noDate ? N(d.noDate) + ' baris tanggalnya tidak terbaca' : 'Semua tanggal faktur terbaca', d.noDate ? 'Hanya tampil kalau filter bulan = Semua Bulan.' : '');
   if (d.cat.campur[0]) h += li('warn', N(d.cat.campur[0]) + ' faktur campur Cash &amp; Tempo', 'Muncul di dua daftar dengan total penuh, kemungkinan terhitung dobel di mode "Semua".');
   if (d.sebagian) h += li('info', N(d.sebagian) + ' faktur Cash/Tempo sebagian barisnya berjenis lain', 'Barisnya tetap ikut terhitung lewat total faktur.');
-  h += li('ok', 'Faktur terakhir bertanggal ' + maxTk, 'Pastikan ini sama dengan tanggal penjualan terakhir yang Anda punya.');
+  h += li('info', 'Faktur terakhir bertanggal ' + maxTk, 'Pastikan ini sama dengan tanggal penjualan terakhir yang Anda punya.');
   h += '</ul></div>';
 
   // --- file sumber ---
