@@ -297,11 +297,13 @@ body { padding: 0 !important; overflow: hidden; }
 }
 #tab-cekcash .cr-info { border-top: 0; padding-top: 0; margin: 2px 2px 8px; }
 @media(min-width:769px){ #tab-cekcash .cr-bar .cr-grow { flex: 0 1 220px; min-width: 150px; } }
+#tab-cekcash .cr-info.is-hidden { display: none !important; }
+#tab-cekcash .cr-btn.active { background: var(--cr-blue); color: var(--cr-pri); border-color: var(--cr-pri); }
 </style>
 
 <div class="tab-content active" id="tab-cekcash">
   <div class="cr-wrap">
-    <div class="cr-info" id="ccSum"></div>
+    <div class="cr-info is-hidden" id="ccSum"></div>
     <div class="cr-bar">
       <label class="cr-f cr-grow">CARI CUSTOMER / KODE / SALES / FAKTUR
         <span class="cr-inwrap"><input type="text" id="ccQ" autocomplete="off" placeholder="Ketik untuk menyaring faktur Cash"><button type="button" id="ccQx" title="Hapus kata kunci">✕</button></span>
@@ -322,6 +324,7 @@ body { padding: 0 !important; overflow: hidden; }
         <select id="ccSt"><option value="">Semua</option><option value="MASALAH">⚠ Belum cocok (semua)</option><option value="BELUM">Belum ada uang masuk</option><option value="TANPA">No faktur tidak ada di Penjualan</option><option value="KURANG">Kurang</option><option value="LEBIH">Lebih</option><option value="CEK">Perlu dicek (data beda)</option><option value="COCOK">Cocok</option><option value="DICEK">✔ Sudah dicek &amp; lunas (PJvsUM)</option></select>
       </label>
       <button type="button" class="cr-btn" id="ccReset">✕ Reset</button>
+      <button type="button" class="cr-btn" id="ccDash" title="Tampilkan ringkasan" aria-pressed="false">📊 Ringkasan</button>
       <button type="button" class="cr-btn" id="ccXls" title="Simpan ke Excel" aria-label="Simpan ke Excel">⬇</button>
     </div>
     <section class="cr-card">
@@ -1028,6 +1031,14 @@ async function ccLoadAll() {
   $('ccQx').addEventListener('click', function () { $('ccQ').value = ''; lim = LIM; render(); $('ccQ').focus(); });
   $('ccReset').addEventListener('click', function () { $('ccQ').value = ''; $('ccSales').value = ''; $('ccKat').value = ''; $('ccSt').value = ''; $('ccTgl').value = ''; monTouched = false; lim = LIM; fillSelects(); render(); });
   $('ccXls').addEventListener('click', exportXls);
+  /* tombol Ringkasan: kartu hanya tampil setelah diklik */
+  $('ccDash').addEventListener('click', function () {
+    var box = $('ccSum'), on = box.classList.contains('is-hidden');
+    box.classList.toggle('is-hidden', !on);
+    this.classList.toggle('active', on);
+    this.setAttribute('aria-pressed', on ? 'true' : 'false');
+    this.title = on ? 'Sembunyikan ringkasan' : 'Tampilkan ringkasan';
+  });
   window.addEventListener('storage', function (ev) { if (ev.key === REV_KEY && loaded) { try { compute(); fillSelects(); render(); } catch (e) {} } });
   $('ccBody').addEventListener('click', function (e) { if (e.target.closest('.cr-more')) { lim += LIM; render(); } });
 
