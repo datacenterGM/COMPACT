@@ -202,6 +202,59 @@
   .ov .golink { font-size:.68rem; padding:.1rem .45rem; }
   .ov .mb label { margin-bottom:.1rem; }
   .ov .mb textarea { min-height:38px; height:38px; padding:.25rem .5rem; }
+
+  /* ===== sub-tab + halaman Cek Kelengkapan ===== */
+  .vtabs { display:flex; gap:.25rem; padding:.3rem .75rem 0; background:var(--card); border-bottom:1px solid var(--border); flex:0 0 auto; }
+  .vtab { padding:.38rem .9rem; border:1px solid transparent; border-bottom:0; border-radius:8px 8px 0 0; background:transparent; color:var(--muted); font-size:.82rem; font-weight:600; cursor:pointer; font-family:inherit; margin-bottom:-1px; }
+  .vtab:hover { background:rgba(127,127,127,.12); color:var(--text); }
+  .vtab.on { background:var(--bg); color:var(--text); border-color:var(--border); border-bottom:1px solid var(--bg); }
+  .vtab .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-left:.4rem; vertical-align:middle; background:var(--muted); }
+  .vtab .dot.ok { background:#2e7d32; } .vtab .dot.warn { background:#d97706; } .vtab .dot.bad { background:#c62828; }
+  #chkView { display:none; flex:1 1 auto; min-height:0; overflow:auto; background:var(--bg); padding:.9rem 1rem 2rem; }
+  body.inchk #chkView { display:block; }
+  body.inchk .sum, body.inchk .bar, body.inchk .wrap, body.inchk .pg { display:none; }
+  .cv { max-width:1000px; margin:0 auto; }
+  .cv-top { display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex-wrap:wrap; margin-bottom:.7rem; }
+  .cv-top h2 { font-size:1.05rem; }
+  .cv-verdict { display:flex; gap:.8rem; align-items:flex-start; padding:.9rem 1.1rem; border-radius:10px; border:1px solid; margin-bottom:.9rem; --vc:#2e7d32; border-color:var(--vc); background:color-mix(in srgb, var(--vc) 12%, var(--card)); }
+  .cv-verdict.warn { --vc:#d97706; } .cv-verdict.bad { --vc:#c62828; }
+  .cv-verdict .ic { font-size:1.7rem; line-height:1; color:var(--vc); font-weight:800; }
+  .cv-verdict h3 { font-size:1.05rem; color:var(--vc); margin-bottom:.2rem; }
+  .cv-verdict p { font-size:.82rem; line-height:1.55; }
+  .cv-verdict ul { margin:.4rem 0 0 1.1rem; font-size:.82rem; line-height:1.55; }
+  .cv-kpi { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:.6rem; margin-bottom:.9rem; }
+  .cv-k { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:.6rem .8rem; border-top:3px solid var(--kc,var(--muted)); }
+  .cv-k span { display:block; font-size:.72rem; color:var(--muted); }
+  .cv-k b { display:block; font-size:1.35rem; font-variant-numeric:tabular-nums; margin:.1rem 0; }
+  .cv-k small { display:block; font-size:.72rem; color:var(--muted); line-height:1.35; }
+  .cv-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:.8rem 1rem; margin-bottom:.9rem; }
+  .cv-card h4 { font-size:.92rem; margin-bottom:.15rem; }
+  .cv-card .sub { font-size:.76rem; color:var(--muted); margin-bottom:.6rem; line-height:1.45; }
+  .cv-bar { display:flex; height:16px; border-radius:8px; overflow:hidden; background:var(--cell-line); margin:.2rem 0 .35rem; }
+  .cv-bar i { display:block; height:100%; }
+  .cv-leg { display:flex; flex-wrap:wrap; gap:.3rem 1rem; font-size:.75rem; color:var(--muted); margin-bottom:.7rem; }
+  .cv-leg i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:.3rem; vertical-align:middle; }
+  .cv-t { width:100%; border-collapse:collapse; font-size:.82rem; }
+  .cv-t th { text-align:left; font-size:.72rem; color:var(--muted); font-weight:600; padding:.3rem .5rem; border-bottom:1px solid var(--border); }
+  .cv-t td { padding:.38rem .5rem; border-bottom:1px solid var(--cell-line); vertical-align:middle; }
+  .cv-t tr:last-child td { border-bottom:0; }
+  .cv-t .r { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .cv-t .m { color:var(--muted); font-size:.76rem; }
+  .cv-t tr.tot td { font-weight:700; border-top:2px solid var(--border); background:color-mix(in srgb, var(--muted) 8%, transparent); }
+  .cv-t tr.neg td:first-child { padding-left:1.2rem; }
+  .cv-pill { display:inline-block; font-size:.7rem; font-weight:700; padding:.08rem .55rem; border-radius:999px; white-space:nowrap; background:color-mix(in srgb, var(--pc,#2e7d32) 16%, transparent); color:var(--pc,#2e7d32); }
+  .cv-pill.warn { --pc:#d97706; } .cv-pill.bad { --pc:#c62828; } .cv-pill.info { --pc:#3b82f6; }
+  .cv-prog { height:8px; border-radius:4px; background:var(--cell-line); overflow:hidden; min-width:90px; }
+  .cv-prog i { display:block; height:100%; background:#3b82f6; }
+  .cv-chk { list-style:none; }
+  .cv-chk li { display:flex; gap:.6rem; align-items:flex-start; padding:.45rem 0; border-bottom:1px solid var(--cell-line); font-size:.83rem; }
+  .cv-chk li:last-child { border-bottom:0; }
+  .cv-chk .ic { flex:0 0 1.2rem; text-align:center; font-weight:800; color:#2e7d32; }
+  .cv-chk li.warn .ic { color:#d97706; } .cv-chk li.bad .ic { color:#c62828; } .cv-chk li.info .ic { color:#3b82f6; }
+  .cv-chk small { display:block; color:var(--muted); font-size:.75rem; line-height:1.45; margin-top:.1rem; }
+  .cv-note { font-size:.76rem; color:var(--muted); line-height:1.55; }
+  .cv-note summary { cursor:pointer; font-weight:600; }
+  .cv-grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:.9rem; }
 </style>
 <script>
   (function () {
@@ -214,6 +267,7 @@
 </head>
 <body>
 
+<div class="vtabs" id="vtabs"><button type="button" class="vtab on" id="vtPJ">📋 Daftar Faktur</button><button type="button" class="vtab" id="vtChk">🔎 Cek Kelengkapan Data<span class="dot" id="vtDot"></span></button></div>
 <div class="sum" id="sumBox">
   <div class="sumh"><span>📊 RINGKASAN</span><span><button type="button" class="btn btn-g" id="chkBtn" title="Periksa apakah ada data penjualan / uang masuk yang tidak ikut terhitung">🔎 Cek kelengkapan data</button> <button type="button" class="btn btn-g" id="sumTgl">▲ Sembunyikan</button></span></div>
   <div class="info" id="info">Memuat data…</div>
@@ -259,6 +313,7 @@
 </div>
 <div class="wrap" id="wrap"><div class="msg">Memuat data…</div></div>
 <div class="pg" id="pg"></div>
+<div id="chkView"></div>
 <div class="ov" id="mdl"><div class="md" id="mdBox"></div></div>
 <div id="toast"></div>
 
@@ -729,6 +784,7 @@ async function reloadAll() {
   populateSales();
   render();
   publishSnapshot();   // tab Piutang membaca hasil ini
+  try { if (curView === 'chk') renderCheck(); else { const dc = dataCheck(), dt = $('vtDot'); if (dt) dt.className = 'dot ' + (checkVerdict(dc).some(x => x.l === 'bad') ? 'bad' : checkVerdict(dc).length ? 'warn' : 'ok'); } } catch (e) {}
 }
 
 /* ===================== FILTER ===================== */
@@ -1458,56 +1514,126 @@ function dataCheck() {
   }
   return d;
 }
-function openCheck() {
-  if (!loaded) return;
+let curView = 'pj';
+function setView(v) {
+  curView = v;
+  document.body.classList.toggle('inchk', v === 'chk');
+  $('vtPJ').classList.toggle('on', v === 'pj');
+  $('vtChk').classList.toggle('on', v === 'chk');
+  if (v === 'chk') renderCheck();
+}
+function checkVerdict(d) {
+  const iss = [], R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID'), N = v => Number(v).toLocaleString('id-ID');
+  const tot = d.usedCash + d.usedTempo;
+  if (tot !== d.expect) iss.push({ l: 'bad', t: 'Jumlah faktur yang tampil (' + N(tot) + ') tidak sama dengan hitungan dari data mentah (' + N(d.expect) + '), selisih ' + N(tot - d.expect) + ' faktur.' });
+  if (d.cat.lain[0]) iss.push({ l: 'warn', t: N(d.cat.lain[0]) + ' faktur (' + R(d.cat.lain[1]) + ') berjenis pembayaran bukan Cash / Tempo, jadi TIDAK tampil di PJvsUM.' });
+  if (d.cat.campur[0]) iss.push({ l: 'warn', t: N(d.cat.campur[0]) + ' faktur campur Cash &amp; Tempo muncul di dua daftar, kemungkinan terhitung dobel di mode "Semua".' });
+  const hid = d.noFk.n - d.noFk.ctOk;
+  if (d.noFk.n && hid > 0) iss.push({ l: 'warn', t: N(d.noFk.n) + ' baris tidak punya No. Faktur; ' + N(hid) + ' di antaranya tidak tampil.' });
+  if (d.noDate) iss.push({ l: 'warn', t: N(d.noDate) + ' baris tanggalnya tidak terbaca (hanya tampil bila filter bulan = Semua Bulan).' });
+  return iss;
+}
+function renderCheck() {
+  const box = $('chkView');
+  if (!loaded) { box.innerHTML = '<div class="cv"><div class="msg">Memuat data…</div></div>'; return; }
   const d = dataCheck();
   const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID'), N = v => Number(v).toLocaleString('id-ID');
-  const OK = '<span class="ck-ok">✓</span>', W = '<span class="ck-w">⚠</span>';
-  const tr = (a, b, c, st) => '<tr><td>' + a + '</td><td class="r">' + b + '</td><td>' + (c || '') + '</td><td>' + (st || '') + '</td></tr>';
-  const head = t => '<div class="ck-h">' + t + '</div>';
-  let h = head('A. DATA PENJUALAN (dari PJ)');
-  h += '<table class="ck"><thead><tr><th>Sumber / jenis</th><th style="text-align:right">Jumlah</th><th>Keterangan</th><th></th></tr></thead><tbody>';
-  d.files.forEach(f => { h += tr('File: ' + pe(f.name), N(f.n) + ' baris', f.full > f.n ? 'masih ada ' + N(f.full - f.n) + ' baris di file ini yang tidak dipakai (faktur kembar antar file, atau file / bulan dimatikan di PJ.html)' : '', f.full > f.n ? W : OK); });
-  h += tr('Total baris dibaca', N(d.nRows) + ' baris', N(d.nFaktur) + ' faktur unik · tanggal faktur terakhir ' + (d.maxTk ? cekFmtIso(d.maxTk) : '-'));
-  h += tr('Faktur Cash', N(d.cat.cash[0]), R(d.cat.cash[1]));
-  h += tr('Faktur Tempo', N(d.cat.tempo[0]), R(d.cat.tempo[1]));
-  if (d.cat.campur[0]) h += tr('Faktur campur Cash &amp; Tempo', N(d.cat.campur[0]), R(d.cat.campur[1]) + ' — muncul di DUA daftar dengan total penuh, kemungkinan terhitung dobel di mode "Semua"', W);
-  if (d.sebagian) h += tr('Faktur Cash/Tempo yang sebagian barisnya berjenis lain', N(d.sebagian), 'barisnya ikut terhitung lewat total faktur', W);
-  const lain = Object.keys(d.lainNama).map(n => pe(n) + ' (' + N(d.lainNama[n]) + ')').join(', ');
-  h += tr('TIDAK ikut: pembayaran bukan Cash / Tempo', N(d.cat.lain[0]), d.cat.lain[0] ? R(d.cat.lain[1]) + ' — jenis: ' + lain : 'tidak ada', d.cat.lain[0] ? W : OK);
-  h += tr('TIDAK ikut: faktur dibatalkan di PJ', N(d.cat.batal[0]), d.cat.batal[0] ? R(d.cat.batal[1]) : '', '');
-  h += tr('TIDAK ikut: total faktur Rp 0 (retur / koreksi penuh)', N(d.cat.nol[0]), d.pairRows ? N(d.pairRows) + ' baris saling meniadakan (retur berpasangan)' : '', '');
-  h += tr('Baris tanpa No. Faktur', N(d.noFk.n), d.noFk.n ? R(d.noFk.sum) + ' — ' + N(d.noFk.ct) + ' baris Cash/Tempo tetap tampil, sisanya tidak' : '', d.noFk.n ? W : OK);
-  h += tr('Baris dengan tanggal tidak terbaca', N(d.noDate), d.noDate ? 'hanya tampil kalau filter bulan = Semua Bulan' : '', d.noDate ? W : OK);
-  const tot = d.usedCash + d.usedTempo;
-  h += tr('<b>Faktur yang tampil di PJvsUM</b>', '<b>' + N(tot) + '</b>', 'Cash ' + N(d.usedCash) + ' + Tempo ' + N(d.usedTempo) + (tot === d.expect ? ' — sama dengan hitungan dari data mentah' : ' — hitungan dari data mentah: ' + N(d.expect) + ' (selisih ' + N(tot - d.expect) + ')'), tot === d.expect ? OK : W);
-  h += '</tbody></table>';
-  h += head('B. DATA UANG MASUK (dari UM)');
-  if (!d.um) h += '<div class="ck-n">Data Uang Masuk belum terbaca.</div>';
+  const tot = d.usedCash + d.usedTempo, iss = checkVerdict(d);
+  const lvl = iss.some(x => x.l === 'bad') ? 'bad' : iss.length ? 'warn' : 'ok';
+  const files = d.files, fUnused = files.filter(f => f.full > f.n), maxTk = d.maxTk ? cekFmtIso(d.maxTk) : '-';
+  const tidakIkut = d.cat.batal[0] + d.cat.nol[0] + d.cat.lain[0];
+  let h = '<div class="cv">';
+  h += '<div class="cv-top"><h2>🔎 Cek Kelengkapan Data Penjualan</h2><span><button type="button" class="btn btn-g" id="cvRe">↻ Cek ulang</button> <button type="button" class="btn btn-g" id="cvBack">← Ke Daftar Faktur</button></span></div>';
+
+  // --- kesimpulan ---
+  const vt = { ok: ['✓', 'Semua data penjualan sudah masuk ke PJvsUM'], warn: ['⚠', 'Ada ' + iss.length + ' hal yang perlu dicek'], bad: ['✕', 'Ada faktur yang tidak tampil di PJvsUM'] }[lvl];
+  h += '<div class="cv-verdict ' + lvl + '"><div class="ic">' + vt[0] + '</div><div><h3>' + vt[1] + '</h3>';
+  h += '<p>' + N(d.nRows) + ' baris dari ' + N(files.length) + ' file Excel = <b>' + N(d.nFaktur) + ' faktur unik</b> (faktur terakhir tanggal ' + maxTk + '). ' +
+       '<b>' + N(tot) + ' faktur</b> tampil di PJvsUM' + (tidakIkut ? ', ' + N(tidakIkut) + ' faktur sengaja tidak ikut (alasan di bawah).' : '.') +
+       (tot === d.expect ? ' Hitungan dari data mentah <b>cocok</b>.' : '') + '</p>';
+  if (iss.length) h += '<ul>' + iss.map(x => '<li>' + x.t + '</li>').join('') + '</ul>';
+  h += '</div></div>';
+
+  // --- kartu angka ---
+  h += '<div class="cv-kpi">' +
+    '<div class="cv-k" style="--kc:#3b82f6"><span>Baris dibaca</span><b>' + N(d.nRows) + '</b><small>dari ' + N(files.length) + ' file</small></div>' +
+    '<div class="cv-k" style="--kc:#8b5cf6"><span>Faktur unik</span><b>' + N(d.nFaktur) + '</b><small>satu faktur bisa banyak baris</small></div>' +
+    '<div class="cv-k" style="--kc:#2e7d32"><span>Tampil di PJvsUM</span><b>' + N(tot) + '</b><small>Cash ' + N(d.usedCash) + ' · Tempo ' + N(d.usedTempo) + '</small></div>' +
+    '<div class="cv-k" style="--kc:' + (tidakIkut ? '#d97706' : '#2e7d32') + '"><span>Sengaja tidak ikut</span><b>' + N(tidakIkut) + '</b><small>' + (tidakIkut ? 'dibatalkan ' + N(d.cat.batal[0]) + ' · Rp 0 ' + N(d.cat.nol[0]) + ' · lainnya ' + N(d.cat.lain[0]) : 'semua faktur ikut') + '</small></div>' +
+    '</div>';
+
+  // --- alur faktur ---
+  const sumAll = d.cat.cash[0] + d.cat.tempo[0] + d.cat.campur[0] + d.cat.lain[0] + d.cat.batal[0] + d.cat.nol[0] || 1;
+  const pct = n => (100 * n / sumAll).toFixed(2) + '%';
+  h += '<div class="cv-card"><h4>1. Ke mana semua faktur pergi?</h4><div class="sub">Setiap faktur dari file Excel masuk ke salah satu kelompok di bawah. Jumlah semua kelompok harus sama dengan jumlah faktur unik.</div>';
+  h += '<div class="cv-bar"><i style="width:' + pct(d.cat.cash[0]) + ';background:#2e7d32"></i><i style="width:' + pct(d.cat.tempo[0]) + ';background:#3b82f6"></i><i style="width:' + pct(d.cat.campur[0]) + ';background:#8b5cf6"></i><i style="width:' + pct(d.cat.lain[0]) + ';background:#d97706"></i><i style="width:' + pct(d.cat.batal[0]) + ';background:#c62828"></i><i style="width:' + pct(d.cat.nol[0]) + ';background:#9e9e9e"></i></div>';
+  h += '<div class="cv-leg"><span><i style="background:#2e7d32"></i>Cash</span><span><i style="background:#3b82f6"></i>Tempo</span><span><i style="background:#8b5cf6"></i>Campur</span><span><i style="background:#d97706"></i>Bukan Cash/Tempo</span><span><i style="background:#c62828"></i>Dibatalkan</span><span><i style="background:#9e9e9e"></i>Rp 0</span></div>';
+  h += '<table class="cv-t"><thead><tr><th>Kelompok</th><th class="r">Faktur</th><th class="r">Nilai</th><th>Tampil di PJvsUM?</th></tr></thead><tbody>';
+  const row = (nm, c, yes, extra) => '<tr><td>' + nm + (extra ? '<div class="m">' + extra + '</div>' : '') + '</td><td class="r">' + N(c[0]) + '</td><td class="r">' + R(c[1]) + '</td><td>' + yes + '</td></tr>';
+  const Y = '<span class="cv-pill">Ya</span>', Nn = (t) => '<span class="cv-pill ' + (t || 'info') + '">Tidak</span>';
+  h += row('Faktur Cash', d.cat.cash, Y);
+  h += row('Faktur Tempo', d.cat.tempo, Y);
+  if (d.cat.campur[0]) h += row('Faktur campur Cash &amp; Tempo', d.cat.campur, '<span class="cv-pill warn">Ya, di 2 daftar</span>');
+  h += row('Dibatalkan di PJ', d.cat.batal, Nn('info'), 'Memang tidak boleh dihitung');
+  h += row('Total faktur Rp 0 (retur / koreksi penuh)', d.cat.nol, Nn('info'), d.pairRows ? N(d.pairRows) + ' baris saling meniadakan (retur berpasangan)' : '');
+  h += row('Pembayaran bukan Cash / Tempo', d.cat.lain, d.cat.lain[0] ? Nn('warn') : Nn('info'), d.cat.lain[0] ? 'Jenis: ' + Object.keys(d.lainNama).map(n => pe(n) + ' (' + N(d.lainNama[n]) + ')').join(', ') : 'Tidak ada');
+  h += '<tr class="tot"><td>Total faktur unik</td><td class="r">' + N(d.nFaktur) + '</td><td class="r"></td><td>' + (sumAll === d.nFaktur ? '<span class="cv-pill">Cocok</span>' : '<span class="cv-pill warn">Selisih ' + N(d.nFaktur - sumAll) + '</span>') + '</td></tr>';
+  h += '</tbody></table></div>';
+
+  // --- pemeriksaan ---
+  const li = (l, t, s) => '<li class="' + l + '"><span class="ic">' + ({ ok: '✓', warn: '⚠', bad: '✕', info: 'ⓘ' })[l] + '</span><div>' + t + (s ? '<small>' + s + '</small>' : '') + '</div></li>';
+  h += '<div class="cv-card"><h4>2. Pemeriksaan otomatis</h4><div class="sub">Hijau = aman. Kuning = perlu dilihat.</div><ul class="cv-chk">';
+  h += li(tot === d.expect ? 'ok' : 'bad', 'Jumlah faktur di PJvsUM sama dengan data mentah', 'Tampil ' + N(tot) + ' faktur (Cash ' + N(d.usedCash) + ' + Tempo ' + N(d.usedTempo) + '), hitungan dari data mentah ' + N(d.expect) + (tot === d.expect ? '.' : ', selisih ' + N(tot - d.expect) + '.'));
+  h += li(d.cat.lain[0] ? 'warn' : 'ok', d.cat.lain[0] ? N(d.cat.lain[0]) + ' faktur bukan Cash / Tempo' : 'Semua faktur berjenis Cash atau Tempo');
+  h += li(d.noFk.n ? 'warn' : 'ok', d.noFk.n ? N(d.noFk.n) + ' baris tanpa No. Faktur' : 'Semua baris punya No. Faktur', d.noFk.n ? R(d.noFk.sum) + ' — ' + N(d.noFk.ct) + ' baris Cash/Tempo tetap tampil, sisanya tidak.' : '');
+  h += li(d.noDate ? 'warn' : 'ok', d.noDate ? N(d.noDate) + ' baris tanggalnya tidak terbaca' : 'Semua tanggal faktur terbaca', d.noDate ? 'Hanya tampil kalau filter bulan = Semua Bulan.' : '');
+  if (d.cat.campur[0]) h += li('warn', N(d.cat.campur[0]) + ' faktur campur Cash &amp; Tempo', 'Muncul di dua daftar dengan total penuh, kemungkinan terhitung dobel di mode "Semua".');
+  if (d.sebagian) h += li('info', N(d.sebagian) + ' faktur Cash/Tempo sebagian barisnya berjenis lain', 'Barisnya tetap ikut terhitung lewat total faktur.');
+  h += li('ok', 'Faktur terakhir bertanggal ' + maxTk, 'Pastikan ini sama dengan tanggal penjualan terakhir yang Anda punya.');
+  h += '</ul></div>';
+
+  // --- file sumber ---
+  h += '<div class="cv-card"><h4>3. File Excel yang dibaca</h4><div class="sub">Setiap file penjualan yang terbaca oleh PJ.html.</div>';
+  h += '<div style="overflow-x:auto"><table class="cv-t"><thead><tr><th>File</th><th class="r">Baris dipakai</th><th>Dari seluruh isi file</th><th>Status</th></tr></thead><tbody>';
+  files.forEach(f => {
+    const p = f.full ? Math.round(100 * f.n / f.full) : 100, un = f.full > f.n;
+    h += '<tr><td>' + pe(f.name) + '</td><td class="r">' + N(f.n) + '</td><td><div class="cv-prog"><i style="width:' + p + '%"></i></div><div class="m">' + (un ? N(f.n) + ' dari ' + N(f.full) + ' baris' : 'semua baris dipakai') + '</div></td><td>' + (un ? '<span class="cv-pill info">Ada baris dilewati</span>' : '<span class="cv-pill">Lengkap</span>') + '</td></tr>';
+  });
+  h += '<tr class="tot"><td>Total</td><td class="r">' + N(d.nRows) + '</td><td></td><td></td></tr></tbody></table></div>';
+  if (fUnused.length) h += '<div class="cv-note" style="margin-top:.6rem">ⓘ ' + N(fUnused.length) + ' file punya baris yang tidak dipakai (' + fUnused.map(f => pe(f.name) + ' ' + N(f.full - f.n) + ' baris').join(', ') + '). Ini <b>normal</b> bila file tersebut memuat ulang faktur yang sudah ada di file sebelumnya (mis. file Desember yang saling tumpang tindih). Periksa hanya bila ada file / bulan yang sengaja dimatikan di PJ.html.</div>';
+  h += '</div>';
+
+  // --- uang masuk ---
+  h += '<div class="cv-card"><h4>4. Data Uang Masuk (UM)</h4>';
+  if (!d.um) h += '<div class="sub">Data Uang Masuk belum terbaca.</div>';
   else {
-    const u = d.um, nn = u.orph.length;
-    h += '<table class="ck"><thead><tr><th>Jenis</th><th style="text-align:right">Jumlah</th><th>Nominal</th><th></th></tr></thead><tbody>';
-    h += tr('Baris UM dibaca', N(u.nRec) + ' baris', 'Piutang Tempo ' + N(u.sec.P[0]) + ' (' + R(u.sec.P[1]) + ') · Cash Dropping ' + N(u.sec.D[0]) + ' (' + R(u.sec.D[1]) + ') · laporan terakhir ' + cekFmtIso(u.last));
-    h += tr('Dibayarkan ke faktur Tempo', N(u.g.tempo[0]), R(u.g.tempo[1]));
-    h += tr('Dibayarkan ke faktur Cash', N(u.g.cash[0]), R(u.g.cash[1]));
-    h += tr('TIDAK punya faktur pasangan', N(u.g.none[0]), R(u.g.none[1]), u.g.none[0] ? W : OK);
-    h += tr('Nomor UM salah ketik, dipindah otomatis', N(u.moved), '');
-    const dif = Math.abs(u.rawSum - u.entSum);
-    h += tr('<b>Cocok dengan total UM?</b>', dif < 1 ? 'Ya' : 'Tidak', 'Total baris UM ' + R(u.rawSum) + ' · terbagi ke tiga jenis di atas ' + R(u.entSum) + (dif < 1 ? '' : ' (selisih ' + R(dif) + ')'), dif < 1 ? OK : W);
-    h += '</tbody></table>';
+    const u = d.um, nn = u.orph.length, dif = Math.abs(u.rawSum - u.entSum);
+    h += '<div class="sub">Pembayaran dari laporan UM harus bisa dipasangkan ke faktur. Laporan terakhir: ' + cekFmtIso(u.last) + '.</div>';
+    h += '<table class="cv-t"><thead><tr><th>Jenis</th><th class="r">Jumlah</th><th class="r">Nominal</th><th></th></tr></thead><tbody>';
+    h += '<tr><td>Dibayarkan ke faktur Tempo</td><td class="r">' + N(u.g.tempo[0]) + '</td><td class="r">' + R(u.g.tempo[1]) + '</td><td></td></tr>';
+    h += '<tr><td>Dibayarkan ke faktur Cash</td><td class="r">' + N(u.g.cash[0]) + '</td><td class="r">' + R(u.g.cash[1]) + '</td><td></td></tr>';
+    h += '<tr><td>Tidak punya faktur pasangan</td><td class="r">' + N(u.g.none[0]) + '</td><td class="r">' + R(u.g.none[1]) + '</td><td>' + (u.g.none[0] ? '<span class="cv-pill warn">Dicek</span>' : '<span class="cv-pill">Aman</span>') + '</td></tr>';
+    h += '<tr class="tot"><td>Total baris UM (' + N(u.nRec) + ' baris)</td><td class="r"></td><td class="r">' + R(u.rawSum) + '</td><td>' + (dif < 1 ? '<span class="cv-pill">Cocok</span>' : '<span class="cv-pill warn">Selisih ' + R(dif) + '</span>') + '</td></tr></tbody></table>';
+    h += '<div class="cv-note" style="margin-top:.5rem">Piutang Tempo ' + N(u.sec.P[0]) + ' baris (' + R(u.sec.P[1]) + ') · Cash Dropping ' + N(u.sec.D[0]) + ' baris (' + R(u.sec.D[1]) + ')' + (u.moved ? ' · ' + N(u.moved) + ' nomor UM salah ketik dipindah otomatis' : '') + '</div>';
     if (nn) {
-      h += head('Pembayaran UM tanpa faktur pasangan (terbesar ' + Math.min(nn, 15) + ' dari ' + N(nn) + ')');
-      h += '<table class="ck"><thead><tr><th>Tgl</th><th>No. di UM</th><th>Toko</th><th style="text-align:right">Bayar</th><th>Sebab</th></tr></thead><tbody>';
-      u.orph.slice(0, 15).forEach(x => { h += '<tr><td>' + pe(cekFmtIso(x.tgl)) + '</td><td>' + pe(x.no) + '</td><td>' + pe(x.toko) + '</td><td class="r">' + N(x.bayar) + '</td><td>' + pe(x.why) + '</td></tr>'; });
-      h += '</tbody></table>';
+      h += '<h4 style="margin-top:.8rem">Pembayaran UM tanpa faktur pasangan <span class="m" style="font-weight:400;color:var(--muted)">(terbesar ' + Math.min(nn, 15) + ' dari ' + N(nn) + ')</span></h4>';
+      h += '<div style="overflow-x:auto"><table class="cv-t"><thead><tr><th>Tgl</th><th>No. di UM</th><th>Toko</th><th class="r">Bayar</th><th>Sebab</th></tr></thead><tbody>';
+      u.orph.slice(0, 15).forEach(x => { h += '<tr><td>' + pe(cekFmtIso(x.tgl)) + '</td><td>' + pe(x.no) + '</td><td>' + pe(x.toko) + '</td><td class="r">' + N(x.bayar) + '</td><td class="m">' + pe(x.why) + '</td></tr>'; });
+      h += '</tbody></table></div>';
     }
   }
-  h += '<div class="ck-n">Yang tidak bisa dilihat dari halaman ini: baris di Excel UM yang dilewati saat import (nomor faktur tidak terbaca, atau barisnya memuat kata seperti PEMBAYARAN / NAMA TOKO / TOTAL) beserta peringatan "selisih total sheet vs jumlah faktur" — keduanya hanya terlihat di UM.html. File atau bulan yang dimatikan di PJ.html juga tidak ikut sampai ke sini.</div>';
-  mdItem = null;
-  $('mdBox').innerHTML = '<div class="mh"><div><b>🔎 Cek kelengkapan data</b></div><span></span><button class="mx" data-act="close">✕</button></div><div class="mb">' + h + '</div><div class="mf"><button class="btn btn-g" data-act="close">Tutup</button></div>';
-  $('mdl').classList.add('show');
+  h += '</div>';
+
+  h += '<details class="cv-note"><summary>Yang tidak bisa dicek dari halaman ini</summary><p style="margin-top:.4rem">Baris di Excel UM yang dilewati saat import (nomor faktur tidak terbaca, atau barisnya memuat kata seperti PEMBAYARAN / NAMA TOKO / TOTAL) beserta peringatan "selisih total sheet vs jumlah faktur" hanya terlihat di UM.html. File atau bulan yang dimatikan di PJ.html juga tidak ikut sampai ke sini.</p></details>';
+  h += '</div>';
+  box.innerHTML = h;
+  $('cvRe').addEventListener('click', renderCheck);
+  $('cvBack').addEventListener('click', () => setView('pj'));
+  const dot = $('vtDot'); if (dot) dot.className = 'dot ' + lvl;
 }
-$('chkBtn').addEventListener('click', openCheck);
+$('vtPJ').addEventListener('click', () => setView('pj'));
+$('vtChk').addEventListener('click', () => setView('chk'));
+$('chkBtn').addEventListener('click', () => setView('chk'));
 
 /* tombol Sembunyikan / Tampilkan ringkasan (ingat pilihan di browser ini) */
 (function () {
