@@ -5209,7 +5209,7 @@ function toggleMenu(e) {
         if (/MATERAI/i.test(ket) && !/^LUNAS \(potong materai \d+\)$/i.test(ket)) add(x, 'warn', `Format Ket materai belum standar ("${ket}") — tulis: LUNAS (potong materai 10000)`);
         if (dijelaskan) { /* selisih sudah dijelaskan di Ket */ }
         else if (f.lunas && tag > 0 && sisa > 1 && alasan) add(x, 'warn', `Ket "LUNAS (${alasan.trim()})" tapi angka di alasan tidak sama dengan sisa ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}).`);
-        else if (f.lunas && tag > 0 && sisa > 1 && sisa <= 1000) add(x, 'warn', `Ket "LUNAS" selisih kecil ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}) — kemungkinan pembulatan.`);
+        else if (f.lunas && tag > 0 && sisa > 1 && sisa <= 1000) add(x, 'warn', `Ket "LUNAS" selisih ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}) — kemungkinan pembulatan.`);
         else if (f.lunas && tag > 0 && sisa > 1000) add(x, 'err', `Ket "LUNAS" tapi nominal kurang — sisa ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}). Mungkin seharusnya TITIP.`);
         if (tag > 0 && sisa < -1) add(x, 'err', `Pembayaran melebihi tagihan ${lvRp(-sisa)}`);
         if (f.titip && !f.lunas && tag > 0 && sisa <= 1 && paid > 0) add(x, 'warn', 'Ket TITIP tapi nominal sudah penuh — seharusnya LUNAS?');
@@ -5354,7 +5354,7 @@ function toggleMenu(e) {
       if (n === 'anom') anRender();
     }
     // ===== Sub tab: Keterangan Anomali (semua kartu keterangan dalam satu bulan) =====
-    const anMsg = m => String(m).replace(/\s*—\s*kemungkinan pembulatan\.?\s*$/i, '');
+    const anMsg = m => String(m).replace(/\s*—\s*kemungkinan pembulatan\.?\s*$/i, '').replace(/selisih kecil/i, 'selisih');
     let anLv = 'all';
     function anSetLv(v) { anLv = v; anRender(); }
     async function anData() {
