@@ -5189,7 +5189,14 @@ function toggleMenu(e) {
         const lalu = lvPrior.get(x) || 0, sisa = tag - paid - lalu;
         if (f.lunas && f.titip) add(x, 'err', 'Keterangan berisi LUNAS dan TITIP sekaligus');
         if (tag <= 0) add(x, 'warn', 'Tagihan kosong / 0');
-        if (f.lunas && tag > 0 && sisa > 1 && sisa <= 1000) add(x, 'warn', `Ket "LUNAS" selisih kecil ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}) — kemungkinan pembulatan.`);
+        // Ket "LUNAS (alasan)": alasan di dalam kurung yang menyebut angka sama dengan sisa (mis. potong materai 10000) = sudah dijelaskan, bukan anomali
+        const alasan = (ket.match(/LUNAS\s*\(([^)]{3,})\)/i) || [])[1] || '';
+        const angkaAlasan = (alasan.match(/\d[\d.,]*/g) || []).map(v => Number(v.replace(/[.,]/g, ''))).filter(n => n > 0);
+        const dijelaskan = !!alasan && sisa > 1 && angkaAlasan.some(n => Math.abs(n - sisa) <= 1);
+        if (/MATERAI/i.test(ket) && !/^LUNAS \(potong materai \d+\)$/i.test(ket)) add(x, 'warn', `Format Ket materai belum standar ("${ket}") — tulis: LUNAS (potong materai 10000)`);
+        if (dijelaskan) { /* selisih sudah dijelaskan di Ket */ }
+        else if (f.lunas && tag > 0 && sisa > 1 && alasan) add(x, 'warn', `Ket "LUNAS (${alasan.trim()})" tapi angka di alasan tidak sama dengan sisa ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}).`);
+        else if (f.lunas && tag > 0 && sisa > 1 && sisa <= 1000) add(x, 'warn', `Ket "LUNAS" selisih kecil ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}) — kemungkinan pembulatan.`);
         else if (f.lunas && tag > 0 && sisa > 1000) add(x, 'err', `Ket "LUNAS" tapi nominal kurang — sisa ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}). Mungkin seharusnya TITIP.`);
         if (tag > 0 && sisa < -1) add(x, 'err', `Pembayaran melebihi tagihan ${lvRp(-sisa)}`);
         if (f.titip && !f.lunas && tag > 0 && sisa <= 1 && paid > 0) add(x, 'warn', 'Ket TITIP tapi nominal sudah penuh — seharusnya LUNAS?');
