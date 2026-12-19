@@ -175,7 +175,7 @@
     .msel.big .msel-pop { left: 0; right: auto; top: 36px; }
     /* Uang Masuk: kolom lebar tetap, bila layar sempit tabel digeser ke kanan */
     @media (min-width: 701px) {
-      table.grid.grid-um { min-width: 956px; }
+      table.grid.grid-um { min-width: 830px; }
       table.grid.grid-um th, table.grid.grid-um td { padding: 6px 4px; }
       table.grid.grid-pj { min-width: 814px; }
       table.grid.grid-pj th:nth-child(-n+3), table.grid.grid-pj td:nth-child(-n+3) { padding-left: 4px; padding-right: 4px; }
@@ -494,18 +494,18 @@
         <div class="table-wrap">
           <table class="grid grid-um">
             <colgroup>
-              <col style="width:50px"><col style="width:84px"><col style="width:126px"><col style="width:68px"><col style="width:165px"><col style="width:165px">
-              <col style="width:78px"><col style="width:74px"><col style="width:74px"><col style="width:72px">
+              <col style="width:44px"><col style="width:76px"><col style="width:114px"><col style="width:74px"><col style="width:64px"><col style="width:125px">
+              <col style="width:115px"><col style="width:74px"><col style="width:74px"><col style="width:70px">
             </colgroup>
             <thead>
               <tr>
                 <th>Tgl</th>
                 <th>Tgl Faktur</th>
                 <th>No. Faktur</th>
+                <th>Tagihan</th>
                 <th>Ket</th>
                 <th>Nama Toko</th>
                 <th>Alamat</th>
-                <th>Tagihan</th>
                 <th>Minyak</th>
                 <th>Rupa</th>
                 <th>Section</th>
@@ -1415,10 +1415,10 @@
             <td class="center" data-label="Tgl">${esc(r.tgl)}</td>
             <td class="center" data-label="Tgl Faktur">${esc(r.tglFaktur) || '—'}</td>
             <td class="center" data-label="No. Faktur">${esc(r.faktur) || '—'}</td>
+            <td class="num" data-label="Tagihan">${fmt(r.tagihan)}</td>
             <td class="center" data-label="Ket">${ketBadge(r.ket)}</td>
             <td data-label="Nama Toko">${esc(r.toko)}</td>
             <td data-label="Alamat">${esc(r.alamat)}</td>
-            <td class="num" data-label="Tagihan">${fmt(r.tagihan)}</td>
             <td class="num" data-label="Minyak" title="Cash: ${fmt(r.mCash)} · TF: ${fmt(r.mTf)}">${(r.mCash == null && r.mTf == null) ? '—' : fmt((r.mCash || 0) + (r.mTf || 0))}</td>
             <td class="num" data-label="Rupa" title="Cash: ${fmt(r.rCash)} · TF: ${fmt(r.rTf)}">${(r.rCash == null && r.rTf == null) ? '—' : fmt((r.rCash || 0) + (r.rTf || 0))}</td>
             <td class="center" data-label="Section">${esc(sec)}</td>
@@ -1426,8 +1426,9 @@
         }).join('');
         html += moreRow('um', Math.min(limUM, umHit.length), umHit.length, 10);
         html += `<tr class="total-row">
-          <td colspan="6">TOTAL (${umHit.length} faktur)</td>
+          <td colspan="3">TOTAL (${umHit.length} faktur)</td>
           <td class="num" data-label="Tagihan">${fmt(st)}</td>
+          <td colspan="3"></td>
           <td class="num" data-label="Minyak">${fmt(smc + smt)}</td>
           <td class="num" data-label="Rupa">${fmt(src + srt)}</td>
           <td></td>
