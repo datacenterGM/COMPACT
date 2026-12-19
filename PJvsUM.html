@@ -71,7 +71,7 @@
   .sc.ok { --t:#2e7d32; } .sc.bad { --t:#c62828; }
   .sc.warn { --t:#f9a825; } .sc.cicil { --t:#4f46e5; }
   .sc.amb { --t:#d97706; } .sc.amb b { color:#d97706; font-weight:400; }
-  .sc[data-selisih], .sc[data-tokobeda] { cursor:pointer; } .sc[data-selisih]:hover, .sc[data-tokobeda]:hover { background:var(--row-hover); }
+  .sc[data-selisih], .sc[data-tokobeda], .sc[data-nomorum] { cursor:pointer; } .sc[data-selisih]:hover, .sc[data-tokobeda]:hover, .sc[data-nomorum]:hover { background:var(--row-hover); }
   .snote { margin-top:.45rem; font-size:.76rem; }
   .ck { width:100%; border-collapse:collapse; font-size:.8rem; margin-bottom:.8rem; }
   .ck td, .ck th { padding:.22rem .45rem; border-bottom:1px solid var(--cell-line); white-space:normal; vertical-align:top; text-align:left; }
@@ -235,6 +235,7 @@
     <option value="ADA">Ada di Uang Masuk</option>
     <option value="BELUM">Belum ada di Uang Masuk</option>
     <option value="CEK">Perlu dicek (nomor / nominal beda / Rp 0)</option>
+    <option value="NOMORUM">Nomor faktur di UM salah ketik</option>
     <option value="CICIL">Titip / 2× titip (Tempo)</option>
     <option value="PIUTANG">Semua piutang (Belum ada uang masuk + Titip + Kurang bayar)</option>
     <option value="DICEKOK">Sudah dicek &amp; lunas</option>
@@ -826,6 +827,8 @@ function tempoPay(e, um, m1, m2, byPay) {
   }
   const ketU = p && p.ket ? String(p.ket) : (mt && mt.u.ket ? String(mt.u.ket) : ''), ketLunas = /LUNAS/i.test(ketU) && !/BELUM/i.test(ketU);   // keterangan di laporan UM
   e.ketUM = ketU;
+  /* Penanda terpisah dari status: nomor faktur di UM salah ketik (tetap terdeteksi walau faktur berstatus TITIP / Rp 0 / kelebihan) */
+  e.noBeda = !!(mvp || (!p && mt && mt.sc && !mt.sc.numExact)); e.noUM = e.noBeda ? (mvp ? mvp.mv : (mt && mt.u ? mt.u.fk0 : '')) : '';
   if (!pays.length) { e.flag = 'tbelum'; e.ket = 'BELUM BAYAR'; }
   else if (e.paid < 1 && e.sisa > 1) { e.flag = 'nol'; e.ket = (ketLunas ? "KET UM 'LUNAS' TAPI TIDAK ADA NOMINAL" : 'TERCATAT DI UM TAPI Rp 0') + ' — sisa Rp ' + R(e.sisa); }
   else if (e.sisa > 1 && ketLunas && /LUNAS\s*\([^)]{3,}\)/i.test(ketU)) { e.flag = 'ok'; e.sisaAsli = e.sisa; e.sisa = 0; e.ket = 'LUNAS — selisih Rp ' + R(e.sisaAsli) + ' dijelaskan di UM: ' + ketU; }   // KET "LUNAS (alasan)" = sudah dijelaskan manual
@@ -837,6 +840,7 @@ function tempoPay(e, um, m1, m2, byPay) {
     e.flag = typo ? 'nomor' : 'ok';
     e.ket = (pays.length > 1 ? 'LUNAS (' + pays.length + '× titip)' : 'LUNAS') + (typo ? ' — nomor di UM: ' + (mvp ? mvp.mv : mt.u.fk0) : '');
   }
+  if (e.noBeda && (e.flag === 'cicil' || e.flag === 'nol' || e.flag === 'lebih')) e.ket += ' ⚠ NOMOR DI UM BEDA KETIK: ' + e.noUM + ' (seharusnya ' + e.no + ')';
   e.idn = cekIdent(e, e.umRecs);
   if (e.idn.any) {
     const dt = e.idn.teks.join('; ');
@@ -927,6 +931,8 @@ function buildFakturRows(pay, rows, byPay) {
   return byPay ? out.filter(e => e.inPer) : out;
 }
 /* Tanda dicek hanya berlaku selama angka faktur / pembayaran / status masih sama seperti saat ditandai. Kalau data berubah → muncul lagi di "Perlu dicek". */
+function isNoBeda(e) { return e.flag !== 'dicek' && (!!e.noBeda || e.flag === 'nomor' || e.flagBase === 'nomor'); }
+function needCek(e) { return e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident' || isNoBeda(e); }
 function revSig(e) { return [Math.round(e.tot), Math.round(e.paid !== undefined ? e.paid : (e.um ? e.um.tot : 0)), e.flag || ''].join('|'); }
 function applyReview(e) {
   e.sig = revSig(e);
@@ -975,7 +981,8 @@ function computeList() {
   } else { list = buildFakturRows(pay, rows, byPay); list.forEach(e => { e.pay = pay; }); }
   if (stat === 'ADA') list = list.filter(e => !!e.um);
   else if (stat === 'BELUM') list = list.filter(e => e.flag === 'belum' || e.flag === 'laporan' || e.flag === 'tbelum');
-  else if (stat === 'CEK') list = list.filter(e => e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident');
+  else if (stat === 'CEK') list = list.filter(needCek);
+  else if (stat === 'NOMORUM') list = list.filter(isNoBeda);
   else if (stat === 'CICIL') list = list.filter(e => e.flag === 'cicil');
   else if (stat === 'PIUTANG') list = list.filter(e => ['belum', 'laporan', 'tbelum', 'cicil', 'nol'].indexOf(e.flag) >= 0);
   else if (stat === 'DICEKOK') list = list.filter(e => e.flag === 'dicek');
@@ -1030,7 +1037,7 @@ function render() {
   curList = list;
   const T = $('fPay').value === 'TEMPO', ALL = $('fPay').value === 'ALL';
   let nCsh = 0, nTmp = 0;
-  let sPJ = 0, sM = 0, sR = 0, sU = 0, sSisa = 0, nAda = 0, nBelum = 0, nCek = 0, nLunas = 0, nCicil = 0, nTB = 0, nDicek = 0, sSel = 0, nSel = 0, nSelHid = 0;
+  let sPJ = 0, sM = 0, sR = 0, sU = 0, sSisa = 0, nAda = 0, nBelum = 0, nCek = 0, nLunas = 0, nCicil = 0, nTB = 0, nDicek = 0, nNo = 0, sSel = 0, nSel = 0, nSelHid = 0;
   const P = piutangSum(list);
   let nTkB = 0, sTkB = 0;
   list.forEach(e => {
@@ -1038,7 +1045,8 @@ function render() {
     if (e.pay === 'TEMPO') nTmp++; else nCsh++;
     if (e.um) { nAda++; sM += e.um.mny || 0; sR += e.um.rpa || 0; sU += e.um.tot || 0; }
     if (e.flag === 'belum' || e.flag === 'laporan') nBelum++;
-    if (e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident') nCek++;
+    if (needCek(e)) nCek++;
+    if (isNoBeda(e)) nNo++;
     if (e.flag === 'dicek') nDicek++;
     { const d = realDiff(e); if (Math.abs(d) > 1) { sSel += d; nSel++; } }
     if (e.tokoBeda) { nTkB++; sTkB += e.tokoBeda.sum; }
@@ -1069,7 +1077,8 @@ function render() {
       if (curBy) note = 'Mode <b>menurut tanggal uang masuk</b>: yang tampil faktur cash yang masuk di UM / dropping pada periode terpilih (faktur boleh dari bulan lain). Faktur yang belum ada di UM tidak ditampilkan.';
     }
   }
-  if ((T || ALL) && cekUM && cekUM.moved && cekUM.moved.length) cs.push(C('Nomor UM salah ketik', N(cekUM.moved.length), 'warn', ' title="Dipindah otomatis ke faktur toko yang benar"'));
+  const nMv = ((T || ALL) && cekUM && cekUM.moved) ? cekUM.moved.length : 0;
+  if (cekUM && (nNo || nMv)) cs.push(C('Nomor UM salah ketik', N(nNo), 'warn', ' data-nomorum role="button" title="Nomor faktur di UM salah ketik (PJvsUM sudah mencocokkan otomatis lewat nama toko &amp; nominal, tapi nomor di UM perlu dikoreksi). Klik untuk menampilkan fakturnya."', N(nNo) + ' faktur' + (nMv > nNo ? ' · semua bulan: ' + N(nMv) : '')));
   if (nDicek) cs.push(C('Sudah dicek &amp; lunas', N(nDicek), 'ok'));
   if (nSel) cs.push(C('Selisih Total PJ − Terbayar', (sSel < 0 ? '−' : '') + R(Math.abs(sSel)), 'amb', ' data-selisih role="button" title="Klik untuk menampilkan faktur yang selisih"', N(nSel) + ' faktur'));
   if (nTkB) cs.push(C('Pembayaran dari toko beda', R(sTkB), 'warn', ' data-tokobeda role="button" title="Pembayaran Piutang di UM yang nama tokonya tidak mirip customer faktur. Hanya penanda, belum mengubah hitungan. Klik untuk menampilkan fakturnya."', N(nTkB) + ' faktur'));
@@ -1114,7 +1123,7 @@ function render() {
       '<td class="r f">' + fmt(e.tot) + '</td><td class="c' + (ib.sales ? ' cek' : '') + '">' + pe(e.sales) + '</td><td' + ((nb || ib.toko) ? ' class="cek"' : '') + '>' + (e.reviewed ? '✔ ' : (e.rv && e.rv.note ? '📝 ' : '')) + pe(e.cust) + '</td><td' + (ib.alamat ? ' class="cek"' : '') + '>' + pe(e.alamat) + '</td><td class="c od' + (odOf(e) !== '' && odOf(e) >= 15 ? ' odred' : '') + '">' + odOf(e) + '</td>' +
       '<td class="gap"></td>' +
       '<td class="c' + blank + '">' + tglC + '</td>' +
-      '<td class="c' + (e.flag === 'nomor' ? ' nomor' : blank) + '">' + noC + '</td>' +
+      '<td class="c' + (isNoBeda(e) ? ' nomor' : blank) + '">' + noC + '</td>' +
       '<td class="' + ((nb || ib.toko) ? 'cek' : (blank ? blank.trim() : '')) + '">' + (txt || tokoC) + '</td>' +
       '<td class="' + (ib.alamat ? 'cek' : (blank ? blank.trim() : '')) + '">' + alC + '</td>' +
       '<td class="r' + blank + '">' + mC + '</td><td class="r' + blank + '">' + rC + '</td>' +
@@ -1516,6 +1525,7 @@ $('info').addEventListener('click', e => {
     e.target.closest('[data-ket]').textContent = buka ? 'Tutup Ket' : 'Ket Lengkap';
     return;
   }
+  if (e.target.closest('[data-nomorum]')) { e.preventDefault(); $('fStat').value = 'NOMORUM'; refilter(); if (!curList.length) toast('Tidak ada di bulan/filter ini — pilih "Semua Bulan" untuk melihat semuanya'); return; }
   if (e.target.closest('[data-tokobeda]')) { e.preventDefault(); $('fStat').value = 'TOKOBEDA'; refilter(); return; }
   if (!e.target.closest('[data-selisih]')) return;
   e.preventDefault(); $('fStat').value = 'SELISIH'; refilter();
@@ -1621,7 +1631,7 @@ function buildSubWorkbook(ExcelJS, c) {
     if (!c.isTmp && !u && e.flag === 'belum') for (let ci = U0; ci <= N; ci++) row.getCell(ci).fill = fill('FFFFCDD2');
     if (!c.isTmp && !u && e.flag === 'laporan') for (let ci = U0; ci <= N; ci++) row.getCell(ci).fill = fill('FFEEEEEE');
     if (e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol') { row.getCell(6).fill = fill('FFFFF59D'); row.getCell(U0 + 2).fill = fill('FFFFF59D'); }
-    if (e.flag === 'nomor') row.getCell(U0 + 1).fill = fill('FFFFF59D');
+    if (isNoBeda(e)) row.getCell(U0 + 1).fill = fill('FFFFF59D');
     if (e.idn && e.idn.any && !e.reviewed) { if (e.idn.sales) row.getCell(5).fill = fill('FFFFF59D'); if (e.idn.toko) { row.getCell(6).fill = fill('FFFFF59D'); row.getCell(U0 + 2).fill = fill('FFFFF59D'); } if (e.idn.alamat) row.getCell(U0 + 3).fill = fill('FFFFF59D'); if (e.idn.alamat) row.getCell(7).fill = fill('FFFFF59D'); }
     if (e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol') row.getCell(iTot).fill = fill('FFFFCC80');
     if (c.isTmp && e.flag === 'cicil') for (let ci = 1; ci <= N; ci++) { if (ci === SP || (ci === NP && odOf(e) !== '' && odOf(e) >= 15)) continue; row.getCell(ci).fill = fill('FFE0E7FF'); }
@@ -1712,13 +1722,13 @@ function buildUMWorkbook(ExcelJS, c) {
       cell.border = { top: thin('FF999999'), bottom: thin('FF999999'), left: thin('FF999999'), right: thin('FF999999') };
       if (ci >= 6 && ci <= 8 || (c.isTmp && ci === iSt)) cell.numFmt = '#,##0';
     }
-    if (e.flag === 'nomor') row.getCell(3).fill = fill('FFFFF59D');
+    if (isNoBeda(e)) row.getCell(3).fill = fill('FFFFF59D');
     const warn = e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident' || (!c.isTmp && e.cashBeda);
     if (e.flag === 'dicek') { row.getCell(iKet).fill = fill('FFC8E6C9'); if (!c.isTmp) row.getCell(iSt).fill = fill('FFC8E6C9'); }
     else if (warn) { row.getCell(iKet).fill = fill('FFFFCC80'); row.getCell(iSt).fill = fill('FFFFCC80'); row.getCell(8).fill = fill('FFFFCC80'); }
     else if (c.isTmp && e.flag === 'cicil') row.getCell(iKet).fill = fill('FFE0E7FF');
     if (e.idn && e.idn.any && !e.reviewed && e.idn.toko) row.getCell(4).fill = fill('FFFFF59D');
-    if (warn || e.flag === 'nomor') row.getCell(iKet).font = { size: 10, bold: true };
+    if (warn || isNoBeda(e)) row.getCell(iKet).font = { size: 10, bold: true };
   });
   const tv = ['TOTAL', '', '', '', '', sM, sR, sU]; if (c.isTmp) tv.push(sS, '', ''); else tv.push('', '', '');
   const tr = ws.addRow(tv);
@@ -1791,7 +1801,7 @@ function buildUMWorkbook(ExcelJS, c) {
       if (sales) fl.push('Sales ' + sales);
       if ($('fStat').value !== 'ALL') fl.push($('fStat').selectedOptions[0].text);
       if (q) fl.push('Cari "' + q + '"');
-      const STAT_LBL = { ADA: 'ADA DI UANG MASUK', BELUM: 'BELUM ADA DI UANG MASUK', CEK: 'PERLU DI CEK', CICIL: 'TITIP / 2× TITIP', PIUTANG: 'SEMUA PIUTANG', DICEKOK: 'SUDAH DICEK & LUNAS', SELISIH: 'ADA SELISIH' };
+      const STAT_LBL = { ADA: 'ADA DI UANG MASUK', BELUM: 'BELUM ADA DI UANG MASUK', CEK: 'PERLU DI CEK', CICIL: 'TITIP / 2× TITIP', NOMORUM: 'NOMOR UM SALAH KETIK', PIUTANG: 'SEMUA PIUTANG', DICEKOK: 'SUDAH DICEK & LUNAS', SELISIH: 'ADA SELISIH' };
       const wb = buildUMWorkbook(window.ExcelJS, {
         name, list, isTmp: $('fPay').value === 'TEMPO', byPay: curBy, periode, statLabel: STAT_LBL[$('fStat').value] || '',
         filter: fl.length ? fl.join(', ') : 'Semua data', printed: new Date().toLocaleString('id-ID')
