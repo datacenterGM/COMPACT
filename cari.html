@@ -400,6 +400,19 @@
     }
   
     #bodyUM tr[data-fk] { cursor: pointer; }
+  
+    /* ===== Ukuran dipertipis seperti tab PJ / index (desktop saja; HP tetap besar supaya mudah ditekan) ===== */
+    @media (min-width: 701px) {
+      .search-bar { padding-bottom: 4px; margin-bottom: 4px; gap: 6px; }
+      .search-bar .field input[type="search"], .search-bar .field select { height: 22px; font-size: .74rem; padding: 0 8px; border-radius: 5px; }
+      .search-bar .btn-search, .search-bar .btn-reset { height: 22px; padding: 0 10px; font-size: .74rem; border-radius: 5px; }
+      .search-bar .msel.big .msel-btn { height: 22px; font-size: .74rem; padding: 0 8px; border-radius: 5px; line-height: 20px; }
+      .search-bar .msel.big .msel-pop { top: 26px; }
+      .search-bar .status-line { height: 22px; font-size: .72rem; }
+      .mfilter, .msel-btn { height: 22px; font-size: .74rem; border-radius: 5px; }
+      .msel-btn { line-height: 20px; }
+      .msel-pop { top: 26px; }
+    }
   </style>
   <script>
     (function () {
