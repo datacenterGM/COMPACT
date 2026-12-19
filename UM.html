@@ -3122,6 +3122,22 @@ function toggleMenu(e) {
         if (!d.rows.length) { toast('Tidak ada data pada tabel ini.', 'error'); return; }
         d.rec = new Map([[fakturMonth, g]]);
         d.scanCols = d.keys.filter(k => k >= fakturMonth);
+      } else {
+        // Semua tabel: kelompokkan per BULAN FAKTUR (sama seperti tampilan layar) dan sertakan kolom bulan
+        // mulai dari bulan faktur tertua, supaya titip bulan-bulan sebelumnya tidak hilang dari Excel
+        const rec = new Map();
+        d.rows = d.rows.map(r => ({ r, fm: cekFakturMonth(r) }))
+          .sort((a, b) => a.fm.key < b.fm.key ? -1 : a.fm.key > b.fm.key ? 1 : a.fm.day - b.fm.day || String(a.r.toko).localeCompare(String(b.r.toko)))
+          .map(({ r, fm }) => {
+            let g = rec.get(fm.key);
+            if (!g) { g = { n: 0, tag: 0, own: 0, sisa: 0, byM: {} }; rec.set(fm.key, g); }
+            g.n++; g.tag += Number(r.tagihan) || 0; g.own += r._ownPaid; g.sisa += r._sisa;
+            for (const m in r._susByMonth) g.byM[m] = (g.byM[m] || 0) + r._susByMonth[m];
+            return { ...r, _titipKey: r._monthKey, _monthKey: fm.key, _monthLabel: 'Faktur ' + CEK_BULAN[Number(fm.key.slice(5)) - 1] + ' ' + fm.key.slice(0, 4) };
+          });
+        d.rec = rec;
+        const firstFak = d.rows[0]._monthKey;
+        d.scanCols = d.keys.filter(k => k >= firstFak);
       }
 
       const now = new Date();
