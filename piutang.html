@@ -19,7 +19,7 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--
 .top .st small{display:inline}
 .top .st small+small:before{content:' · '}
 .bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
-@media(min-width:1001px){.bar{flex-wrap:nowrap;gap:6px}.bar .grow{flex:1 1 140px;min-width:110px}.bar .f select{min-width:0;max-width:none;width:100%}.bar .msbtn{min-width:0;width:112px}}
+@media(min-width:1001px){.bar{flex-wrap:nowrap;gap:6px}.bar .grow{flex:1 1 140px;min-width:110px}.bar .f select{min-width:0;max-width:none;width:100%}.bar .msbtn{min-width:0;width:130px}}
 .f{display:flex;flex-direction:column;gap:2px;font-size:.6rem;color:var(--mute);letter-spacing:.03em;min-width:0}
 .grow{flex:1 1 260px;min-width:200px}
 .inwrap{position:relative;display:block}
@@ -436,14 +436,22 @@ function fillSelects() {
   s.innerHTML = '<option value="">Semua Sales</option>' + arr.map(function (e) { return '<option value="' + pe(e[0]) + '">' + pe(e[1]) + '</option>'; }).join('');
   s.value = m.has(cs) ? cs : '';
   var ks = Array.from(new Set(S.recs.map(function (r) { return r.mk; }).filter(Boolean))).sort().reverse();
+  MONKS = ks;
+  if (!MON_INIT && ks.length) { MON = ks.slice(0, 6); MON_INIT = true; }   /* pertama kali dibuka: langsung tercentang 6 bulan terakhir */
   MON = MON.filter(function (k) { return ks.indexOf(k) >= 0; });
-  $('ptMon').innerHTML = '<label class="all"><input type="checkbox" data-all="1"> Semua Bulan</label>' +
+  $('ptMon').innerHTML = '<label class="all"><input type="checkbox" data-last6="1"> 6 Bulan Terakhir</label>' +
+    '<label><input type="checkbox" data-all="1"> Semua Bulan</label>' +
     ks.map(function (k) { return '<label><input type="checkbox" value="' + k + '"> ' + monLabel(k) + '</label>'; }).join('');
   syncMon();
 }
-var MON = [];
+var MON = [], MONKS = [], MON_INIT = false;
+function isLast6() {
+  var l = MONKS.slice(0, 6);
+  return MON.length > 0 && MON.length === l.length && MON.every(function (k) { return l.indexOf(k) >= 0; });
+}
 function monText() {
   if (!MON.length) return 'Semua Bulan';
+  if (isLast6()) return '6 Bulan Terakhir';
   var a = MON.slice().sort().reverse().map(monLabel);
   return a.length <= 2 ? a.join(', ') : a.length + ' bulan dipilih';
 }
@@ -451,6 +459,7 @@ function syncMon() {
   var cbs = $('ptMon').querySelectorAll('input[value]'), all = $('ptMon').querySelector('input[data-all]');
   Array.prototype.forEach.call(cbs, function (c) { c.checked = MON.indexOf(c.value) >= 0; });
   if (all) all.checked = !MON.length;
+  var l6 = $('ptMon').querySelector('input[data-last6]'); if (l6) l6.checked = isLast6();
   $('ptMonBtn').textContent = monText();
   $('ptMonBtn').title = MON.length ? MON.slice().sort().reverse().map(monLabel).join(', ') : '';
 }
@@ -714,12 +723,13 @@ var _t;
 $('ptQ').addEventListener('input', function () { clearTimeout(_t); _t = setTimeout(function () { lim = LIM; render(); }, 200); });
 $('ptQx').addEventListener('click', function () { $('ptQ').value = ''; lim = LIM; render(); $('ptQ').focus(); });
 ['ptSales', 'ptAge', 'ptKat', 'ptSt'].forEach(function (id) { $(id).addEventListener('change', function () { lim = LIM; render(); }); });
-$('ptReset').addEventListener('click', function () { ['ptQ', 'ptSales', 'ptAge', 'ptKat', 'ptSt'].forEach(function (id) { $(id).value = ''; }); MON = []; syncMon(); lim = LIM; render(); });
+$('ptReset').addEventListener('click', function () { ['ptQ', 'ptSales', 'ptAge', 'ptKat', 'ptSt'].forEach(function (id) { $(id).value = ''; }); MON = MONKS.slice(0, 6); syncMon(); lim = LIM; render(); });
 $('ptMonBtn').addEventListener('click', function (e) { e.stopPropagation(); $('ptMon').hidden = !$('ptMon').hidden; });
 $('ptMon').addEventListener('click', function (e) { e.stopPropagation(); });
 $('ptMon').addEventListener('change', function (e) {
   var t = e.target;
   if (t.getAttribute('data-all')) MON = [];
+  else if (t.getAttribute('data-last6')) MON = t.checked ? MONKS.slice(0, 6) : [];
   else {
     var k = t.value, i = MON.indexOf(k);
     if (t.checked && i < 0) MON.push(k); else if (!t.checked && i >= 0) MON.splice(i, 1);
