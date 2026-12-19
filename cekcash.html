@@ -36,7 +36,7 @@
 #tab-cekcash .cr-f input, #tab-cekcash .cr-f select {
       height: 34px; border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-in); color: var(--cr-text);
       font: inherit; font-size: .86rem; padding: 0 10px; outline: none; }
-#tab-cekcash .cr-inwrap input { width: 100%; box-sizing: border-box; padding-right: 30px; border-color: var(--cr-pri); box-shadow: 0 0 0 1px var(--cr-pri) inset; }
+#tab-cekcash .cr-inwrap input { width: 100%; box-sizing: border-box; padding-right: 30px; }
 #tab-cekcash .cr-f select { min-width: 150px; cursor: pointer; }
 #tab-cekcash .cr-f input[type="date"] { min-width: 140px; cursor: pointer; color-scheme: light; }
 :root[data-theme="dark"] #tab-cekcash .cr-f input[type="date"] { color-scheme: dark; }
@@ -296,6 +296,7 @@ body { padding: 0 !important; overflow: hidden; }
   #tab-cekcash .pt-am div { flex: 1 1 120px; }
 }
 #tab-cekcash .cr-info { border-top: 0; padding-top: 0; margin: 2px 2px 8px; }
+@media(min-width:769px){ #tab-cekcash .cr-bar .cr-grow { flex: 0 1 220px; min-width: 150px; } }
 </style>
 
 <div class="tab-content active" id="tab-cekcash">
@@ -321,7 +322,7 @@ body { padding: 0 !important; overflow: hidden; }
         <select id="ccSt"><option value="">Semua</option><option value="MASALAH">⚠ Belum cocok (semua)</option><option value="BELUM">Belum ada uang masuk</option><option value="TANPA">No faktur tidak ada di Penjualan</option><option value="KURANG">Kurang</option><option value="LEBIH">Lebih</option><option value="CEK">Perlu dicek (data beda)</option><option value="COCOK">Cocok</option><option value="DICEK">✔ Sudah dicek &amp; lunas (PJvsUM)</option></select>
       </label>
       <button type="button" class="cr-btn" id="ccReset">✕ Reset</button>
-      <button type="button" class="cr-btn" id="ccXls">⬇ Excel</button>
+      <button type="button" class="cr-btn" id="ccXls" title="Simpan ke Excel" aria-label="Simpan ke Excel">⬇</button>
     </div>
     <section class="cr-card">
       <div class="cr-hd"><h3><i class="g"></i><span id="ccTitle">CEK PENJUALAN CASH vs UANG MASUK</span></h3><span class="cr-cnt" id="ccCnt"></span></div>
@@ -911,7 +912,7 @@ async function ccLoadAll() {
   function pad2(n) { return String(n).padStart(2, '0'); }
   async function exportXls() {
     if (!view.length) { pbToast('Tidak ada data untuk disimpan'); return; }
-    var btn = $('ccXls'), oldTxt = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
+    var btn = $('ccXls'), oldTxt = btn.textContent; btn.disabled = true; btn.textContent = '⏳'; btn.title = 'Menyiapkan file Excel…';
     try {
       await loadExcelJS();
       var ExcelJS = window.ExcelJS, wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Cek Cash');
@@ -996,7 +997,7 @@ async function ccLoadAll() {
       var a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
     } catch (e) { console.error(e); pbToast('Gagal membuat Excel: ' + (e.message || e)); }
-    finally { btn.disabled = false; btn.textContent = oldTxt; }
+    finally { btn.disabled = false; btn.textContent = oldTxt; btn.title = 'Simpan ke Excel'; }
   }
 
   /* klik kartu = buka tabel status itu; klik lagi (atau Faktur Cash) = semua */
