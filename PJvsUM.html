@@ -1122,7 +1122,7 @@ function render() {
     if (e.pay === 'TEMPO') {
       const sc = (e.flag === 'cicil' || e.flag === 'nol') ? (e.flag === 'nol' ? ' beda' : ' cicil') : (e.flag === 'tbelum' ? ' tbelum' : '');
       const kc = e.flag === 'cicil' ? 'cicil' : ((e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident') ? 'beda' : (e.flag === 'tbelum' ? 'tbelum' : (e.flag === 'nomor' ? 'nomor' : (e.flag === 'dicek' ? 'dicek' : ''))));
-      h += '<td class="r b' + sc + '">' + (e.sisa >= 1 ? fmt(e.sisa) : '') + '</td>' +
+      h += '<td class="r b' + sc + '">' + (e.sisa >= 1 ? (ALL ? 'Kurang ' : '') + fmt(e.sisa) : '') + '</td>' +
         '<td class="' + kc + '" title="' + pe(e.detail || '') + '">' + pe(selTxt(e) + (e.ket || '') + (e.tokoBeda ? ' ⚠ ada pembayaran dari toko lain' : '')) + '</td>';
     } else {
       const sCls = e.cashBeda && !e.reviewed ? ' class="beda"' : '';
