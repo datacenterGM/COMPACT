@@ -16,7 +16,7 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--
 .st b{display:block;font-size:.8rem;font-weight:700;color:var(--text)}
 .st small{display:block;font-size:.66rem;color:var(--mute)}
 /* di bar atas (Ringkasan disembunyikan): keterangan satu baris, dipisah titik */
-.top .st{margin-right:auto}
+.top #btnRefresh{margin-left:auto}
 .top .st small{display:inline}
 .top .st small+small:before{content:' · '}
 .bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
@@ -204,7 +204,6 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 </head>
 <body>
 <div class="top">
-  <div class="st" id="stat"><b>Memuat data…</b></div>
   <button class="btn" id="btnRefresh" title="Minta PJvsUM menghitung ulang dari data PJ & UM terbaru">⟳ Muat ulang data</button>
   <button class="btn" id="btnDashToggle" title="Tampilkan / sembunyikan ringkasan">📊 Ringkasan</button>
   <button class="btn" id="btnTheme" title="Terang / gelap">🌓</button>
@@ -220,6 +219,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
     <div class="kpi red"><div class="kl">Piutang Kritis · OD ≥ 30 hari</div><div class="kv">—</div><div class="ks">Prioritas penagihan</div></div>
     <div class="kpi teal"><div class="kl">Data Lunas</div><div class="kv">—</div><div class="ks">Sudah dibayar penuh</div></div>
   </div>
+  <div class="st" id="stat"><b>Memuat data…</b></div>
   </div>
 </section>
 <div class="bar">
@@ -264,8 +264,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   var show = false; // default tersembunyi; tampil hanya setelah tombol Ringkasan diklik
   var stat = document.getElementById('stat'), topBar = document.querySelector('.top'), row = document.getElementById('kpiRow');
   function apply() {
-    /* kartu keterangan data: satu baris dengan kartu ringkasan bila tampil, kembali ke bar atas bila disembunyikan */
-    if (stat && topBar && row) { if (show) row.appendChild(stat); else topBar.insertBefore(stat, topBar.firstChild); }
+    /* kartu keterangan data ikut tampil/sembunyi bersama kartu ringkasan (ada di dalam .dash) */
     dash.classList.toggle('is-hidden', !show);
     dash.hidden = !show;
     btn.classList.toggle('active', show);
