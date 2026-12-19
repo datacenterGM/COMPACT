@@ -1564,7 +1564,7 @@ function renderCheck() {
     '<div class="cv-k" style="--kc:#3b82f6"><span>FAKTUR DI DATA PENJUALAN</span><b>' + N(d.nFaktur) + '</b><small>' + 'dari ' + N(d.nRows) + ' baris, ' + N(files.length) + ' file' + '</small></div>' +
     '<div class="cv-k" style="--kc:#2e7d32"><span>FAKTUR DI PJvsUM</span><b>' + N(tot) + '</b><small>' + 'Cash ' + N(d.usedCash) + ' · Tempo ' + N(d.usedTempo) + (tidakIkut ? '<br>= ' + N(d.nFaktur) + ' − ' + N(tidakIkut) + ' faktur dibatalkan / Rp 0 / lainnya' : '') + '</small></div>' +
     '<div class="cv-k" style="--kc:#8b5cf6"><span>FAKTUR DI DATA UM</span><b>' + (d.um ? N(d.um.fakUM) : '-') + '</b><small>' + (d.um ? N(d.um.nRec) + ' baris pembayaran' : 'UM belum terbaca') + '</small></div>' +
-    '<div class="cv-k" style="--kc:#d97706"><span>FAKTUR UM DI PJvsUM</span><b>' + (d.um ? N(d.um.fakOk) : '-') + '</b><small>' + (d.um ? (d.um.fakNone ? '= ' + N(d.um.fakUM) + ' − ' + N(d.um.fakNone) + ' faktur UM tanpa pasangan di PJ (' + N(d.um.orph.length) + ' pembayaran)' : 'semua faktur UM punya pasangan') : '') + '</small></div>' +
+    '<div class="cv-k" style="--kc:#d97706"><span>FAKTUR UM DI PJvsUM</span><b>' + (d.um ? N(d.um.fakOk) : '-') + '</b><small>' + (d.um ? (d.um.fakNone ? '= ' + N(d.um.fakUM) + ' − ' + N(d.um.fakNone) + ' faktur UM tidak ketemu di data PJ' : 'semua faktur UM punya pasangan') : '') + '</small></div>' +
     '</div>';
 
   // --- alur faktur ---
@@ -1614,6 +1614,12 @@ function renderCheck() {
   else {
     const u = d.um, nn = u.orph.length, dif = Math.abs(u.rawSum - u.entSum);
     h += '<div class="sub">Pembayaran dari laporan UM harus bisa dipasangkan ke faktur. Laporan terakhir: ' + cekFmtIso(u.last) + '.</div>';
+    const cocokF = u.fakUM === u.fakOk + u.fakNone;
+    h += '<table class="cv-t"><tbody>' +
+      '<tr><td>Faktur di data UM</td><td class="r"><b style="font-weight:600">' + N(u.fakUM) + '</b></td><td></td></tr>' +
+      '<tr><td>Faktur UM yang ketemu di PJvsUM</td><td class="r"><b style="font-weight:600">' + N(u.fakOk) + '</b></td><td><span class="cv-pill">Ketemu</span></td></tr>' +
+      '<tr><td>Faktur UM yang TIDAK ketemu di data PJ</td><td class="r"><b style="font-weight:600">' + N(u.fakNone) + '</b></td><td>' + (u.fakNone ? '<span class="cv-pill warn">Perlu dilihat</span>' : '<span class="cv-pill">Aman</span>') + '</td></tr>' +
+      '<tr class="tot"><td>Cek: ' + N(u.fakOk) + ' + ' + N(u.fakNone) + ' = ' + N(u.fakOk + u.fakNone) + '</td><td class="r"></td><td>' + (cocokF ? '<span class="cv-pill">Sama dengan faktur di data UM</span>' : '<span class="cv-pill warn">Selisih ' + N(u.fakUM - u.fakOk - u.fakNone) + '</span>') + '</td></tr></tbody></table>';
     h += '<table class="cv-t"><thead><tr><th>Jenis</th><th class="r">Jumlah</th><th class="r">Nominal</th><th></th></tr></thead><tbody>';
     h += '<tr><td>Dibayarkan ke faktur Tempo</td><td class="r">' + N(u.g.tempo[0]) + '</td><td class="r">' + R(u.g.tempo[1]) + '</td><td></td></tr>';
     h += '<tr><td>Dibayarkan ke faktur Cash</td><td class="r">' + N(u.g.cash[0]) + '</td><td class="r">' + R(u.g.cash[1]) + '</td><td></td></tr>';
@@ -1628,10 +1634,10 @@ function renderCheck() {
         : /tidak cocok/i.test(w) ? ['warn', 'Nomor faktur ada di PJ, tetapi nama toko / nominal / sisa tagihan berbeda. Perlu dicek manual: bisa salah ketik atau nominal berbeda.']
         : /tidak ada di data PJ/i.test(w) ? ['info', 'Nomor tidak ditemukan di semua file penjualan. Biasanya pembayaran untuk faktur lama sebelum file penjualan pertama, atau nomor salah ketik di UM.'] : ['info', ''];
       h += '<h4 style="margin-top:.9rem">Kenapa ' + N(u.fakNone) + ' faktur UM tidak punya pasangan?</h4>';
-      h += '<div style="overflow-x:auto"><table class="cv-t"><thead><tr><th>Sebab</th><th class="r">Faktur</th><th class="r">Pembayaran</th><th class="r">Nominal</th></tr></thead><tbody>';
-      gs.forEach(g => { const t = tip(g.w); h += '<tr><td><span class="cv-pill ' + t[0] + '">' + pe(g.w) + '</span>' + (t[1] ? '<div class="m" style="margin-top:.2rem">' + t[1] + '</div>' : '') + '</td><td class="r">' + N(g.fak.size) + '</td><td class="r">' + N(g.n) + '</td><td class="r">' + R(g.sum) + '</td></tr>'; });
-      h += '<tr class="tot"><td>Total</td><td class="r">' + N(u.fakNone) + '</td><td class="r">' + N(nn) + '</td><td class="r">' + R(u.g.none[1]) + '</td></tr></tbody></table></div>';
-      h += '<h4 style="margin-top:.9rem">Daftar lengkap (' + N(nn) + ' pembayaran, terbesar di atas)</h4>';
+      h += '<div style="overflow-x:auto"><table class="cv-t"><thead><tr><th>Sebab</th><th class="r">Faktur</th><th class="r">Nominal</th></tr></thead><tbody>';
+      gs.forEach(g => { const t = tip(g.w); h += '<tr><td><span class="cv-pill ' + t[0] + '">' + pe(g.w) + '</span>' + (t[1] ? '<div class="m" style="margin-top:.2rem">' + t[1] + '</div>' : '') + '</td><td class="r">' + N(g.fak.size) + '</td><td class="r">' + R(g.sum) + '</td></tr>'; });
+      h += '<tr class="tot"><td>Total</td><td class="r">' + N(u.fakNone) + '</td><td class="r">' + R(u.g.none[1]) + '</td></tr></tbody></table></div>';
+      h += '<h4 style="margin-top:.9rem">Daftar lengkap: ' + N(u.fakNone) + ' faktur (tampil ' + N(nn) + ' baris, terbesar di atas)</h4>';
       h += '<div class="cv-note">' + N(nn) + ' pembayaran ini berasal dari ' + N(u.fakNone) + ' faktur. Angkanya beda karena satu faktur bisa dibayar lebih dari sekali (cicilan / titip), jadi satu faktur muncul di beberapa baris.</div>';
       h += '<div class="cv-chips" id="cvChips"><button type="button" class="cv-chip on" data-w="*">Semua (' + N(nn) + ')</button>' + gs.map((g, i) => '<button type="button" class="cv-chip" data-w="' + i + '">' + pe(g.w) + ' (' + N(g.n) + ')</button>').join('') + '</div>';
       h += '<div class="cv-scroll"><table class="cv-t"><thead><tr><th>Tgl</th><th>No. di UM</th><th>Toko</th><th class="r">Bayar</th><th>Sebab</th></tr></thead><tbody id="cvOrph">';
