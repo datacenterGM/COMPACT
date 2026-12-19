@@ -58,6 +58,11 @@
     cursor:pointer; white-space:nowrap; transition:background .15s, border-color .15s;
   }
   .tab:hover { border-color:var(--accent); background:var(--card2); }
+  /* tab & menu berupa link (<a href="#...">) supaya bisa klik kanan → Buka di tab baru */
+  a.tab, a.mi { text-decoration:none; box-sizing:border-box; }
+  a.tab { display:inline-flex; align-items:center; justify-content:center; }
+  a.tab:visited { color:var(--text); } a.tab.active:visited { color:#fff; }
+  a.mi:visited { color:var(--text); } a.mi.active:visited { color:#fff; }
   .tab.active { background:var(--accent); border-color:var(--accent); color:#fff; }
   .tab.busy::after { content:' …'; opacity:.7; }
   .spacer { flex:1; }
@@ -165,23 +170,23 @@
 </head>
 <body>
   <nav class="tabbar" id="tabbar">
-    <button class="tab" data-tab="cari">🔍 CARI</button>
-    <button class="tab" data-tab="pj">PJ</button>
-    <button class="tab" data-tab="um">UM</button>
-    <button class="tab" data-tab="titip">🤝 TITIP</button>
-    <button class="tab" data-tab="piutang">💳 PIUTANG ( AR )</button>
-    <button class="tab" data-tab="cekcash">💵 CEK CASH</button>
+    <a class="tab" data-tab="cari" href="#cari">🔍 CARI</a>
+    <a class="tab" data-tab="pj" href="#pj">PJ</a>
+    <a class="tab" data-tab="um" href="#um">UM</a>
+    <a class="tab" data-tab="titip" href="#titip">🤝 TITIP</a>
+    <a class="tab" data-tab="piutang" href="#piutang">💳 PIUTANG ( AR )</a>
+    <a class="tab" data-tab="cekcash" href="#cekcash">💵 CEK CASH</a>
     <span class="spacer"></span>
     <button class="menu-btn" id="menuBtn" title="Menu lainnya" aria-haspopup="true" aria-expanded="false">⚙</button>
     <button class="theme" id="themeBtn" title="Mode gelap / terang">🌙</button>
   </nav>
   <div class="menu" id="menu" role="menu" hidden>
     <div class="menu-h">Menu lainnya</div>
-    <button class="mi" data-tab="cekcek" role="menuitem"><b>CEKCEK</b><small>Pemeriksaan Penjualan &amp; Uang Masuk</small></button>
-    <button class="mi" data-tab="cross" role="menuitem"><b>✅ CROSSCHECK</b><small>Cocokkan total Uang Masuk (UM) dengan PJvsUM</small></button>
-    <button class="mi" data-tab="ar" role="menuitem"><b>AR</b><small>Account Receivable (piutang)</small></button>
-    <button class="mi" data-tab="harga" role="menuitem"><b>💲 DATA HARGA SISTER</b><small>Cek harga beli &amp; margin dari data Sister</small></button>
-    <button class="mi mi-quiet" data-tab="pjum" role="menuitem"><b>PJvsUM</b></button>
+    <a class="mi" data-tab="cekcek" href="#cekcek" role="menuitem"><b>CEKCEK</b><small>Pemeriksaan Penjualan &amp; Uang Masuk</small></a>
+    <a class="mi" data-tab="cross" href="#cross" role="menuitem"><b>✅ CROSSCHECK</b><small>Cocokkan total Uang Masuk (UM) dengan PJvsUM</small></a>
+    <a class="mi" data-tab="ar" href="#ar" role="menuitem"><b>AR</b><small>Account Receivable (piutang)</small></a>
+    <a class="mi" data-tab="harga" href="#harga" role="menuitem"><b>💲 DATA HARGA SISTER</b><small>Cek harga beli &amp; margin dari data Sister</small></a>
+    <a class="mi mi-quiet" data-tab="pjum" href="#pjum" role="menuitem"><b>PJvsUM</b></a>
   </div>
   <div class="stage" id="stage"></div>
 
@@ -304,7 +309,9 @@
   }
 
   document.getElementById('tabbar').addEventListener('click', function (e) {
-    var b = e.target.closest('.tab'); if (b) show(b.dataset.tab);
+    var b = e.target.closest('.tab'); if (!b) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return;   // buka di tab baru: biarkan browser
+    e.preventDefault(); show(b.dataset.tab);
   });
 
   /* ===== menu gerigi: tab yang jarang dipakai ===== */
@@ -317,7 +324,8 @@
   menuBtn.addEventListener('click', function (e) { e.stopPropagation(); if (menu.hidden) openMenu(); else closeMenu(); });
   menu.addEventListener('click', function (e) {
     var b = e.target.closest('.mi'); if (!b) return;
-    closeMenu(); show(b.dataset.tab);
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return;   // buka di tab baru: biarkan browser
+    e.preventDefault(); closeMenu(); show(b.dataset.tab);
   });
   document.addEventListener('click', function (e) { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
