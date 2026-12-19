@@ -295,10 +295,12 @@ body { padding: 0 !important; overflow: hidden; }
   #tab-cekcash .pt-kv { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px 12px; }
   #tab-cekcash .pt-am div { flex: 1 1 120px; }
 }
+#tab-cekcash .cr-info { border-top: 0; padding-top: 0; margin: 2px 2px 8px; }
 </style>
 
 <div class="tab-content active" id="tab-cekcash">
   <div class="cr-wrap">
+    <div class="cr-info" id="ccSum"></div>
     <div class="cr-bar">
       <label class="cr-f cr-grow">CARI CUSTOMER / KODE / SALES / FAKTUR
         <span class="cr-inwrap"><input type="text" id="ccQ" autocomplete="off" placeholder="Ketik untuk menyaring faktur Cash"><button type="button" id="ccQx" title="Hapus kata kunci">✕</button></span>
@@ -321,7 +323,6 @@ body { padding: 0 !important; overflow: hidden; }
       <button type="button" class="cr-btn" id="ccReset">✕ Reset</button>
       <button type="button" class="cr-btn" id="ccXls">⬇ Excel</button>
     </div>
-    <div class="cr-info" id="ccSum"></div>
     <section class="cr-card">
       <div class="cr-hd"><h3><i class="g"></i><span id="ccTitle">CEK PENJUALAN CASH vs UANG MASUK</span></h3><span class="cr-cnt" id="ccCnt"></span></div>
       <div class="cr-scroll" id="ccBody"></div>
