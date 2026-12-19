@@ -843,6 +843,8 @@ function tempoPay(e, um, m1, m2, byPay) {
     if (e.flag === 'ok' || e.flag === 'nomor') { e.flagBase = e.flag; e.flag = 'ident'; e.ket = 'NOMINAL COCOK TAPI DATA BEDA — ' + dt + (e.flagBase === 'nomor' ? ' (nomor faktur di UM juga beda ketik)' : ''); }
     else if (e.ket) e.ket += ' ⚠ ' + dt;
   }
+  /* Aturan tampilan: COCOK = tanpa selisih apa pun. Selisih APA PUN (nominal, titip, kelebihan, nomor beda ketik, data toko/alamat/sales) → keterangan diawali "BEDA" */
+  if (e.ket && ['nol', 'cicil', 'lebih', 'nomor', 'ident'].indexOf(e.flag) >= 0 && !/^BEDA\b/.test(e.ket)) e.ket = 'BEDA ' + e.ket;
 }
 
 /* Pembayaran Piutang di UM untuk faktur e. Satu nomor faktur bisa tertulis untuk 2 toko berbeda di UM (salah ketik / terpakai toko lain):
