@@ -1552,7 +1552,7 @@ function renderCheck() {
   const files = d.files, fUnused = files.filter(f => f.full > f.n), maxTk = d.maxTk ? cekFmtIso(d.maxTk) : '-';
   const tidakIkut = d.cat.batal[0] + d.cat.nol[0] + d.cat.lain[0];
   let h = '<div class="cv">';
-  h += '<div class="cv-top"><h2>🔎 Cek Kelengkapan Data Penjualan</h2><span><button type="button" class="btn btn-g" id="cvRe">↻ Cek ulang</button> <button type="button" class="btn btn-g" id="cvBack">← Ke Daftar Faktur</button></span></div>';
+  h += '<div class="cv-top"><h2>🔎 Cek Kelengkapan Data Penjualan</h2><span><button type="button" class="btn btn-x" id="cvXls">📥 Simpan Excel</button> <button type="button" class="btn btn-g" id="cvRe">↻ Cek ulang</button> <button type="button" class="btn btn-g" id="cvBack">← Ke Daftar Faktur</button></span></div>';
 
   // --- kesimpulan ---
   const vt = { ok: ['✓', 'Semua data penjualan sudah masuk ke PJvsUM'], warn: ['⚠', 'Ada ' + iss.length + ' hal yang perlu dicek'], bad: ['✕', 'Ada faktur yang tidak tampil di PJvsUM'] }[lvl];
@@ -1657,7 +1657,7 @@ function renderCheck() {
         tblBulan('Dibayar bulan apa (tanggal di laporan UM)', grp(x => String(x.tgl || '').slice(0, 7))) + '</div>';
       if (polaOK) h += '<div class="cv-note" style="margin-top:.3rem">Bulan faktur diambil dari digit ke-7 sampai 10 nomor faktur (contoh 0110032606…: 26 = tahun, 06 = Juni). Pola ini sudah dicocokkan dengan ' + N(allN) + ' faktur di data PJ dan cocok pada ' + Math.round(100 * okN / allN) + '%.</div>';
       h += '<h4 style="margin-top:.9rem">Daftar lengkap: ' + N(u.fakNone) + ' faktur (tampil ' + N(nn) + ' baris, terbesar di atas)</h4>';
-      h += '<div class="cv-note">' + N(nn) + ' pembayaran ini berasal dari ' + N(u.fakNone) + ' faktur. Angkanya beda karena satu faktur bisa dibayar lebih dari sekali (cicilan / titip), jadi satu faktur muncul di beberapa baris.</div>';
+      h += '<div class="cv-note">' + N(nn) + ' baris di bawah ini berasal dari ' + N(u.fakNone) + ' faktur. Baris lebih banyak karena satu faktur bisa dibayar lebih dari sekali (cicilan / titip).</div>';
       h += '<div class="cv-chips" id="cvChips"><button type="button" class="cv-chip on" data-w="*">Semua (' + N(nn) + ')</button>' + gs.map((g, i) => '<button type="button" class="cv-chip" data-w="' + i + '">' + pe(g.w) + ' (' + N(g.n) + ')</button>').join('') + '</div>';
       h += '<div class="cv-scroll"><table class="cv-t"><thead><tr><th>Tgl bayar</th><th>No. di UM</th><th>Bulan faktur</th><th>Toko</th><th class="r">Bayar</th><th>Sebab</th></tr></thead><tbody id="cvOrph">';
       u.orph.forEach(x => { const w = x.why || 'Tidak diketahui'; h += '<tr data-w="' + gs.findIndex(g => g.w === w) + '"><td>' + pe(cekFmtIso(x.tgl)) + '</td><td>' + pe(x.no) + '</td><td>' + (polaOK && bulanF(x.no) ? bl(bulanF(x.no)) : '-') + '</td><td>' + pe(x.toko) + '</td><td class="r">' + N(x.bayar) + '</td><td class="m">' + pe(w) + '</td></tr>'; });
@@ -1670,6 +1670,7 @@ function renderCheck() {
   h += '</div>';
   box.innerHTML = h;
   $('cvRe').addEventListener('click', renderCheck);
+  $('cvXls').addEventListener('click', exportCheckXlsx);
   $('cvBack').addEventListener('click', () => setView('pj'));
   const goL = box.querySelector('[data-go="last"]');
   if (goL) goL.addEventListener('click', e => {
@@ -1688,6 +1689,109 @@ function renderCheck() {
   const dot = $('vtDot'); if (dot) dot.className = 'dot ' + lvl;
 }
 $('chkBtn').addEventListener('click', () => setView('chk'));
+
+/* ===== Simpan hasil Cek Kelengkapan ke Excel ===== */
+let _xlLoad = null;
+function loadExcelJS2() {
+  return window.ExcelJS ? Promise.resolve() : (_xlLoad = _xlLoad || new Promise((ok, no) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
+    sc.onload = ok; sc.onerror = () => { _xlLoad = null; no(new Error('Library Excel gagal dimuat. Cek koneksi internet.')); };
+    document.head.appendChild(sc);
+  }));
+}
+async function exportCheckXlsx() {
+  if (!loaded) return;
+  const btn = $('cvXls'), old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
+  try {
+    await loadExcelJS2();
+    const d = dataCheck(), u = d.um, tot = d.usedCash + d.usedTempo;
+    const wb = new window.ExcelJS.Workbook();
+    const HF = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E8C' } };
+    const head = (ws, n) => { const r = ws.getRow(n); r.font = { bold: true, color: { argb: 'FFFFFFFF' } }; r.fill = HF; r.alignment = { vertical: 'middle', wrapText: true }; };
+    const maxTk = d.maxTk ? cekFmtIso(d.maxTk) : '-';
+    const bulanF = no => { const f = String(no || '').replace(/\s/g, ''); if (!/^\d{15}$/.test(f)) return ''; const m = +f.slice(8, 10); return (m >= 1 && m <= 12) ? '20' + f.slice(6, 8) + '-' + f.slice(8, 10) : ''; };
+    let okN = 0, allN = 0;
+    allData.forEach(r => { const f = fkey(r); if (/^\d{15}$/.test(f)) { allN++; const mk = monthKey(r.Tanggal); if (mk && mk === '20' + f.slice(6, 8) + '-' + f.slice(8, 10)) okN++; } });
+    const polaOK = allN >= 50 && okN / allN >= 0.95;
+    const bl = k => !k ? 'Tidak terbaca' : BLN[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4);
+
+    // 1. Ringkasan
+    const ws1 = wb.addWorksheet('Ringkasan');
+    ws1.columns = [{ width: 52 }, { width: 14 }, { width: 20 }, { width: 70 }];
+    ws1.addRow(['CEK KELENGKAPAN DATA PENJUALAN — PJvsUM']).font = { bold: true, size: 13 };
+    ws1.addRow(['Dicetak ' + new Date().toLocaleString('id-ID') + ' · faktur terakhir tanggal ' + maxTk]);
+    ws1.addRow([]);
+    const sec = (t) => { const r = ws1.addRow([t, 'Jumlah', 'Nominal (Rp)', 'Keterangan']); head(ws1, r.number); };
+    const row = (a, b, c, e) => { const r = ws1.addRow([a, b, c === undefined ? '' : c, e || '']); r.getCell(2).numFmt = '#,##0'; r.getCell(3).numFmt = '#,##0'; r.getCell(2).alignment = { horizontal: 'right' }; return r; };
+    sec('A. DATA PENJUALAN (dari PJ)');
+    row('Baris dibaca dari ' + d.files.length + ' file', d.nRows);
+    row('Faktur unik di data penjualan', d.nFaktur);
+    row('  Faktur Cash', d.cat.cash[0], Math.round(d.cat.cash[1]), 'Tampil di PJvsUM');
+    row('  Faktur Tempo', d.cat.tempo[0], Math.round(d.cat.tempo[1]), 'Tampil di PJvsUM');
+    if (d.cat.campur[0]) row('  Faktur campur Cash & Tempo', d.cat.campur[0], Math.round(d.cat.campur[1]), 'Muncul di 2 daftar');
+    row('  Dibatalkan di PJ', d.cat.batal[0], Math.round(d.cat.batal[1]), 'Sengaja tidak ikut');
+    row('  Total faktur Rp 0 (retur / koreksi penuh)', d.cat.nol[0], Math.round(d.cat.nol[1]), 'Sengaja tidak ikut');
+    row('  Pembayaran bukan Cash / Tempo', d.cat.lain[0], Math.round(d.cat.lain[1]), Object.keys(d.lainNama).map(n => n + ' (' + d.lainNama[n] + ')').join(', '));
+    row('FAKTUR YANG TAMPIL DI PJvsUM', tot, '', 'Cash ' + d.usedCash + ' + Tempo ' + d.usedTempo + ' · hitungan data mentah ' + d.expect + (tot === d.expect ? ' → COCOK' : ' → SELISIH ' + (tot - d.expect))).font = { bold: true };
+    row('Baris tanpa No. Faktur', d.noFk.n, Math.round(d.noFk.sum));
+    row('Baris dengan tanggal tidak terbaca', d.noDate);
+    ws1.addRow([]);
+    sec('B. DATA UANG MASUK (dari UM)');
+    if (!u) ws1.addRow(['Data Uang Masuk belum terbaca.']);
+    else {
+      row('Faktur di data UM', u.fakUM, '', u.nRec + ' baris uang masuk');
+      row('Faktur UM yang ketemu di PJvsUM', u.fakOk);
+      row('Faktur UM yang TIDAK ketemu di data PJ', u.fakNone, Math.round(u.g.none[1]), 'Lihat sheet "UM tanpa pasangan"');
+      row('Cek: ketemu + tidak ketemu', u.fakOk + u.fakNone, '', u.fakOk + u.fakNone === u.fakUM ? 'Sama dengan faktur di data UM' : 'SELISIH ' + (u.fakUM - u.fakOk - u.fakNone));
+    }
+
+    // 2. File Excel
+    const ws2 = wb.addWorksheet('File Excel');
+    ws2.columns = [{ width: 34 }, { width: 16 }, { width: 18 }, { width: 18 }];
+    ws2.addRow(['File', 'Baris dipakai', 'Baris di file', 'Baris dilewati']); head(ws2, 1);
+    d.files.forEach(f => { const r = ws2.addRow([f.name, f.n, f.full, f.full - f.n]); [2, 3, 4].forEach(c => r.getCell(c).numFmt = '#,##0'); });
+    const rt = ws2.addRow(['Total', d.files.reduce((a, f) => a + f.n, 0), d.files.reduce((a, f) => a + f.full, 0), d.files.reduce((a, f) => a + f.full - f.n, 0)]); rt.font = { bold: true };
+    ws2.addRow([]); ws2.addRow(['Baris dilewati biasanya karena faktur kembar antar file (file saling tumpang tindih), atau file / bulan dimatikan di PJ.html.']);
+
+    // 3. UM tanpa pasangan
+    if (u) {
+      const ws3 = wb.addWorksheet('UM tanpa pasangan');
+      ws3.columns = [{ width: 12 }, { width: 20 }, { width: 16 }, { width: 30 }, { width: 16 }, { width: 52 }];
+      ws3.addRow(['Tgl bayar', 'No. di UM', 'Bulan faktur', 'Toko', 'Bayar (Rp)', 'Sebab']); head(ws3, 1);
+      u.orph.forEach(x => { const r = ws3.addRow([cekFmtIso(x.tgl), String(x.no || ''), polaOK ? bl(bulanF(x.no)) : '', x.toko || '', Math.round(x.bayar), x.why || '']); r.getCell(5).numFmt = '#,##0'; });
+      ws3.views = [{ state: 'frozen', ySplit: 1 }]; ws3.autoFilter = { from: 'A1', to: 'F1' };
+
+      // 4. per bulan
+      const ws4 = wb.addWorksheet('UM per bulan');
+      ws4.columns = [{ width: 24 }, { width: 12 }, { width: 20 }, { width: 4 }, { width: 24 }, { width: 12 }, { width: 20 }];
+      const grp = fn => { const M = new Map(); u.orph.forEach(x => { const k = fn(x) || ''; let o = M.get(k); if (!o) M.set(k, o = { fak: new Set(), sum: 0 }); o.fak.add(x.no); o.sum += x.bayar; }); return [...M.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1); };
+      const gf = polaOK ? grp(x => bulanF(x.no)) : [], gb = grp(x => String(x.tgl || '').slice(0, 7));
+      ws4.addRow(['Faktur bulan apa', 'Faktur', 'Nominal (Rp)', '', 'Dibayar bulan apa', 'Faktur', 'Nominal (Rp)']); head(ws4, 1);
+      for (let i = 0; i < Math.max(gf.length, gb.length); i++) {
+        const a = gf[i], b = gb[i];
+        const r = ws4.addRow([a ? bl(a[0]) : '', a ? a[1].fak.size : '', a ? Math.round(a[1].sum) : '', '', b ? bl(b[0]) : '', b ? b[1].fak.size : '', b ? Math.round(b[1].sum) : '']);
+        [3, 7].forEach(c => r.getCell(c).numFmt = '#,##0');
+      }
+      if (!polaOK) ws4.addRow(['Bulan faktur tidak bisa dibaca dari nomor faktur dengan yakin.']);
+    }
+
+    // 5. faktur dibatalkan
+    const ws5 = wb.addWorksheet('Faktur dibatalkan');
+    ws5.columns = [{ width: 22 }, { width: 12 }, { width: 34 }, { width: 16 }];
+    ws5.addRow(['No. Faktur', 'Tanggal', 'Customer', 'Total (Rp)']); head(ws5, 1);
+    const seen = new Set();
+    allData.forEach(r => { const k = fkey(r); if (!k || seen.has(k) || !batalMap[k]) return; seen.add(k); const rr = ws5.addRow([r['No. Faktur'] || k, cekFmtIso(dateKey(r.Tanggal)), r.Customer || '', Math.round(invTotals.get(k) || 0)]); rr.getCell(4).numFmt = '#,##0'; });
+    ws5.views = [{ state: 'frozen', ySplit: 1 }];
+
+    const buf = await wb.xlsx.writeBuffer();
+    const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'Cek-Kelengkapan-PJvsUM_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) { console.error(e); alert('Gagal membuat Excel: ' + (e.message || e)); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+
 
 /* tombol Sembunyikan / Tampilkan ringkasan (ingat pilihan di browser ini) */
 (function () {
