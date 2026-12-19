@@ -496,7 +496,8 @@
     .an-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
     .an-sum{font-size:.85rem;color:var(--muted);flex:1 1 260px}
     .an-sum b{color:inherit}
-    .an-card .an-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
+    .an-card{max-width:640px;margin:0 auto 12px;background:#fff1f2;border-color:#fca5a5;color:#111}
+    .an-card .an-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
     .an-card .an-date{background:none;border:0;padding:0;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-decoration:underline dotted}
     .an-card .an-cnt{font-size:.75rem;color:var(--muted)}
     .lv-anom .t-warn{color:#d97706;font-weight:700}.lv-anom .t-err{color:#dc2626;font-weight:700}
@@ -5377,8 +5378,7 @@ function toggleMenu(e) {
       if (!bad.length) h += '<div class="lv-anom ok">✓ Tidak ada anomali pada bulan ini.</div>';
       else if (!shown.length) h += '<div class="empty">Tidak ada catatan dengan filter ini.</div>';
       else h += shown.map(x => {
-        const e = x.list.filter(z => z.lv === 'err').length, w = x.list.length - e;
-        return `<div class="lv-anom bad an-card"><div class="an-head"><b>⚠ <button type="button" class="an-date" title="Buka lembar laporan hari ini" onclick="anOpen('${esc(x.d.tgl)}')">${esc(x.label)}</button> (${x.list.length})</b><span class="an-cnt">${e ? e + ' SALAH' : ''}${e && w ? ' · ' : ''}${w ? w + ' CEK' : ''}</span></div><ul>` +
+        return `<div class="lv-anom bad an-card"><div class="an-head"><b>⚠ <button type="button" class="an-date" title="Buka lembar laporan hari ini" onclick="anOpen('${esc(x.d.tgl)}')">${esc(x.label)}</button> (${x.list.length})</b></div><ul>` +
           x.list.map(z => `<li><span class="t-${z.lv}">${z.lv === 'err' ? 'SALAH' : 'CEK'}</span> ${z.x ? '<b>' + esc(z.x.faktur) + '</b> · ' + esc(z.x.toko) + ' — ' : ''}${esc(z.msg)}</li>`).join('') + '</ul></div>';
       }).join('');
       out.innerHTML = h;
