@@ -2902,7 +2902,7 @@ function toggleMenu(e) {
             <textarea class="kor-in" id="cekLunasNote" rows="2"></textarea></div>
           <div class="modal-actions" style="margin-top:10px">
             <button class="btn btn-ghost" onclick="closeCekDetail()">Tutup</button>
-            <button class="btn btn-primary" onclick="cekTandaiLunas(${i})">✔ Anggap LUNAS (sisa Rp ${fmt(r._sisa)})</button>
+            <button class="btn btn-primary" onclick="cekTandaiLunas(${i})">✔ Tandai LUNAS (sisa Rp ${fmt(r._sisa)})</button>
           </div>`)}`;
       document.getElementById('cekModal').classList.add('show');
     }
@@ -2918,7 +2918,7 @@ function toggleMenu(e) {
       const r = _cekView[i]; if (!r || r._status === 'LUNAS') return;
       const note = (document.getElementById('cekLunasNote')?.value || '').trim();
       if (!note) { toast('Isi catatan terlebih dahulu', 'error'); document.getElementById('cekLunasNote')?.focus(); return; }
-      if (!confirm('Anggap LUNAS?\n\n' + (r.toko || '—') + ' · ' + r.faktur + '\nSisa TITIP Rp ' + fmt(r._sisa) + ' akan dianggap lunas dan faktur dipindah ke status LUNAS.')) return;
+      if (!confirm('Tandai LUNAS?\n\n' + (r.toko || '—') + ' · ' + r.faktur + '\nSisa TITIP Rp ' + fmt(r._sisa) + ' akan dianggap lunas dan faktur dipindah ke status LUNAS.')) return;
       const k = titipManKey(r), had = _titipManual[k];
       _titipManual[k] = { at: Date.now(), note, faktur: r.faktur, toko: r.toko };
       if (!(await cekSaveManual('Faktur ' + r.faktur + ' dipindah ke LUNAS'))) { if (had) _titipManual[k] = had; else delete _titipManual[k]; }
