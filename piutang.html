@@ -16,7 +16,6 @@ body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--
 .st b{display:block;font-size:.8rem;font-weight:700;color:var(--text)}
 .st small{display:block;font-size:.66rem;color:var(--mute)}
 /* di bar atas (Ringkasan disembunyikan): keterangan satu baris, dipisah titik */
-.top #btnRefresh{margin-left:auto}
 .top .st small{display:inline}
 .top .st small+small:before{content:' · '}
 .bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
@@ -203,11 +202,6 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 </style>
 </head>
 <body>
-<div class="top">
-  <button class="btn" id="btnRefresh" title="Minta PJvsUM menghitung ulang dari data PJ & UM terbaru">⟳ Muat ulang data</button>
-  <button class="btn" id="btnDashToggle" title="Tampilkan / sembunyikan ringkasan">📊 Ringkasan</button>
-  <button class="btn" id="btnTheme" title="Terang / gelap">🌓</button>
-</div>
 <div class="err" id="err"></div>
 <section class="dash" aria-label="Ringkasan piutang">
   <div class="dash-head"><strong>📊 Ringkasan Piutang</strong><small id="dashScope">Mengikuti filter yang aktif</small></div>
@@ -233,6 +227,9 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   <div class="f msw" id="ptMonW">BULAN FAKTUR<button type="button" class="msbtn" id="ptMonBtn">Semua Bulan</button><div class="mspanel" id="ptMon" hidden></div></div>
   <button class="btn" id="ptReset">✕ Reset</button>
   <button class="btn" id="ptXls">⬇ Excel</button>
+  <button class="btn" id="btnRefresh" title="Minta PJvsUM menghitung ulang dari data PJ & UM terbaru">⟳ Muat ulang data</button>
+  <button class="btn" id="btnDashToggle" title="Tampilkan / sembunyikan ringkasan">📊 Ringkasan</button>
+  <button class="btn" id="btnTheme" title="Terang / gelap">🌓</button>
 </div>
 <section class="card">
   <div class="hd"><h3><i></i><span id="ptTitle">PIUTANG TEMPO PER FAKTUR</span></h3><span class="cnt" id="ptCnt"></span></div>
