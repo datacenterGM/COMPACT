@@ -1251,12 +1251,24 @@ function openDetail(e) {
     '</div>' +
     '<div class="mf">' +
       '<button type="button" class="btn btn-g" data-act="close">Tutup</button>' +
+      '<button type="button" class="btn btn-g" data-act="gopj" data-no="' + pe(e.no) + '" title="Buka data penjualan faktur ini di tab PJ">📂 BUKA DATA PENJUALAN</button>' +
+      '<button type="button" class="btn btn-g" data-act="goum" data-no="' + pe(e.no) + '" title="Buka data Uang Masuk faktur ini di tab UM (Rincian Harian)">💰 BUKA DATA UM</button>' +
       (e.k ? '<button type="button" class="btn btn-g" data-act="payflip" title="Pindahkan faktur ini ke kelompok ' + (curPayNow === 'TEMPO' ? 'Cash' : 'Tempo') + '">🔁 Pindah ke ' + (curPayNow === 'TEMPO' ? 'Cash' : 'Tempo') + '</button>' : '') +
       (e.k && payMap[e.k] ? '<button type="button" class="btn btn-g" data-act="payreset" title="Kembalikan ke data Excel">↩ Kembalikan ke Excel (' + pe(payMap[e.k].orig || 'asal') + ')</button>' : '') +
       '<button type="button" class="btn btn-g" data-act="note"' + (canMark ? '' : ' disabled') + '>💾 Simpan catatan</button>' +
       (e.reviewed ? '<button type="button" class="btn btn-w" data-act="unmark">↩ Batalkan tanda dicek</button>' : '<button type="button" class="btn btn-ok" data-act="ok"' + (canMark ? '' : ' disabled') + '>✔ Sudah dicek &amp; Lunas</button>') +
     '</div>';
   $('mdl').classList.add('show');
+}
+/* Buka tab PJ (Data Lengkap) dengan kolom cari terisi nomor faktur — PJ membaca kunci 'pj_goto' (sudah didukung PJ.html) */
+function gotoPJ(no) {
+  no = String(no || '').trim(); if (!no) return;
+  closeDetail();
+  try { localStorage.setItem('pj_goto', JSON.stringify({ q: no, ts: Date.now() })); } catch (e) {}
+  let host = window;
+  try { if (window.parent && window.parent !== window) host = window.parent; } catch (e) {}
+  try { host.location.hash = '#pj'; } catch (e) { try { window.open(location.href.split('#')[0] + '#pj', '_blank'); } catch (e2) {} }
+  toast('Membuka data penjualan faktur ' + no + ' …');
 }
 /* Buka tab UM & isi kolom cari dengan nomor faktur (usaha terbaik: halaman UM tidak bisa dikontrol dari sini, jadi nomor juga disalin ke clipboard) */
 function toastTop(msg) {
@@ -1381,7 +1393,7 @@ $('mdl').addEventListener('input', ev => { if (ev.target.id === 'mNote' && ev.ta
 $('mdl').addEventListener('click', ev => {
   if (ev.target === $('mdl')) return closeDetail();
   const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return;
-  if (b.dataset.act === 'close') closeDetail(); else if (b.dataset.act === 'goum') gotoUM(b.dataset.no); else if (b.dataset.act === 'payflip' || b.dataset.act === 'payreset') payAct(b.dataset.act); else reviewAct(b.dataset.act);
+  if (b.dataset.act === 'close') closeDetail(); else if (b.dataset.act === 'goum') gotoUM(b.dataset.no); else if (b.dataset.act === 'gopj') gotoPJ(b.dataset.no); else if (b.dataset.act === 'payflip' || b.dataset.act === 'payreset') payAct(b.dataset.act); else reviewAct(b.dataset.act);
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('mdl').classList.contains('show')) closeDetail(); });
 window.addEventListener('storage', ev => { if (ev.key === REV_KEY) { reviews = loadReviews(); render(); } });
