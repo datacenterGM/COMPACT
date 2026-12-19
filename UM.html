@@ -658,6 +658,55 @@
     .kc-sub b { font-weight: 500; color: var(--text); }
     .kc-bar { width: 86px; height: 4px; border-radius: 4px; background: #22c55e; overflow: hidden; margin-left: auto; }
     .kc-bar > i { display: block; height: 100%; background: #3b82f6; }
+
+    /* ===== Seirama dengan tab Piutang / PJ: toolbar ringkas berlabel, kartu rapat, tabel padat ===== */
+    .toolbar, .toolbar-left, .toolbar-right { align-items: flex-end; }
+    .toolbar { gap: 6px 8px; margin-bottom: 8px; }
+    .toolbar-left, .toolbar-right { gap: 8px; }
+    .toolbar .f { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .toolbar .fl { font-size: .6rem; color: var(--muted); letter-spacing: .03em; white-space: nowrap; }
+    .toolbar select, .toolbar input[type="search"], .toolbar .msel-btn { height: 26px; font-size: .78rem; padding: 0 8px; border-radius: 5px; }
+    .toolbar .msel-btn { min-width: 110px; }
+    .toolbar .btn-sm, .toolbar .filter-btn { height: 26px; padding: 0 12px; font-size: .78rem; font-weight: 600; border-radius: 5px; }
+    .cards { gap: 8px; }
+    #detailSummary { margin-bottom: 8px !important; }
+    .card { border-radius: 11px; padding: 8px 12px; }
+    .table-wrap { border-radius: 8px; }
+    /* header berwarna hijau (Uang Masuk) bergaris putih, seperti tab Piutang */
+    #tab-detail .table-wrap th,
+    #tab-rincian .table-wrap th,
+    #titipSubList .table-wrap th,
+    #tab-laporan .table-wrap th,
+    #tab-dashboard .table-wrap th {
+      background: #1e6b34; color: #fff; text-transform: none; letter-spacing: 0; font-size: .7rem; font-weight: 600;
+      border: 1px solid rgba(255,255,255,.22); }
+    #tab-detail .table-wrap td,
+    #tab-rincian .table-wrap td,
+    #titipSubList .table-wrap td,
+    #tab-laporan .table-wrap td,
+    #tab-dashboard .table-wrap td { border-right: 1px solid rgba(71,85,105,.25); }
+    #tab-detail .table-wrap td:last-child,
+    #tab-rincian .table-wrap td:last-child,
+    #titipSubList .table-wrap td:last-child,
+    #tab-laporan .table-wrap td:last-child,
+    #tab-dashboard .table-wrap td:last-child { border-right: none; }
+    @media (min-width: 769px) {
+      #tab-detail .table-wrap table,
+    #tab-rincian .table-wrap table,
+    #titipSubList .table-wrap table,
+    #tab-laporan .table-wrap table,
+    #tab-dashboard .table-wrap table { font-size: .72rem; }
+      #tab-detail .table-wrap th,
+    #tab-rincian .table-wrap th,
+    #titipSubList .table-wrap th,
+    #tab-laporan .table-wrap th,
+    #tab-dashboard .table-wrap th { padding: 5px 4px; }
+      #tab-detail .table-wrap td,
+    #tab-rincian .table-wrap td,
+    #titipSubList .table-wrap td,
+    #tab-laporan .table-wrap td,
+    #tab-dashboard .table-wrap td { padding: 4px 5px; }
+    }
   </style>
   <script>
     (function () {
@@ -763,8 +812,8 @@
     <div id="tab-detail" style="display: block;">
       <div class="toolbar">
         <div class="toolbar-left">
-          <select id="detailMonth" onchange="(async()=>{closeRincian(); await ensureMonthLoaded(this.value); renderDetail();})()"><option value="">—</option></select>
-          <input type="search" id="searchDetail" placeholder="Cari tanggal...">
+          <label class="f"><span class="fl">BULAN</span><select id="detailMonth" onchange="(async()=>{closeRincian(); await ensureMonthLoaded(this.value); renderDetail();})()"><option value="">—</option></select></label>
+          <label class="f"><span class="fl">CARI TANGGAL</span><input type="search" id="searchDetail" placeholder="Cari tanggal..."></label>
         </div>
         <div class="toolbar-right">
           <span style="color:var(--muted);font-size:0.8rem">Klik baris tanggal untuk lihat rincian faktur</span>
@@ -828,16 +877,16 @@
       <div class="toolbar">
         <div class="toolbar-left">
           <select id="rincianMonth" style="display:none"><option value="all">Semua Bulan</option></select>
-          <div class="msel" id="rincianMonthBox"><button type="button" class="msel-btn" id="rincianMonthBtn" onclick="rinTogglePanel(event)">Semua Bulan ▾</button><div class="msel-panel" id="rincianMonthPanel" style="display:none"></div></div>
-          <select id="rincianDate" onchange="pagState.rincian.page=1; renderRincianTab()"><option value="all">Semua Tanggal</option></select>
-          <input type="search" id="searchRincian" placeholder="Cari toko, faktur, sales..." style="min-width:180px">
+          <div class="f"><span class="fl">BULAN</span><div class="msel" id="rincianMonthBox"><button type="button" class="msel-btn" id="rincianMonthBtn" onclick="rinTogglePanel(event)">Semua Bulan ▾</button><div class="msel-panel" id="rincianMonthPanel" style="display:none"></div></div></div>
+          <label class="f"><span class="fl">TANGGAL</span><select id="rincianDate" onchange="pagState.rincian.page=1; renderRincianTab()"><option value="all">Semua Tanggal</option></select></label>
+          <label class="f"><span class="fl">CARI TOKO / FAKTUR / SALES</span><input type="search" id="searchRincian" placeholder="Ketik untuk mencari..." style="min-width:180px"></label>
         </div>
         <div class="toolbar-right">
-          <select id="rincianSection" onchange="pagState.rincian.page=1; renderRincianTab()">
+          <label class="f"><span class="fl">SECTION</span><select id="rincianSection" onchange="pagState.rincian.page=1; renderRincianTab()">
             <option value="all">Semua Section</option>
             <option value="PIUTANG">Piutang Tempo</option>
             <option value="DROPPING">Cash Dropping</option>
-          </select>
+          </select></label>
           <div class="filter-group" id="rincianKetGroup">
             <button class="filter-btn active" data-val="all" onclick="setFilterStatus('rincian', 'all')">Semua</button>
             <button class="filter-btn" data-val="LUNAS" onclick="setFilterStatus('rincian', 'LUNAS')">Lunas</button>
@@ -881,20 +930,20 @@
       <div id="titipSubList" style="display:none">
       <div class="toolbar">
         <div class="toolbar-left">
-          <select id="titipMonth" onchange="loadAndRenderTitip()" aria-label="Filter bulan titip">
+          <label class="f"><span class="fl">BULAN</span><select id="titipMonth" onchange="loadAndRenderTitip()" aria-label="Filter bulan titip">
             <option value="all">Semua Bulan</option>
-          </select>
-          <select id="titipDate" onchange="pagState.titip.page=1; renderTitipTab()">
+          </select></label>
+          <label class="f"><span class="fl">TANGGAL</span><select id="titipDate" onchange="pagState.titip.page=1; renderTitipTab()">
             <option value="all">Semua Tanggal</option>
-          </select>
-          <input type="search" id="searchTitip" placeholder="Cari toko, faktur, sales..." style="min-width:180px">
+          </select></label>
+          <label class="f"><span class="fl">CARI TOKO / FAKTUR / SALES</span><input type="search" id="searchTitip" placeholder="Ketik untuk mencari..." style="min-width:180px"></label>
         </div>
         <div class="toolbar-right">
-          <select id="titipSection" onchange="pagState.titip.page=1; renderTitipTab()">
+          <label class="f"><span class="fl">SECTION</span><select id="titipSection" onchange="pagState.titip.page=1; renderTitipTab()">
             <option value="all">Semua Section</option>
             <option value="PIUTANG">Piutang Tempo</option>
             <option value="DROPPING">Cash Dropping</option>
-          </select>
+          </select></label>
           <div class="filter-group" id="titipStatusGroup" style="display:none" aria-hidden="true">
             <button type="button" class="filter-btn active" data-val="all"></button>
           </div>
