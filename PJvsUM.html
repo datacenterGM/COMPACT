@@ -213,7 +213,7 @@
   #chkView { display:none; flex:1 1 auto; min-height:0; overflow:auto; background:var(--bg); padding:.9rem 1rem 2rem; }
   body.inchk #chkView { display:block; }
   body.inchk .sum, body.inchk .bar, body.inchk .wrap, body.inchk .pg { display:none; }
-  .cv { max-width:1000px; margin:0 auto; }
+  .cv { max-width:1240px; margin:0 auto; }
   .cv-top { display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex-wrap:wrap; margin-bottom:.7rem; }
   .cv-top h2 { font-size:1.05rem; }
   .cv-verdict { display:flex; gap:.8rem; align-items:flex-start; padding:.9rem 1.1rem; border-radius:10px; border:1px solid; margin-bottom:.9rem; --vc:#2e7d32; border-color:var(--vc); background:color-mix(in srgb, var(--vc) 12%, var(--card)); }
@@ -235,6 +235,8 @@
   .cv-leg { display:flex; flex-wrap:wrap; gap:.3rem 1rem; font-size:.75rem; color:var(--muted); margin-bottom:.7rem; }
   .cv-leg i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:.3rem; vertical-align:middle; }
   .cv-t { width:100%; border-collapse:collapse; font-size:.82rem; }
+  .cv-t td, .cv-t th { white-space:normal; }
+  .cv-t td.r, .cv-t th.r { white-space:nowrap; }
   .cv-t th { text-align:left; font-size:.72rem; color:var(--muted); font-weight:600; padding:.3rem .5rem; border-bottom:1px solid var(--border); }
   .cv-t td { padding:.38rem .5rem; border-bottom:1px solid var(--cell-line); vertical-align:middle; }
   .cv-t tr:last-child td { border-bottom:0; }
@@ -1634,14 +1636,28 @@ function renderCheck() {
         : /tidak cocok/i.test(w) ? ['warn', 'Nomor faktur ada di PJ, tetapi nama toko / nominal / sisa tagihan berbeda. Perlu dicek manual: bisa salah ketik atau nominal berbeda.']
         : /tidak ada di data PJ/i.test(w) ? ['info', 'Nomor tidak ditemukan di semua file penjualan. Biasanya pembayaran untuk faktur lama sebelum file penjualan pertama, atau nomor salah ketik di UM.'] : ['info', ''];
       h += '<h4 style="margin-top:.9rem">Kenapa ' + N(u.fakNone) + ' faktur UM tidak punya pasangan?</h4>';
-      h += '<div style="overflow-x:auto"><table class="cv-t"><thead><tr><th>Sebab</th><th class="r">Faktur</th><th class="r">Nominal</th></tr></thead><tbody>';
+      h += '<div><table class="cv-t"><thead><tr><th>Sebab</th><th class="r">Faktur</th><th class="r">Nominal</th></tr></thead><tbody>';
       gs.forEach(g => { const t = tip(g.w); h += '<tr><td><span class="cv-pill ' + t[0] + '">' + pe(g.w) + '</span>' + (t[1] ? '<div class="m" style="margin-top:.2rem">' + t[1] + '</div>' : '') + '</td><td class="r">' + N(g.fak.size) + '</td><td class="r">' + R(g.sum) + '</td></tr>'; });
       h += '<tr class="tot"><td>Total</td><td class="r">' + N(u.fakNone) + '</td><td class="r">' + R(u.g.none[1]) + '</td></tr></tbody></table></div>';
+      /* bulan faktur dibaca dari nomor (digit ke-7 s/d 10 = YYMM), hanya dipakai kalau terbukti cocok dengan tanggal faktur di data PJ */
+      let okN = 0, allN = 0;
+      allData.forEach(r => { const f = fkey(r); if (/^\d{15}$/.test(f)) { allN++; const mk = monthKey(r.Tanggal); if (mk && mk === '20' + f.slice(6, 8) + '-' + f.slice(8, 10)) okN++; } });
+      const polaOK = allN >= 50 && okN / allN >= 0.95;
+      const bulanF = no => { const f = String(no || '').replace(/\s/g, ''); if (!/^\d{15}$/.test(f)) return ''; const m = +f.slice(8, 10); return (m >= 1 && m <= 12) ? '20' + f.slice(6, 8) + '-' + f.slice(8, 10) : ''; };
+      const grp = fn => { const M = new Map(); u.orph.forEach(x => { const k = fn(x) || '?'; let o = M.get(k); if (!o) M.set(k, o = { fak: new Set(), sum: 0 }); o.fak.add(x.no); o.sum += x.bayar; }); return [...M.entries()].sort((a, b) => a[0] < b[0] ? -1 : 1); };
+      const bl = k => k === '?' ? 'Tidak terbaca' : BLN[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4);
+      const tblBulan = (judul, rows) => '<div><div class="m" style="font-weight:600;margin-bottom:.2rem;color:var(--text)">' + judul + '</div><table class="cv-t"><thead><tr><th>Bulan</th><th class="r">Faktur</th><th class="r">Nominal</th></tr></thead><tbody>' +
+        rows.map(([k, o]) => '<tr><td>' + bl(k) + '</td><td class="r">' + N(o.fak.size) + '</td><td class="r">' + R(o.sum) + '</td></tr>').join('') +
+        '<tr class="tot"><td>Total</td><td class="r">' + N(u.fakNone) + '</td><td class="r">' + R(u.g.none[1]) + '</td></tr></tbody></table></div>';
+      h += '<h4 style="margin-top:.9rem">Faktur UM yang tidak ketemu: bulan berapa?</h4><div class="cv-grid2">' +
+        (polaOK ? tblBulan('Faktur bulan apa (dibaca dari nomor faktur)', grp(x => bulanF(x.no))) : '<div class="cv-note">Bulan faktur tidak bisa dibaca dari nomor faktur dengan yakin.</div>') +
+        tblBulan('Dibayar bulan apa (tanggal di laporan UM)', grp(x => String(x.tgl || '').slice(0, 7))) + '</div>';
+      if (polaOK) h += '<div class="cv-note" style="margin-top:.3rem">Bulan faktur diambil dari digit ke-7 sampai 10 nomor faktur (contoh 0110032606…: 26 = tahun, 06 = Juni). Pola ini sudah dicocokkan dengan ' + N(allN) + ' faktur di data PJ dan cocok pada ' + Math.round(100 * okN / allN) + '%.</div>';
       h += '<h4 style="margin-top:.9rem">Daftar lengkap: ' + N(u.fakNone) + ' faktur (tampil ' + N(nn) + ' baris, terbesar di atas)</h4>';
       h += '<div class="cv-note">' + N(nn) + ' pembayaran ini berasal dari ' + N(u.fakNone) + ' faktur. Angkanya beda karena satu faktur bisa dibayar lebih dari sekali (cicilan / titip), jadi satu faktur muncul di beberapa baris.</div>';
       h += '<div class="cv-chips" id="cvChips"><button type="button" class="cv-chip on" data-w="*">Semua (' + N(nn) + ')</button>' + gs.map((g, i) => '<button type="button" class="cv-chip" data-w="' + i + '">' + pe(g.w) + ' (' + N(g.n) + ')</button>').join('') + '</div>';
-      h += '<div class="cv-scroll"><table class="cv-t"><thead><tr><th>Tgl</th><th>No. di UM</th><th>Toko</th><th class="r">Bayar</th><th>Sebab</th></tr></thead><tbody id="cvOrph">';
-      u.orph.forEach(x => { const w = x.why || 'Tidak diketahui'; h += '<tr data-w="' + gs.findIndex(g => g.w === w) + '"><td>' + pe(cekFmtIso(x.tgl)) + '</td><td>' + pe(x.no) + '</td><td>' + pe(x.toko) + '</td><td class="r">' + N(x.bayar) + '</td><td class="m">' + pe(w) + '</td></tr>'; });
+      h += '<div class="cv-scroll"><table class="cv-t"><thead><tr><th>Tgl bayar</th><th>No. di UM</th><th>Bulan faktur</th><th>Toko</th><th class="r">Bayar</th><th>Sebab</th></tr></thead><tbody id="cvOrph">';
+      u.orph.forEach(x => { const w = x.why || 'Tidak diketahui'; h += '<tr data-w="' + gs.findIndex(g => g.w === w) + '"><td>' + pe(cekFmtIso(x.tgl)) + '</td><td>' + pe(x.no) + '</td><td>' + (polaOK && bulanF(x.no) ? bl(bulanF(x.no)) : '-') + '</td><td>' + pe(x.toko) + '</td><td class="r">' + N(x.bayar) + '</td><td class="m">' + pe(w) + '</td></tr>'; });
       h += '</tbody></table></div>';
     }
   }
