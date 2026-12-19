@@ -638,6 +638,18 @@
       .filter-bar select, .filter-bar input[type="date"] { max-width: none; width: 100%; height: 36px; font-size: 16px; }
       .filter-bar .search-box { height: 36px; font-size: 16px; }
     }
+  
+    /* ===== Baris filter dipertipis (desktop saja; HP tetap besar supaya mudah ditekan) ===== */
+    @media (min-width: 769px) {
+      .filter-bar { padding: 0 0 4px; gap: 6px; }
+      .filter-bar .f { gap: 1px; }
+      .filter-bar .fl { font-size: .56rem; line-height: 1.1; }
+      .filter-bar select, .filter-bar input[type="date"], .filter-bar .search-box { height: 22px; font-size: .74rem; padding: 0 6px; }
+      .filter-bar .date-rng .dr-x { width: 22px; height: 22px; }
+      .filter-bar .btn-tipis, .filter-bar .btn-mix, .filter-bar .menu-btn { height: 22px; padding: 0 10px; font-size: .74rem; }
+      .filter-bar .menu-btn svg { width: 12px; height: 12px; }
+      .table-wrapper { max-height: calc(100vh - 138px); }
+    }
   </style>
 </head>
 <body class="no-data" data-tab="lengkap">
