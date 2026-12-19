@@ -1231,7 +1231,7 @@
       if (!hits.length) {
         const other = umRows.filter(r => String(r.faktur || '').trim().toUpperCase() === k);
         if (other.length) toast('Ada di Uang Masuk (tgl ' + other.map(r => r.tgl).join(', ') + '), tapi tersembunyi oleh filter Uang Masuk.');
-        else toast('Tidak ada baris Uang Masuk dengan nomor faktur ini. Periksa lewat ▲ di PJvsUM.');
+        else toast('Tidak ada baris Uang Masuk dengan nomor faktur ini. Periksa lewat ▲ di PJ.');
         return;
       }
       hits.forEach(t => t.classList.add('pick'));
@@ -1329,7 +1329,7 @@
             .filter(c => cats.has(c[0])).map(c => `<span class="pbadge ${c[2]}">${c[1]}</span>`).join(' ');
           return `<tr data-fk="${esc(k)}" data-ik="${esc(gk)}">
             <td class="center" data-label="Tanggal">${esc(r.Tanggal)}</td>
-            <td class="fk" data-label="No. Faktur"><span class="v">${esc(r['No. Faktur'])}${k ? `<a class="go" href="${pjumUrl(String(r['No. Faktur']).trim())}" title="Lihat faktur ini di PJvsUM">▲</a>` : ''}</span></td>
+            <td class="fk" data-label="No. Faktur"><span class="v">${esc(r['No. Faktur'])}${k ? `<a class="go" href="${pjUrl(String(r['No. Faktur']).trim())}" data-goto="${esc(String(r['No. Faktur']).trim())}" title="Buka faktur ini di PJ">▲</a>` : ''}</span></td>
             <td class="pcell" data-label="Produk" title="Klik untuk lihat detail produk"><span class="v">${badges}</span></td>
             <td class="num" data-label="Total Faktur">${fmt(totG(g))}</td>
             <td data-label="Customer">${esc(r.Customer)}</td>
@@ -1486,7 +1486,18 @@
     document.getElementById('pjModal').addEventListener('click', e => { if (e.target.id === 'pjModal') closeFaktur(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeFaktur(); });
 
-    const pjumUrl = q => 'PJvsUM.html?q=' + encodeURIComponent(q || '');
+    const pjUrl = q => 'PJ.html?q=' + encodeURIComponent(q || '');
+    /* ▲ di Data Penjualan -> buka faktur ini di tab PJ (kotak cari PJ terisi nomor faktur) */
+    document.getElementById('bodyPJ').addEventListener('click', e => {
+      const a = e.target.closest('a.go'); if (!a) return;
+      e.preventDefault();
+      const q = a.dataset.goto || '';
+      try { localStorage.setItem('pj_goto', JSON.stringify({ q, ts: Date.now() })); } catch (x) {}
+      try {
+        if (window.parent && window.parent !== window) window.parent.location.hash = '#pj';   // index.html pindah ke tab PJ
+        else window.open(pjUrl(q), '_blank');
+      } catch (x) { window.open(pjUrl(q), '_blank'); }
+    });
 
     // Enter di kotak cari
     document.getElementById('qToko').addEventListener('keydown', e => {

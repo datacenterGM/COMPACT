@@ -2874,6 +2874,37 @@
     /* ===================== /BATALKAN FAKTUR MANUAL ===================== */
 
     loadBatal().then(loadHarga).then(loadBayar).then(loadEdit).then(loadPJ).then(cekLoadUM).then(cekBadgeSoon);
+
+    /* ===== Dari tab CARI (tombol ▲): buka faktur itu di Data Lengkap (kotak cari terisi nomor faktur) ===== */
+    function pjGoto(q) {
+      q = String(q || '').trim(); if (!q) return;
+      let tries = 0;
+      (function go() {
+        if (!allData.length) { if (++tries < 60) setTimeout(go, 500); return; }   // tunggu data selesai dimuat
+        try {
+          if (currentTab !== 'lengkap') { const tb = document.querySelector('.tab[data-tab="lengkap"]'); if (tb) tb.click(); }
+          // lepas filter yang bisa menyembunyikan faktur ini
+          monthFilter = ''; monthSel.value = ''; salesFilter = '';
+          dateFrom = dateTo = ''; dateFromEl.value = ''; dateClearEl.style.display = 'none';
+          populateSales();
+          const pf = document.getElementById('payFilter'); if (pf) pf.value = '';
+          const rf = document.getElementById('prodFilter'); if (rf) rf.value = '';
+          invalidateAll();
+          globalSearch.value = q;
+          const st = tabState.lengkap; st.search = q.toLowerCase(); st.page = 1;
+          applyFilter('lengkap'); st.dirty = false; renderTab('lengkap');
+        } catch (e) { console.error('pjGoto', e); }
+      })();
+    }
+    window.addEventListener('storage', ev => {
+      if (ev.key !== 'pj_goto' || !ev.newValue) return;
+      try { const o = JSON.parse(ev.newValue); if (o && o.q && Date.now() - (o.ts || 0) < 30000) { localStorage.removeItem('pj_goto'); pjGoto(o.q); } } catch (e) {}
+    });
+    try {
+      const o = JSON.parse(localStorage.getItem('pj_goto') || 'null');
+      if (o && o.q && Date.now() - (o.ts || 0) < 30000) { localStorage.removeItem('pj_goto'); setTimeout(() => pjGoto(o.q), 600); }
+      else { const q = new URLSearchParams(location.search).get('q'); if (q) setTimeout(() => pjGoto(q), 600); }
+    } catch (e) {}
   </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
 <script src="backup.js"></script>
