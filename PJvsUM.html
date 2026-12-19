@@ -254,6 +254,8 @@
   .cv-chk .ic { flex:0 0 1.2rem; text-align:center; font-weight:800; color:#2e7d32; }
   .cv-chk li.warn .ic { color:#d97706; } .cv-chk li.bad .ic { color:#c62828; } .cv-chk li.info .ic { color:#3b82f6; }
   .cv-chk small { display:block; color:var(--muted); font-size:.75rem; line-height:1.45; margin-top:.1rem; }
+  .cv-go { display:inline-block; margin-top:.25rem; font-size:.76rem; color:var(--pj); font-weight:600; text-decoration:none; }
+  .cv-go:hover { text-decoration:underline; }
   .cv-note { font-size:.76rem; color:var(--muted); line-height:1.55; }
   .cv-note summary { cursor:pointer; font-weight:600; }
   .cv-grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:.9rem; }
@@ -1588,7 +1590,7 @@ function renderCheck() {
   h += '</tbody></table></div>';
 
   // --- pemeriksaan ---
-  const li = (l, t, s) => '<li class="' + l + '"><span class="ic">' + ({ ok: '✓', warn: '⚠', bad: '✕', info: 'ⓘ' })[l] + '</span><div>' + t + (s ? '<small>' + s + '</small>' : '') + '</div></li>';
+  const li = (l, t, s, x) => '<li class="' + l + '"><span class="ic">' + ({ ok: '✓', warn: '⚠', bad: '✕', info: 'ⓘ' })[l] + '</span><div>' + t + (s ? '<small>' + s + '</small>' : '') + (x || '') + '</div></li>';
   h += '<div class="cv-card"><h4>2. Pemeriksaan otomatis</h4><div class="sub">Hijau = aman. Kuning = perlu dilihat.</div><ul class="cv-chk">';
   h += li(tot === d.expect ? 'ok' : 'bad', 'Jumlah faktur di PJvsUM sama dengan data mentah', 'Tampil ' + N(tot) + ' faktur (Cash ' + N(d.usedCash) + ' + Tempo ' + N(d.usedTempo) + '), hitungan dari data mentah ' + N(d.expect) + (tot === d.expect ? '.' : ', selisih ' + N(tot - d.expect) + '.'));
   h += li(d.cat.lain[0] ? 'warn' : 'ok', d.cat.lain[0] ? N(d.cat.lain[0]) + ' faktur bukan Cash / Tempo' : 'Semua faktur berjenis Cash atau Tempo');
@@ -1596,7 +1598,8 @@ function renderCheck() {
   h += li(d.noDate ? 'warn' : 'ok', d.noDate ? N(d.noDate) + ' baris tanggalnya tidak terbaca' : 'Semua tanggal faktur terbaca', d.noDate ? 'Hanya tampil kalau filter bulan = Semua Bulan.' : '');
   if (d.cat.campur[0]) h += li('warn', N(d.cat.campur[0]) + ' faktur campur Cash &amp; Tempo', 'Muncul di dua daftar dengan total penuh, kemungkinan terhitung dobel di mode "Semua".');
   if (d.sebagian) h += li('info', N(d.sebagian) + ' faktur Cash/Tempo sebagian barisnya berjenis lain', 'Barisnya tetap ikut terhitung lewat total faktur.');
-  h += li('info', 'Faktur terakhir bertanggal ' + maxTk, 'Pastikan ini sama dengan tanggal penjualan terakhir yang Anda punya.');
+  const lastNos = [...new Set(allData.filter(r => dateKey(r.Tanggal) === d.maxTk).map(r => fkey(r)).filter(Boolean))];
+  h += li('info', 'Faktur terakhir bertanggal ' + maxTk, 'Ada ' + N(lastNos.length) + ' faktur di tanggal ini' + (lastNos.length ? ', contoh nomor: ' + lastNos.slice(0, 3).map(pe).join(', ') : '') + '. Pastikan ini sama dengan tanggal penjualan terakhir yang Anda punya.', d.maxTk ? '<a href="#" class="cv-go" data-go="last" data-d="' + d.maxTk + '">Lihat faktur tanggal ' + maxTk + ' di Daftar Faktur →</a>' : '');
   h += '</ul></div>';
 
   // --- file sumber ---
@@ -1668,6 +1671,14 @@ function renderCheck() {
   box.innerHTML = h;
   $('cvRe').addEventListener('click', renderCheck);
   $('cvBack').addEventListener('click', () => setView('pj'));
+  const goL = box.querySelector('[data-go="last"]');
+  if (goL) goL.addEventListener('click', e => {
+    e.preventDefault();
+    setView('pj');
+    $('fPay').value = 'ALL'; syncBasis(); $('fBasis').value = 'FAKTUR'; $('fStat').value = 'ALL'; $('fProd').value = 'ALL';
+    monthSel.clear(); renderMonthUI(); $('fQ').value = '';
+    $('fFrom').value = goL.dataset.d; onDate('from');
+  });
   const chips = $('cvChips');
   if (chips) chips.addEventListener('click', e => {
     const b = e.target.closest('.cv-chip'); if (!b) return;
