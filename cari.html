@@ -85,6 +85,8 @@
       font-size: 0.65rem; color: var(--muted); text-transform: uppercase;
       letter-spacing: 0.04em; display: block; margin-bottom: 2px;
     }
+    /* label di bar pencarian tidak ditampilkan (placeholder & isi dropdown sudah jelas); tetap ada untuk pembaca layar */
+    .search-bar label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     .field { display: flex; flex-direction: column; min-width: 0; }
     .field.grow { flex: 1 1 200px; }
     .field select, .field input[type="search"] {
@@ -180,7 +182,11 @@
     /* Bar pencarian satu baris (layar lebar): kolom cari pendek + tombol Cari, lalu filter; status & Excel di kanan */
     @media (min-width: 701px) {
       .search-bar .field.grow { flex: 0 0 235px; }
-      .search-bar .status-line { margin: 0 0 0 auto; height: 32px; padding-right: 4px; white-space: nowrap; }
+      .search-bar .status-line { margin: 0 0 0 auto; height: 28px; padding-right: 4px; white-space: nowrap; }
+      .search-bar { align-items: center; padding-bottom: 6px; margin-bottom: 6px; }
+      .search-bar .field input[type="search"], .search-bar .btn-search, .search-bar .btn-reset, .search-bar .msel.big .msel-btn { height: 28px; }
+      .search-bar .btn-reset { align-self: center; }
+      .search-bar .msel.big .msel-pop { top: 32px; }
     }
     td.pcell { cursor: pointer; }
     td.pcell:hover .pbadge { filter: brightness(1.08); box-shadow: 0 0 0 2px var(--accent); }
