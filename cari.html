@@ -177,6 +177,11 @@
       table.grid.grid-pj td.fk { white-space: nowrap; overflow-wrap: normal; }
     }
     table.grid.grid-um td.center .badge { white-space: nowrap; }
+    /* Bar pencarian satu baris (layar lebar): kolom cari pendek + tombol Cari, lalu filter; status & Excel di kanan */
+    @media (min-width: 701px) {
+      .search-bar .field.grow { flex: 0 0 235px; }
+      .search-bar .status-line { margin: 0 0 0 auto; height: 32px; padding-right: 4px; white-space: nowrap; }
+    }
     td.pcell { cursor: pointer; }
     td.pcell:hover .pbadge { filter: brightness(1.08); box-shadow: 0 0 0 2px var(--accent); }
     .pbadge { display: inline-block; padding: 2px 9px; border-radius: 5px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; border: 1px solid transparent; margin: 1px 2px 1px 0; }
@@ -299,6 +304,7 @@
       .field input[type="search"], .field select { font-size: 16px; height: 42px; }   /* 16px: iOS tidak auto-zoom saat mengetik */
       .btn-search { height: 42px; padding: 0 18px; }
       .status-line { gap: 4px 12px; }
+      .search-bar .status-line { order: 10; flex: 1 1 100%; margin: 2px 0 0; }
       .hint { padding: 22px 14px; }
       .panels { gap: 12px; }
       .panel { min-height: 0; border-radius: 10px; }
@@ -353,6 +359,7 @@
         <label for="qToko">Cari toko / customer</label>
         <input type="search" id="qToko" placeholder="Ketik nama toko atau customer..." autocomplete="off">
       </div>
+      <button type="button" class="btn-search" id="btnCari" onclick="doSearch()">Cari</button>
       <div class="field">
         <label>Kategori produk</label>
         <div class="msel big" id="qCat" title="Filter kategori produk (bisa pilih lebih dari satu) — berlaku untuk Data Penjualan"><button type="button" class="msel-btn" id="qCatBtn">Semua Kategori</button><div class="msel-pop" id="qCatPop"></div></div>
@@ -361,14 +368,12 @@
         <label>Sales</label>
         <div class="msel big" id="qSales" title="Filter sales (bisa pilih lebih dari satu) — berlaku untuk Penjualan & Uang Masuk"><button type="button" class="msel-btn" id="qSalesBtn">Semua Sales</button><div class="msel-pop" id="qSalesPop"></div></div>
       </div>
-      <button type="button" class="btn-search" id="btnCari" onclick="doSearch()">Cari</button>
       <button type="button" class="btn-reset" onclick="resetFilters()" title="Hapus filter kategori & sales">✕ Reset</button>
+      <div class="status-line" id="statusLine">
+        <span><span class="dot warn" id="dotPJ"></span> Penjualan: memuat...</span>
+        <span><span class="dot warn" id="dotUM"></span> Uang Masuk: memuat...</span>
+      </div>
       <button type="button" class="btn-reset" id="btnXls" onclick="exportExcel()" title="Unduh hasil pencarian ke Excel (siap print, tanpa warna)">⬇ Excel</button>
-    </div>
-
-    <div class="status-line" id="statusLine">
-      <span><span class="dot warn" id="dotPJ"></span> Penjualan: memuat...</span>
-      <span><span class="dot warn" id="dotUM"></span> Uang Masuk: memuat...</span>
     </div>
 
     <div id="hintBox" class="hint">
@@ -1219,7 +1224,7 @@
         bodyPJ.innerHTML = `<tr><td colspan="8" class="empty-msg"><div class="icon">📭</div>Tidak ada data penjualan yang cocok</td></tr>`;
         metaPJ.textContent = '0 baris';
       } else {
-        // satu baris per faktur; kolom Produk hanya menampilkan kategori (FITRI / RUPA RUPA), klik -> modal detail
+        // satu baris per faktur; kolom Produk hanya menampilkan kategori (FITRI / RUPA2), klik -> modal detail
         const groups = new Map();
         pjHit.forEach((r, i) => {
           const k = String(r['No. Faktur'] || '').trim().toUpperCase();
@@ -1247,7 +1252,7 @@
           sumTotal += totG(g);
           if (i >= limPJ) return '';
           const cats = new Set(g.rows.map(x => x._cat));
-          const badges = [['MINYAK FITRI', 'FITRI', 'pb-fitri'], ['RUPA RUPA', 'RUPA RUPA', 'pb-rupa']]
+          const badges = [['MINYAK FITRI', 'FITRI', 'pb-fitri'], ['RUPA RUPA', 'RUPA2', 'pb-rupa']]
             .filter(c => cats.has(c[0])).map(c => `<span class="pbadge ${c[2]}">${c[1]}</span>`).join(' ');
           return `<tr data-fk="${esc(k)}" data-ik="${esc(gk)}">
             <td class="center" data-label="Tanggal">${esc(r.Tanggal)}</td>
@@ -1271,7 +1276,7 @@
           const r = g.rows[0], cats = new Set(g.rows.map(x => x._cat));
           return {
             tgl: r.Tanggal || '', fk: g.k ? String(r['No. Faktur']).trim() : '',
-            produk: [['MINYAK FITRI', 'FITRI'], ['RUPA RUPA', 'RUPA RUPA']].filter(c => cats.has(c[0])).map(c => c[1]).join(' + '),
+            produk: [['MINYAK FITRI', 'FITRI'], ['RUPA RUPA', 'RUPA2']].filter(c => cats.has(c[0])).map(c => c[1]).join(' + '),
             total: totG(g), cust: r.Customer || '', alamat: r.Alamat || '', sales: r.Sales || '', bayar: r.Pembayaran || ''
           };
         });
@@ -1371,7 +1376,7 @@
       const qtyTxt = rows => { const m = new Map(); rows.forEach(r => { const u = r.Satuan || ''; m.set(u, (m.get(u) || 0) + (Number(r.Jumlah) || 0)); }); return [...m].map(([u, n]) => fmt(n) + (u ? ' ' + esc(u) : '')).join(' + '); };
       let html = '<table><thead><tr><th>Produk</th><th class="num">Qty</th><th class="num">Total</th></tr></thead><tbody>';
       let grand = 0;
-      [['MINYAK FITRI', 'FITRI', 'pb-fitri'], ['RUPA RUPA', 'RUPA RUPA', 'pb-rupa']].forEach(c => {
+      [['MINYAK FITRI', 'FITRI', 'pb-fitri'], ['RUPA RUPA', 'RUPA2', 'pb-rupa']].forEach(c => {
         const rs = items.filter(r => r._cat === c[0]);
         if (!rs.length) return;
         const sub = rs.reduce((t, r) => t + (Number(r.Total) || 0), 0);
