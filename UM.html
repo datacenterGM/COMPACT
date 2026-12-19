@@ -496,7 +496,7 @@
     .an-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
     .an-sum{font-size:.85rem;color:var(--muted);flex:1 1 260px}
     .an-sum b{color:inherit}
-    .an-card{max-width:640px;margin:0 auto 12px;background:#fff1f2;border-color:#fca5a5;color:#111}
+    .lv-anom.an-card{max-width:680px;margin:0 auto 12px;background:#fff7f7;border-color:#fecaca;color:#111;font-size:1rem;line-height:1.5;padding:12px 16px}
     .an-card .an-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
     .an-card .an-date{background:none;border:0;padding:0;font:inherit;font-weight:700;color:inherit;cursor:pointer;text-decoration:underline dotted}
     .an-card .an-cnt{font-size:.75rem;color:var(--muted)}
@@ -5354,6 +5354,7 @@ function toggleMenu(e) {
       if (n === 'anom') anRender();
     }
     // ===== Sub tab: Keterangan Anomali (semua kartu keterangan dalam satu bulan) =====
+    const anMsg = m => String(m).replace(/\s*—\s*kemungkinan pembulatan\.?\s*$/i, '');
     let anLv = 'all';
     function anSetLv(v) { anLv = v; anRender(); }
     async function anData() {
@@ -5379,7 +5380,7 @@ function toggleMenu(e) {
       else if (!shown.length) h += '<div class="empty">Tidak ada catatan dengan filter ini.</div>';
       else h += shown.map(x => {
         return `<div class="lv-anom bad an-card"><div class="an-head"><b>⚠ <button type="button" class="an-date" title="Buka lembar laporan hari ini" onclick="anOpen('${esc(x.d.tgl)}')">${esc(x.label)}</button> (${x.list.length})</b></div><ul>` +
-          x.list.map(z => `<li><span class="t-${z.lv}">${z.lv === 'err' ? 'SALAH' : 'CEK'}</span> ${z.x ? '<b>' + esc(z.x.faktur) + '</b> · ' + esc(z.x.toko) + ' — ' : ''}${esc(z.msg)}</li>`).join('') + '</ul></div>';
+          x.list.map(z => `<li><span class="t-${z.lv}">${z.lv === 'err' ? 'SALAH' : 'CEK'}</span> ${z.x ? '<b>' + esc(z.x.faktur) + '</b> · ' + esc(z.x.toko) + ' — ' : ''}${esc(anMsg(z.msg))}</li>`).join('') + '</ul></div>';
       }).join('');
       out.innerHTML = h;
     }
@@ -5398,7 +5399,7 @@ function toggleMenu(e) {
         const L = x.list.filter(z => anLv === 'all' || z.lv === anLv);
         if (!L.length) return;
         t.push('', x.label);
-        L.forEach(z => t.push(`- ${z.lv === 'err' ? 'SALAH' : 'CEK'} ${z.x ? z.x.faktur + ' · ' + z.x.toko + ' — ' : ''}${z.msg}`));
+        L.forEach(z => t.push(`- ${z.lv === 'err' ? 'SALAH' : 'CEK'} ${z.x ? z.x.faktur + ' · ' + z.x.toko + ' — ' : ''}${anMsg(z.msg)}`));
       });
       const txt = t.join('\n');
       try { await navigator.clipboard.writeText(txt); }
