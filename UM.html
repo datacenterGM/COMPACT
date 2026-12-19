@@ -5380,7 +5380,7 @@ function toggleMenu(e) {
       else if (!shown.length) h += '<div class="empty">Tidak ada catatan dengan filter ini.</div>';
       else h += shown.map(x => {
         return `<div class="lv-anom bad an-card"><div class="an-head"><b>⚠ <button type="button" class="an-date" title="Buka lembar laporan hari ini" onclick="anOpen('${esc(x.d.tgl)}')">${esc(x.label)}</button> (${x.list.length})</b></div><ul>` +
-          x.list.map(z => `<li><span class="t-${z.lv}">${z.lv === 'err' ? 'SALAH' : 'CEK'}</span> ${z.x ? '<b>' + esc(z.x.faktur) + '</b> · ' + esc(z.x.toko) + ' — ' : ''}${esc(anMsg(z.msg))}</li>`).join('') + '</ul></div>';
+          x.list.map(z => `<li><span class="t-${z.lv}">${z.lv === 'err' ? 'SALAH' : 'CEK'}</span> ${z.x ? '<b>' + esc(z.x.faktur) + '</b> · ' + esc(z.x.toko) + ' — ' : ''}${esc(anMsg(z.msg)).replace(' (tagihan', '<br>(tagihan')}</li>`).join('') + '</ul></div>';
       }).join('');
       out.innerHTML = h;
     }
@@ -5399,7 +5399,7 @@ function toggleMenu(e) {
         const L = x.list.filter(z => anLv === 'all' || z.lv === anLv);
         if (!L.length) return;
         t.push('', x.label);
-        L.forEach(z => t.push(`- ${z.lv === 'err' ? 'SALAH' : 'CEK'} ${z.x ? z.x.faktur + ' · ' + z.x.toko + ' — ' : ''}${anMsg(z.msg)}`));
+        L.forEach(z => t.push(`- ${z.lv === 'err' ? 'SALAH' : 'CEK'} ${z.x ? z.x.faktur + ' · ' + z.x.toko + ' — ' : ''}${anMsg(z.msg).replace(' (tagihan', '\n  (tagihan')}`));
       });
       const txt = t.join('\n');
       try { await navigator.clipboard.writeText(txt); }
