@@ -42,7 +42,7 @@
   .msel-i:hover { background:var(--input); }
   .msel-i.all { border-bottom:1px solid var(--border); border-radius:5px 5px 0 0; margin-bottom:.2rem; font-weight:600; }
   .bar input[type="date"] { flex:0 0 9.5rem; width:9.5rem; box-sizing:border-box; }
-  .bar input[type="search"] { width:320px; max-width:100%; }
+  .bar input[type="search"] { flex:0 1 9rem; width:9rem; min-width:6rem; box-sizing:border-box; }
   #fStat { max-width:15rem; text-overflow:ellipsis; }
   .bar .brk { flex-basis:100%; height:0; }
   .bar .lbl { color:var(--muted); font-size:.78rem; }
@@ -51,6 +51,13 @@
   .btn-x { background:#1b7a3d; color:#fff; } .btn-x:hover { background:#14612f; } .btn-x:disabled { opacity:.6; cursor:wait; }
   .btn-g { background:transparent; color:var(--text); border:1px solid var(--border); }
   .btn-g:hover { background:rgba(127,127,127,.15); }
+  .xmenu { position:relative; }
+  .xm-btn { font-size:1rem; line-height:1; padding:.15rem .55rem; }
+  .xm-panel { display:none; position:absolute; right:0; top:calc(100% + 3px); z-index:60; min-width:12rem; padding:.25rem; background:var(--card); border:1px solid var(--border); border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.25); }
+  .xmenu.open .xm-panel { display:block; }
+  .xm-item { display:block; width:100%; text-align:left; background:transparent; color:var(--text); border:0; border-radius:5px; padding:.4rem .6rem; font-size:.8rem; font-family:inherit; cursor:pointer; white-space:nowrap; }
+  .xm-item:hover:not(:disabled) { background:var(--input); }
+  .xm-item:disabled { opacity:.6; cursor:wait; }
   .dx { border:1px solid var(--border); background:var(--input); color:#c62828; border-radius:6px; width:24px; height:24px; cursor:pointer; display:none; }
 
   .sum { background:var(--card); border-bottom:1px solid var(--border); flex:0 0 auto; }
@@ -282,6 +289,7 @@
   <div class="info" id="info">Memuat data…</div>
 </div>
 <div class="bar">
+  <input type="search" id="fQ" placeholder="Cari customer" title="Cari customer / faktur / sales / toko UM...">
   <select id="fPay" title="Pembayaran">
     <option value="ALL">Penjualan Semua</option>
     <option value="CASH">Penjualan Cash</option>
@@ -313,12 +321,15 @@
   <input type="date" id="fFrom" title="Tanggal (tunggal)"><input type="hidden" id="fTo">
   <button type="button" class="dx" id="fClr" title="Hapus filter tanggal">✕</button>
   <span class="lbl" id="umLast" title="Tanggal laporan Uang Masuk terakhir"></span>
-  <span class="brk"></span>
-  <input type="search" id="fQ" placeholder="Cari customer / faktur / sales / toko UM...">
   <span class="sp"></span>
   <button type="button" class="btn btn-g" id="bReload" title="Baca ulang data PJ dan UM">↻ Muat ulang</button>
-  <button type="button" class="btn btn-x" id="bXlsx" title="Simpan tabel yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print">📥 Simpan Excel</button>
-  <button type="button" class="btn btn-x" id="bXlsxUM" title="Simpan HANYA tabel DATA UANG MASUK yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print, untuk cek manual">📥 Simpan Excel UM</button>
+  <div class="xmenu" id="xMenu">
+    <button type="button" class="btn btn-g xm-btn" id="xMenuBtn" aria-label="Menu simpan Excel" title="Menu simpan Excel">☰</button>
+    <div class="xm-panel" id="xMenuPanel">
+      <button type="button" class="xm-item" id="bXlsx" title="Simpan tabel yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print">📥 Simpan Excel</button>
+      <button type="button" class="xm-item" id="bXlsxUM" title="Simpan HANYA tabel DATA UANG MASUK yang sedang tampil (semua halaman, sesuai filter) ke Excel siap print, untuk cek manual">📥 Simpan Excel UM</button>
+    </div>
+  </div>
 </div>
 <div class="wrap" id="wrap"><div class="msg">Memuat data…</div></div>
 <div class="pg" id="pg"></div>
@@ -808,17 +819,23 @@ function inDateRange(r) {
 }
 /* Pilihan bulan: boleh lebih dari satu (centang). Kosong = Semua Bulan. */
 const monthSel = new Set(); let monthKeys = [];
+/* Mode filter bulan: '6' = 6 bulan terakhir (default, ikut bergeser bila ada bulan baru) | 'all' = semua bulan | 'custom' = dicentang manual */
+let monthMode = '6'; let pjMonthKeys = [];
+function applySix() { monthSel.clear(); if (pjMonthKeys.length > 6) pjMonthKeys.slice(-6).forEach(k => monthSel.add(k)); }
+function setMonthAll() { monthMode = 'all'; monthSel.clear(); renderMonthUI(); }
 function monthName(k) { const a = String(k).split('-'); return BLN[+a[1] - 1] + ' ' + a[0]; }
 function monthOK(k) { return !monthSel.size || monthSel.has(k); }
 function monthLabelLong() { return [...monthSel].sort().map(monthName).join(', '); }
 function monthLabelShort() {
   const a = [...monthSel].sort();
+  if (monthMode === '6' && pjMonthKeys.length > 6) return '6 Bulan Terakhir';
   if (!a.length) return 'Semua Bulan';
   return a.map(k => BLN[+k.slice(5) - 1].slice(0, 3) + ' ' + k.slice(0, 4)).join(', ');
 }
 function renderMonthUI() {
   $('fMonthBtn').textContent = monthLabelShort() + ' ▾'; $('fMonthBtn').title = monthSel.size ? monthLabelLong() : 'Bulan — bisa centang lebih dari satu';
-  $('fMonthPanel').innerHTML = '<label class="msel-i all"><input type="checkbox" data-k=""' + (monthSel.size ? '' : ' checked') + '> Semua Bulan</label>' +
+  $('fMonthPanel').innerHTML = '<label class="msel-i all" style="border-bottom:0;margin-bottom:0;border-radius:5px"><input type="checkbox" data-k=""' + (monthSel.size ? '' : ' checked') + '> Semua Bulan</label>' +
+    '<label class="msel-i all"><input type="checkbox" data-k="__6"' + ((monthMode === '6' && pjMonthKeys.length > 6) ? ' checked' : '') + '> 6 Bulan Terakhir</label>' +
     monthKeys.map(k => '<label class="msel-i"><input type="checkbox" data-k="' + k + '"' + (monthSel.has(k) ? ' checked' : '') + '> ' + monthName(k) + '</label>').join('');
 }
 function populateMonths() {
@@ -831,7 +848,8 @@ function populateMonths() {
   const keys = [...set].sort();
   monthKeys = keys;
   [...monthSel].forEach(k => { if (!set.has(k)) monthSel.delete(k); });
-  if (!populateMonths.done && pjKeys.length) { monthSel.clear(); monthSel.add(pjKeys[pjKeys.length - 1]); populateMonths.done = true; }
+  pjMonthKeys = pjKeys;
+  if (monthMode === '6') applySix();   /* default: 6 bulan terakhir */
   renderMonthUI();
 }
 function populateSales() {
@@ -1703,7 +1721,7 @@ function renderCheck() {
     e.preventDefault();
     setView('pj');
     $('fPay').value = 'ALL'; syncBasis(); $('fBasis').value = 'FAKTUR'; $('fStat').value = 'ALL'; $('fProd').value = 'ALL';
-    monthSel.clear(); renderMonthUI(); $('fQ').value = '';
+    setMonthAll(); $('fQ').value = '';
     $('fFrom').value = goL.dataset.d; onDate('from');
   });
   const chips = $('cvChips');
@@ -1886,13 +1904,26 @@ $('wrap').addEventListener('click', e => {
   const x = curList[+tr.dataset.i]; if (x) openDetail(x);
 });
 $('fSales').addEventListener('change', refilter);
+/* Menu Excel (ikon tiga garis) */
+(function () {
+  const box = $('xMenu'), btn = $('xMenuBtn'), items = [$('bXlsx'), $('bXlsxUM')];
+  btn.addEventListener('click', e => { e.stopPropagation(); box.classList.toggle('open'); });
+  document.addEventListener('click', e => { if (!box.contains(e.target)) box.classList.remove('open'); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') box.classList.remove('open'); });
+  items.forEach(b => b.addEventListener('click', () => { box.classList.remove('open'); }));
+  /* selama Excel disiapkan, ikon menu menampilkan jam pasir */
+  const sync = () => { btn.textContent = items.some(b => b.disabled) ? '⏳' : '☰'; };
+  if (window.MutationObserver) items.forEach(b => new MutationObserver(sync).observe(b, { attributes: true, attributeFilter: ['disabled'] }));
+})();
 $('fMonthBtn').addEventListener('click', e => { e.stopPropagation(); $('fMonthBox').classList.toggle('open'); });
 document.addEventListener('click', e => { if (!$('fMonthBox').contains(e.target)) $('fMonthBox').classList.remove('open'); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('fMonthBox').classList.remove('open'); });
 $('fMonthPanel').addEventListener('change', e => {
   const cb = e.target.closest('input[data-k]'); if (!cb) return;
   const k = cb.dataset.k;
-  if (!k) monthSel.clear(); else if (cb.checked) monthSel.add(k); else monthSel.delete(k);
+  if (k === '__6') { monthMode = '6'; applySix(); }
+  else if (!k) { monthMode = 'all'; monthSel.clear(); }
+  else { monthMode = 'custom'; if (cb.checked) monthSel.add(k); else monthSel.delete(k); }
   renderMonthUI();
   if (monthSel.size) { $('fFrom').value = ''; $('fTo').value = ''; $('fClr').style.display = 'none'; }
   populateSales(); refilter();
@@ -1900,7 +1931,7 @@ $('fMonthPanel').addEventListener('change', e => {
 function onDate(ch) {
   let f = $('fFrom').value; $('fTo').value = f; let t = f;   // tanggal tunggal: dari = s/d
   $('fClr').style.display = (f || t) ? 'inline-block' : 'none';
-  if (f || t) { monthSel.clear(); renderMonthUI(); }
+  if (f || t) setMonthAll();
   populateSales(); refilter();
 }
 $('fFrom').addEventListener('change', () => onDate('from'));
@@ -2278,7 +2309,7 @@ function applyLink() {
   const r = allData.find(x => fkey(x) === k);
   if (r) $('fPay').value = isTempo(r) ? 'TEMPO' : 'CASH';
   $('fBasis').value = 'FAKTUR';
-  monthSel.clear(); renderMonthUI();
+  setMonthAll();
   $('fQ').value = q;
   syncBasis(); populateSales(); refilter();
 }
