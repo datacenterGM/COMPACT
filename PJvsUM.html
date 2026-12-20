@@ -47,12 +47,15 @@
   .bar .brk { flex-basis:100%; height:0; }
   .bar .lbl { color:var(--muted); font-size:.78rem; }
   .bar .sp { flex:1; }
+  .bar .lbl { white-space:nowrap; }
+  @media (min-width:769px) { .bar { flex-wrap:nowrap; } .bar select { min-width:0; flex:0 1 auto; } #fStat { max-width:12rem; } .msel { flex:0 1 9rem; min-width:6rem; } }
   .btn { padding:.2rem .8rem; border:0; border-radius:6px; font-size:.78rem; font-weight:600; cursor:pointer; white-space:nowrap; }
   .btn-x { background:#1b7a3d; color:#fff; } .btn-x:hover { background:#14612f; } .btn-x:disabled { opacity:.6; cursor:wait; }
   .btn-g { background:transparent; color:var(--text); border:1px solid var(--border); }
   .btn-g:hover { background:rgba(127,127,127,.15); }
   .xmenu { position:relative; }
-  .xm-btn { font-size:1rem; line-height:1; padding:.15rem .55rem; }
+  .xm-btn { font-size:1rem; line-height:1; padding:.15rem .3rem; }
+  #bReload { font-size:1rem; line-height:1; padding:.15rem .4rem; }
   .xm-panel { display:none; position:absolute; right:0; top:calc(100% + 3px); z-index:60; min-width:12rem; padding:.25rem; background:var(--card); border:1px solid var(--border); border-radius:8px; box-shadow:0 6px 18px rgba(0,0,0,.25); }
   .xmenu.open .xm-panel { display:block; }
   .xm-item { display:block; width:100%; text-align:left; background:transparent; color:var(--text); border:0; border-radius:5px; padding:.4rem .6rem; font-size:.8rem; font-family:inherit; cursor:pointer; white-space:nowrap; }
@@ -285,7 +288,7 @@
 <body>
 
 <div class="sum" id="sumBox">
-  <div class="sumh"><span>📊 RINGKASAN</span><span><button type="button" class="btn btn-g" id="chkBtn" title="Periksa apakah ada data penjualan / uang masuk yang tidak ikut terhitung">🔎 Cek kelengkapan data<span class="dot" id="vtDot"></span></button> <button type="button" class="btn btn-g" id="sumTgl">▲ Sembunyikan</button></span></div>
+  <div class="sumh"><span></span><span><button type="button" class="btn btn-g" id="chkBtn" title="Periksa apakah ada data penjualan / uang masuk yang tidak ikut terhitung">🔎 Cek kelengkapan data<span class="dot" id="vtDot"></span></button> <button type="button" class="btn btn-g" id="sumTgl">▲ Sembunyikan</button></span></div>
   <div class="info" id="info">Memuat data…</div>
 </div>
 <div class="bar">
@@ -322,7 +325,7 @@
   <button type="button" class="dx" id="fClr" title="Hapus filter tanggal">✕</button>
   <span class="lbl" id="umLast" title="Tanggal laporan Uang Masuk terakhir"></span>
   <span class="sp"></span>
-  <button type="button" class="btn btn-g" id="bReload" title="Baca ulang data PJ dan UM">↻ Muat ulang</button>
+  <button type="button" class="btn btn-g" id="bReload" aria-label="Muat ulang" title="Muat ulang — baca ulang data PJ dan UM">↻</button>
   <div class="xmenu" id="xMenu">
     <button type="button" class="btn btn-g xm-btn" id="xMenuBtn" aria-label="Menu simpan Excel" title="Menu simpan Excel">☰</button>
     <div class="xm-panel" id="xMenuPanel">
