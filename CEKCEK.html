@@ -6,23 +6,24 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 :root{--bg:#f3f6fb;--card:#fff;--text:#172033;--muted:#64748b;--line:#e2e8f0;--blue:#2563eb;--green:#15803d;--amber:#b45309;--red:#b91c1c}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
-button,select,input{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:white;border-radius:8px;padding:8px 12px;color:var(--text);font-weight:600}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:13px/1.35 "Segoe UI",system-ui,sans-serif}
+button,select,input{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:white;border-radius:6px;padding:4px 8px;color:var(--text);font-weight:600}
+button:disabled{opacity:.55;cursor:wait}
 button.primary{background:var(--blue);border-color:var(--blue);color:white}button.active{background:#dbeafe;border-color:#93c5fd;color:#1d4ed8}
-main{padding:16px 20px;max-width:1800px;margin:auto}
-.notice{padding:10px 13px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;color:#1e40af;margin-bottom:13px;font-size:13px}
-.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
-.toolbar input,.toolbar select{background:white;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--text)}
-.toolbar input{min-width:230px;flex:1}
-.cards{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:8px;margin:10px 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px;min-width:0}
-.card small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;font-weight:600;letter-spacing:.03em}
-.card strong{display:block;font-size:15px;font-weight:400;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card span{color:var(--muted);font-size:10px}
-.filters{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
-.filters button{font-size:12px;padding:7px 11px}
+main{padding:3px 16px 12px;max-width:1800px;margin:auto}
+.toolbar{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:4px 0}
+.toolbar input,.toolbar select{background:white;border:1px solid var(--line);border-radius:5px;padding:0 6px;color:var(--text);font-size:12px;height:24px;line-height:22px}
+.toolbar input{min-width:180px;flex:1;height:24px}
+.toolbar button{padding:0 8px;font-size:12px;border-radius:5px;height:24px;line-height:22px}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(130px,1fr));gap:6px;margin:0 0 5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px 9px;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 5px}
+.card small{display:inline;color:var(--muted);font-size:9px;text-transform:uppercase;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+.card strong{display:inline;font-size:12px;font-weight:400;margin-top:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card span{color:var(--muted);font-size:9px;flex-basis:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.filters{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
+.filters button{font-size:11.5px;padding:0 8px;height:23px;line-height:21px;border-radius:5px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.tablewrap{overflow:auto;max-height:calc(100vh - 340px);min-height:240px}
+.tablewrap{overflow:auto;max-height:calc(100vh - 230px);min-height:240px}
 table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px}
 th{position:sticky;top:0;background:#eaf0f8;color:#334155;text-align:left;padding:10px 9px;z-index:2;font-size:11px}
 td{padding:9px;border-bottom:1px solid #edf0f5}tr:hover td{background:#f8fbff}
@@ -30,21 +31,20 @@ td{padding:9px;border-bottom:1px solid #edf0f5}tr:hover td{background:#f8fbff}
 .tag{display:inline-block;padding:3px 7px;border-radius:20px;font-size:10px;font-weight:800}
 .ok{background:#dcfce7;color:#166534}.warn{background:#fef3c7;color:#92400e}.bad{background:#fee2e2;color:#991b1b}.info{background:#dbeafe;color:#1e40af}.muted{color:var(--muted)}
 .empty{text-align:center;padding:45px 15px;color:var(--muted)}
-.foot{padding:9px 12px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px}
+.foot{padding:7px 11px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:11.5px}
 #modal{display:none;position:fixed;inset:0;background:#0f172a99;z-index:10;align-items:center;justify-content:center;padding:16px}
 #modal.show{display:flex}.modalbox{background:white;border-radius:12px;max-width:760px;width:100%;max-height:88vh;overflow:auto;padding:18px;color:#172033}
 .modalhead{display:flex;justify-content:space-between;gap:10px;align-items:center}.modalbox h2{font-size:17px;margin:0 0 12px}.detailgrid{display:grid;grid-template-columns:150px 1fr;gap:7px 12px;font-size:13px}.detailgrid div:nth-child(odd){color:#64748b}
 @media(max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.tablewrap{max-height:65vh}}
-@media(max-width:520px){main{padding:10px}.cards{grid-template-columns:1fr 1fr}.card strong{font-size:13px}.detailgrid{grid-template-columns:110px 1fr}}
+@media(max-width:520px){main{padding:3px 10px 10px}.cards{grid-template-columns:1fr 1fr}.card strong{font-size:11.5px}.detailgrid{grid-template-columns:110px 1fr}}
 
-body{font-size:15px}table{font-size:13px}th{font-size:12px;padding:11px 10px}td{padding:10px;vertical-align:middle}
+body{font-size:14px}table{font-size:13px}th{font-size:12px;padding:11px 10px}td{padding:10px;vertical-align:middle}
 td.cust{white-space:normal;min-width:220px;max-width:320px}td small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;font-weight:400}
 .num.neg{color:var(--red);font-weight:700}
 tr.s-OK td:first-child{box-shadow:inset 4px 0 #16a34a}tr.s-NOMOR td:first-child,tr.s-BEDA td:first-child,tr.s-LAIN td:first-child{box-shadow:inset 4px 0 #d97706}tr.s-BELUM td:first-child{box-shadow:inset 4px 0 #dc2626}tr.s-TEMPO td:first-child{box-shadow:inset 4px 0 #2563eb}
 .tag{font-size:11px;padding:4px 9px}tr{cursor:pointer}
 .chips{display:flex;gap:4px}.chip{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid;white-space:nowrap}
 .c-ok{background:#dcfce7;color:#166534;border-color:#bbf7d0}.c-bad{background:#fee2e2;color:#991b1b;border-color:#fecaca}.c-na{background:#f1f5f9;color:#94a3b8;border-color:#e2e8f0}
-.legend{font-size:12.5px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:9px;padding:9px 13px;margin-bottom:10px}
 .dt{width:100%;border-collapse:collapse;white-space:normal;font-size:13.5px}.dt th{position:static;background:#eaf0f8;padding:8px 10px}.dt td{padding:8px 10px;border-bottom:1px solid #edf0f5}.dt td:first-child{color:#64748b;width:30%}
 @media(max-width:520px){.dt{font-size:12px}}
 
@@ -60,7 +60,6 @@ tbody tr:hover td{background:#fffbe6!important}
 </style></head>
 <body>
 <main>
-<div class="notice" id="sourceInfo">Menghubungkan ke penyimpanan PJ dan UM pada browser ini…</div>
 <div class="cards">
  <div class="card"><small>Total Faktur PJ</small><strong id="kPJ">—</strong><span id="kPJsub">Menunggu data</span></div>
  <div class="card"><small>Nominal Penjualan</small><strong id="kNom">—</strong><span>Mengikuti filter bulan</span></div>
@@ -68,7 +67,6 @@ tbody tr:hover td{background:#fffbe6!important}
  <div class="card"><small>Perlu Pemeriksaan</small><strong id="kCheck">—</strong><span>Ada data yang tidak sesuai</span></div>
  <div class="card"><small>Belum Masuk UM</small><strong id="kMiss">—</strong><span id="kMissSub">Tidak ada pasangan di UM</span></div>
 </div>
-<div class="legend"><b>Cara pemeriksaan (PJ → UM):</b> Customer→Toko · Alamat→Alamat · Produk FITRI→Minyak, selain FITRI→Rupa-rupa · Tempo→Piutang Tempo, Cash→Cash / Cash Dropping · Nominal · No. Faktur. Faktur dinyatakan <b>COCOK</b> bila semua item sesuai.<br><b>Filter bulan</b> mengikuti <b>tanggal penjualan (PJ)</b>; kartu angka dan tombol status ikut berubah sesuai bulan yang dipilih.</div>
 <div class="toolbar">
  <select id="month"><option value="">Bulan Penjualan: Semua</option></select>
  <select id="pay"><option value="">Pembayaran: Semua</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select>
@@ -91,19 +89,53 @@ tbody tr:hover td{background:#fffbe6!important}
 <script>
 const $=id=>document.getElementById(id);
 let rows=[], active='ALL', rawPJ=0, rawUM=0;
-const PAGE=500;let limit=PAGE;   /* tampilkan bertahap agar halaman tidak berat */
+const PAGE=500;let limit=PAGE;
 const rup=v=>'Rp '+Math.round(Number(v)||0).toLocaleString('id-ID');
-const num=v=>{if(typeof v==='number')return v;let s=String(v??'').trim().replace(/[^\d,.-]/g,'');if(!s)return 0;if(s.includes(',')&&s.includes('.'))s=s.replace(/\./g,'').replace(',','.');else if(s.includes(','))s=s.replace(',','.');return Number(s)||0};
+const num=v=>{
+ if(typeof v==='number')return v;
+ let s=String(v??'').trim().replace(/[^\d,.-]/g,'');
+ if(!s)return 0;
+ const neg=s.startsWith('-');s=s.replace(/-/g,'');
+ if(!s)return 0;
+ if(s.includes(',')&&s.includes('.')){
+  s=s.replace(/\./g,'').replace(',','.');
+ }else if(s.includes(',')){
+  if((s.match(/,/g)||[]).length>1)s=s.replace(/,/g,'');
+  else s=s.replace(',','.');
+ }else if(s.includes('.')){
+  if((s.match(/\./g)||[]).length>1||/\.\d{3}$/.test(s))s=s.replace(/\./g,'');
+ }
+ const n=Number(s);
+ if(!isFinite(n))return 0;
+ return neg?-n:n;
+};
 const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 const fkey=v=>norm(v).replace(/\s/g,'');
-const dateISO=v=>{if(!v)return '';if(v instanceof Date){const d=new Date(v.getTime()+43200000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}if(typeof v==='number'&&v>20000){let d=XLSX.SSF.parse_date_code(v);return d?`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`:''}let s=String(v).trim();let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);if(m){let y=+m[3];if(y<100)y+=2000;return `${y}-${String(+m[2]).padStart(2,'0')}-${String(+m[1]).padStart(2,'0')}`}m=s.match(/^(\d{4})-(\d\d)-(\d\d)/);return m?m[0]:''};
+const dateISO=v=>{
+ if(!v)return '';
+ if(v instanceof Date){const d=new Date(v.getTime()+43200000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+ if(typeof v==='number'&&v>20000){let d=XLSX.SSF.parse_date_code(v);return d?`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`:''}
+ let s=String(v).trim();
+ let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+ if(m){let y=+m[3];if(y<100)y+=2000;return `${y}-${String(+m[2]).padStart(2,'0')}-${String(+m[1]).padStart(2,'0')}`}
+ m=s.match(/^(\d{4})[\/.-](\d\d)[\/.-](\d\d)/);
+ return m?`${m[1]}-${m[2]}-${m[3]}`:'';
+};
 const fmtD=iso=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(iso||'');return m?`${m[3]}/${m[2]}/${m[1].slice(2)}`:(iso||'—')};
 const fmtDT=v=>{const d=new Date(v),p=n=>String(n).padStart(2,'0');return `${p(d.getDate())}/${p(d.getMonth()+1)}/${String(d.getFullYear()).slice(2)} ${p(d.getHours())}:${p(d.getMinutes())}`};
 const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const monthLabel=m=>{const x=/^(\d{4})-(\d\d)$/.exec(m||'');return x?BLN[+x[2]-1]+' '+x[1]:'Semua bulan'};
 const udate=v=>dateISO(v)||String(v||'');
 function idbRead(dbName,store,key){return new Promise((resolve,reject)=>{let req=indexedDB.open(dbName);req.onerror=()=>reject(req.error);req.onsuccess=()=>{let db=req.result;if(!db.objectStoreNames.contains(store)){db.close();resolve(null);return}let q=db.transaction(store,'readonly').objectStore(store).get(key);q.onsuccess=()=>{resolve(q.result??null);db.close()};q.onerror=()=>{reject(q.error);db.close()}}})}
-function getField(r,names){for(const n of names)if(r[n]!==undefined&&r[n]!==null&&String(r[n]).trim()!=='')return r[n];return ''}
+function getField(r,names){
+ const keys=Object.keys(r);
+ for(const n of names){
+  const target=n.toLowerCase().trim();
+  const k=keys.find(x=>x.toLowerCase().trim()===target);
+  if(k!==undefined&&r[k]!==undefined&&r[k]!==null&&String(r[k]).trim()!=='')return r[k];
+ }
+ return '';
+}
 async function readPJ(){
  const saved=await idbRead('pj-v1','pj-data','latest');if(!saved?.files?.length)throw Error('Data PJ belum tersimpan. Buka PJ.html dan pastikan file penjualan sudah di-upload.');
  if(!window.XLSX)throw Error('Library pembaca Excel belum termuat. Periksa koneksi internet lalu muat ulang.');
@@ -126,23 +158,51 @@ function aggregatePJ(list){
  }return [...map.values()].map(x=>({...x,sourceFiles:[...x.sourceFiles],payTypes:[...x.payTypes]}));
 }
 function aggregateUM(v){
- const map=new Map();for(const r of v.records){let fk=String(r.no_faktur||'').trim();if(!fk)continue;let key=fkey(fk)+'|'+norm(r.nama_toko)+'|'+(r.section||'CASH');let x=map.get(key);if(!x){x={fk,customer:r.nama_toko||'',alamat:r.alamat||'',sales:r.sales||'',total:0,tagihan:0,tgl:udate(r.tanggal_laporan_str),section:r.section||'CASH',mny:0,rpa:0,ket:r.status||''};map.set(key,x)}
- x.total+=num(r.total_bayar);x.tagihan+=num(r.tagihan);x.mny+=num(r.minyak_cash)+num(r.minyak_tf);x.rpa+=num(r.rupa_cash)+num(r.rupa_tf);{const d=udate(r.tanggal_laporan_str);if(d>x.tgl)x.tgl=d}if(r.status)x.ket=r.status;
- }const out=[...map.values()];out.forEach(prepUM);return out;
+ const map=new Map();
+ for(const r of v.records){
+  let fk=String(r.no_faktur||'').trim();if(!fk)continue;
+  let key=fkey(fk)+'|'+norm(r.nama_toko);
+  let x=map.get(key);
+  if(!x){x={fk,customer:r.nama_toko||'',alamat:r.alamat||'',sales:r.sales||'',total:0,tagihan:0,tgl:udate(r.tanggal_laporan_str),section:r.section||'CASH',sections:new Set(),mny:0,rpa:0,ket:r.status||''};map.set(key,x)}
+  const sec=r.section||'CASH';
+  x.sections.add(sec);x.section=sec;
+  x.total+=num(r.total_bayar);x.tagihan+=num(r.tagihan);
+  x.mny+=num(r.minyak_cash)+num(r.minyak_tf);
+  x.rpa+=num(r.rupa_cash)+num(r.rupa_tf);
+  const d=udate(r.tanggal_laporan_str);if(d>x.tgl)x.tgl=d;
+  if(r.status)x.ket=r.status;
+ }
+ const out=[...map.values()];out.forEach(prepUM);return out;
 }
-/* Siapkan data UM sekali saja (normalisasi nama/alamat/nomor faktur) supaya pencocokan tidak mengulang kerja berat */
 function toks(v){const n=norm(v);return n?n.split(' '):[]}
-function prepUM(x,i){x._i=i;x._fk=fkey(x.fk);x._cn=norm(x.customer);x._ct=x._cn?x._cn.split(' '):[];x._cs=new Set(x._ct);x._at=toks(x.alamat);x._as=new Set(x._at);}
+function prepUM(x,i){
+ x._i=i;x._fk=fkey(x.fk);x._cn=norm(x.customer);
+ x._ct=x._cn?x._cn.split(' '):[];x._cs=new Set(x._ct);
+ x._at=toks(x.alamat);x._as=new Set(x._at);
+ x._secTypes=new Set([...x.sections].map(s=>secType(s)));
+}
 function buildUMIndex(ums){const byFk=new Map(),tok=new Map();for(const u of ums){let a=byFk.get(u._fk);if(!a)byFk.set(u._fk,a=[]);a.push(u);for(const t of u._cs){let l=tok.get(t);if(!l)tok.set(t,l=[]);l.push(u)}}return {byFk,tok}}
 function tokSim(ax,bs,bl){if(!ax.length||!bl)return 0;let inter=0;for(const t of ax)if(bs.has(t))inter++;return inter/Math.max(ax.length,bl)}
-function nameSimilarity(a,b){let x=norm(a),y=norm(b);if(!x||!y)return 0;if(x===y)return 1;let ax=x.split(' ').filter(Boolean),by=y.split(' ').filter(Boolean);let inter=ax.filter(t=>by.includes(t)).length;return inter/Math.max(ax.length,by.length)}
+function nameSimilarity(a,b){
+ let x=norm(a),y=norm(b);
+ if(!x||!y)return 0;
+ if(x===y)return 1;
+ let ax=x.split(' ').filter(Boolean),by=y.split(' ').filter(Boolean);
+ if(!ax.length||!by.length)return 0;
+ const bySet=new Set(by);
+ let inter=0;
+ for(const t of ax)if(bySet.has(t))inter++;
+ return (2*inter)/(ax.length+by.length);
+}
 const secType=s=>{const n=norm(s);return /PIUTANG|TEMPO/.test(n)?'PIUTANG':/DROP/.test(n)?'DROPPING':'CASH'};
 const isTempo=p=>(p.payTypes||[]).some(x=>x.includes('TEMPO'));
 const NAMES={fk:'No. faktur',toko:'Customer/Toko',alamat:'Alamat',produk:'Produk (FITRI↔Minyak, selain FITRI↔Rupa-rupa)',bayar:'Jenis pembayaran',nominal:'Nominal'};
 function classify(p,umRows,idx){
  const pfk=fkey(p.fk),pcn=norm(p.customer),want=isTempo(p)?['PIUTANG']:['CASH','DROPPING'];
  const exact=idx.byFk.get(pfk)||[];
- let found=exact.find(u=>want.includes(secType(u.section))&&u._cn===pcn)||exact.find(u=>want.includes(secType(u.section)))||exact.find(u=>u._cn===pcn)||exact[0];
+ let found=exact.find(u=>want.some(w=>u._secTypes.has(w))&&u._cn===pcn)||
+           exact.find(u=>want.some(w=>u._secTypes.has(w)))||
+           exact.find(u=>u._cn===pcn)||exact[0];
  let method='Nomor faktur';
  if(!found){
   const pt=pcn?pcn.split(' '):[];let cands=[];
@@ -156,17 +216,18 @@ function classify(p,umRows,idx){
   }
   const pat=toks(p.alamat),pd=p.tgl?new Date(p.tgl):null;
   let ranked=cands.map(u=>{let ns=tokSim(pt,u._cs,u._ct.length),addr=tokSim(pat,u._as,u._at.length),amt=Math.abs(p.total-u.total),days=(p.tgl&&u.tgl)?Math.abs((pd-new Date(u.tgl))/86400000):999;return {u,ns,addr,amt,days,score:ns*4+addr*2+(amt<1?3:0)+(days<=7?1:0)}})
-   .filter(z=>z.ns>=.75&&(z.amt<1||z.addr>=.8&&z.days<=7)).sort((a,b)=>b.score-a.score);
+   .filter(z=>z.ns>=.66&&(z.amt<1||z.addr>=.8&&z.days<=7)).sort((a,b)=>b.score-a.score);
   if(ranked.length){found=ranked[0].u;method='Toko / alamat / nominal (nomor faktur beda)';}
  }
  if(!found)return {status:isTempo(p)?'TEMPO':'BELUM',checks:null,note:isTempo(p)?'Penjualan tempo belum ditemukan di UM (Piutang Tempo).':'Belum ditemukan pasangan yang cukup kuat di UM.'};
  const u=found,diff=p.total-u.total,hasSplit=(u.mny+u.rpa)>0;
+ const allSecOk=[...u._secTypes].every(t=>want.includes(t));
  const checks={
   fk:fkey(u.fk)===pfk?'ok':'bad',
-  toko:nameSimilarity(p.customer,u.customer)>=.75?'ok':'bad',
+  toko:nameSimilarity(p.customer,u.customer)>=.66?'ok':'bad',
   alamat:(!p.alamat||!u.alamat)?'na':(tokSim(toks(p.alamat),u._as,u._at.length)>=.6?'ok':'bad'),
   produk:!hasSplit?'na':(Math.abs(p.fitri-u.mny)<1&&Math.abs(p.lain-u.rpa)<1?'ok':'bad'),
-  bayar:want.includes(secType(u.section))?'ok':'bad',
+  bayar:allSecOk?'ok':'bad',
   nominal:Math.abs(diff)<1?'ok':'bad'};
  const bad=Object.keys(checks).filter(k=>checks[k]==='bad');
  const status=!bad.length?'OK':checks.fk==='bad'?'NOMOR':checks.nominal==='bad'?'BEDA':'LAIN';
@@ -183,7 +244,7 @@ const CLS={OK:'ok',NOMOR:'warn',BEDA:'warn',LAIN:'warn',BELUM:'bad',TEMPO:'info'
 const CK=[['fk','Faktur'],['toko','Toko'],['alamat','Alamat'],['produk','Produk'],['bayar','Bayar'],['nominal','Nominal']];
 const ico=k=>k==='ok'?'✓':k==='bad'?'✗':'–';
 const chips=r=>r.checks?'<div class="chips">'+CK.map(([k,l])=>`<span class="chip c-${r.checks[k]}">${ico(r.checks[k])} ${l}</span>`).join('')+'</div>':'<span class="muted">Tidak ada pasangan</span>';
-const secLabel=u=>({PIUTANG:'Piutang Tempo',DROPPING:'Cash Dropping',CASH:'Cash'})[secType(u.section)];
+const secLabel=u=>[...u._secTypes].map(t=>({PIUTANG:'Piutang Tempo',DROPPING:'Cash Dropping',CASH:'Cash'})[t]).join(' + ');
 function render(){
  const base=baseList(),list=base.filter(r=>active==='ALL'||r.status===active),counts={ALL:0,OK:0,NOMOR:0,BEDA:0,LAIN:0,BELUM:0,TEMPO:0};
  base.forEach(r=>{counts.ALL++;counts[r.status]=(counts[r.status]||0)+1});
@@ -216,9 +277,25 @@ function detail(r){const u=r.u||null,c=r.checks||{};$('mtitle').textContent='Det
  R('Pembayaran',isTempo(r)?'Tempo':'Cash',u?secLabel(u):'—',c.bayar)+R('Nominal',rup(r.total),u?rup(u.total):'—',c.nominal)+R('No. Faktur',r.fk,u?u.fk:'—',c.fk)+'</tbody></table>'+
  `<p class="muted">Tanggal PJ: ${fmtD(r.tgl)} · Tanggal UM: ${u?fmtD(u.tgl):'—'} · Sales: ${esc(r.sales||'—')}${u&&u.sales&&u.sales!==r.sales?' (UM: '+esc(u.sales)+')':''}<br>Cara cocok: ${esc(r.method||'—')}<br><b>${esc(r.note||'')}</b></p>`;
  $('details').className='';$('details').innerHTML=h;$('modal').classList.add('show')}
-async function load(){ $('sourceInfo').textContent='Membaca data dari IndexedDB…';try{await new Promise(r=>setTimeout(r,30));let [p,u]=await Promise.all([readPJ(),readUM()]);$('sourceInfo').textContent='Mencocokkan data PJ dengan UM…';await new Promise(r=>setTimeout(r,30));buildRows(p,u);let months=[...new Set(rows.map(r=>(r.tgl||'').slice(0,7)).filter(Boolean))].sort().reverse();let old=$('month').value;$('month').innerHTML='<option value="">Bulan Penjualan: Semua</option>'+months.map(m=>`<option value="${m}">${monthLabel(m)}</option>`).join('');if(months.includes(old))$('month').value=old;
- $('sourceInfo').innerHTML=`<b>Terhubung.</b> PJ: ${p.length.toLocaleString('id-ID')} baris detail · UM: ${u.records.length.toLocaleString('id-ID')} catatan · pembaruan UM: ${u.updatedAt?fmtDT(u.updatedAt):'—'}. Data dibaca dari browser dan origin yang sama.`;render();
- }catch(e){$('sourceInfo').textContent=e.message+' Pastikan PJ.html dan UM.html dibuka dari alamat/domain yang sama, bukan satu dari file lokal dan satu dari website.';$('table').innerHTML='<div class="empty">Data belum dapat dibaca.<br>'+esc(e.message)+'</div>'}}
+async function load(){
+ $('reload').disabled=true;
+ try{
+  await new Promise(r=>setTimeout(r,30));
+  let [p,u]=await Promise.all([readPJ(),readUM()]);
+  await new Promise(r=>setTimeout(r,30));
+  limit=PAGE;
+  buildRows(p,u);
+  let months=[...new Set(rows.map(r=>(r.tgl||'').slice(0,7)).filter(Boolean))].sort().reverse();
+  let old=$('month').value;
+  $('month').innerHTML='<option value="">Bulan Penjualan: Semua</option>'+months.map(m=>`<option value="${m}">${monthLabel(m)}</option>`).join('');
+  if(months.includes(old))$('month').value=old;
+  render();
+ }catch(e){
+  $('table').innerHTML='<div class="empty">Data belum dapat dibaca.<br>'+esc(e.message)+'</div>';
+ }finally{
+  $('reload').disabled=false;
+ }
+}
 const rerender=()=>{limit=PAGE;render()};let _st=null;
 $('reload').onclick=load;$('month').onchange=rerender;$('pay').onchange=rerender;$('search').oninput=()=>{clearTimeout(_st);_st=setTimeout(rerender,200)};
 $('table').onclick=e=>{if(e.target.closest('#more')){limit+=PAGE;render();return}const tr=e.target.closest('tbody tr');if(tr&&tr.dataset.id!==undefined)detail(rows[+tr.dataset.id])};
