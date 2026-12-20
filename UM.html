@@ -2334,7 +2334,7 @@ function toggleMenu(e) {
       if (!_titipDefaultSet && keys.length) {           // pertama kali: default = bulan terkini
         _titipDefaultSet = true;
         sel.value = keys[keys.length - 1];
-        cekSel = new Set();   // Cek TITIP: awal dibuka = semua bulan, agar tunggakan lama tidak tersembunyi
+        cekMode = '6'; cekSel = new Set();   // Cek TITIP: awal dibuka = 6 bulan terakhir (diterapkan di populateCekMonths)
       } else if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
       else sel.value = 'all';
 
@@ -2714,12 +2714,15 @@ function toggleMenu(e) {
     }
     // Filter bulan TITIP: centang beberapa bulan. Tanpa centang (atau semua dicentang) = semua bulan.
     let cekSel = new Set();
+    let cekMode = '6';   // '6' = 6 bulan terakhir (default, ikut bergeser bila ada bulan baru) | 'all' = semua bulan | 'custom' = dicentang manual
+    const cekLast6 = keys => keys.slice(-6);
     function cekSelectedMonths() {
       const keys = monthKeys(), sel = keys.filter(k => cekSel.has(k));
       return (!sel.length || sel.length === keys.length) ? [] : sel;
     }
     function cekMonthLabel() {
       const sel = cekSelectedMonths();
+      if (cekMode === '6' && monthKeys().length > 6) return '6 Bulan Terakhir';
       if (!sel.length) return 'Semua Bulan TITIP';
       return sel.length <= 2 ? sel.map(k => store[k]?.label || k).join(', ') : sel.length + ' bulan dipilih';
     }
@@ -2727,13 +2730,14 @@ function toggleMenu(e) {
       const panel = document.getElementById('cekMonthPanel'), btn = document.getElementById('cekMonthBtn');
       if (!panel || !btn) return;
       const keys = monthKeys(), none = !cekSelectedMonths().length;
-      panel.innerHTML = `<label class="msel-item"><input type="checkbox" ${none ? 'checked' : ''} onchange="cekClearMonths()"> <b>Semua Bulan</b></label><div class="msel-sep"></div>` +
+      panel.innerHTML = `<label class="msel-item"><input type="checkbox" ${none ? 'checked' : ''} onchange="cekClearMonths()"> <b>Semua Bulan</b></label>` +
+        `<label class="msel-item"><input type="checkbox" ${(cekMode === '6' && keys.length > 6) ? 'checked' : ''} onchange="cekPilih6()"> <b>6 Bulan Terakhir</b></label><div class="msel-sep"></div>` +
         keys.slice().reverse().map(k => `<label class="msel-item"><input type="checkbox" ${cekSel.has(k) ? 'checked' : ''} onchange="cekToggleMonth('${esc(k)}', this.checked)"> ${esc(store[k].label || k)}</label>`).join('');
       btn.textContent = cekMonthLabel() + ' ▾';
     }
     function populateCekMonths() {
       const keys = monthKeys();
-      cekSel = new Set([...cekSel].filter(k => keys.includes(k)));
+      cekSel = cekMode === '6' ? new Set(cekLast6(keys)) : new Set([...cekSel].filter(k => keys.includes(k)));
       cekBuildBox();
     }
     function cekTogglePanel(e) {
@@ -2754,8 +2758,9 @@ function toggleMenu(e) {
       pagState.cekTitip.page = 1;
       renderCekTitip();
     }
-    function cekClearMonths() { cekSel.clear(); cekApplyMonths(); }
-    function cekToggleMonth(k, on) { if (on) cekSel.add(k); else cekSel.delete(k); cekApplyMonths(); }
+    function cekClearMonths() { cekMode = 'all'; cekSel.clear(); cekApplyMonths(); }
+    function cekPilih6() { cekMode = '6'; cekSel = new Set(cekLast6(monthKeys())); cekApplyMonths(); }
+    function cekToggleMonth(k, on) { cekMode = 'custom'; if (on) cekSel.add(k); else cekSel.delete(k); cekApplyMonths(); }
     async function switchTitipSub(name) {
       _titipSub = name === 'cek' ? 'cek' : 'list';
       document.documentElement.classList.toggle('cek-active', _titipSub === 'cek');
