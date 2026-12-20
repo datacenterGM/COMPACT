@@ -299,6 +299,22 @@ body { padding: 0 !important; overflow: hidden; }
 @media(min-width:769px){ #tab-cekcash .cr-bar .cr-grow { flex: 0 1 220px; min-width: 150px; } }
 #tab-cekcash .cr-info.is-hidden { display: none !important; }
 #tab-cekcash .cr-btn.active { background: var(--cr-blue); color: var(--cr-pri); border-color: var(--cr-pri); }
+
+/* ===== Penyesuaian tampilan desktop (mengikuti contoh) ===== */
+@media (min-width: 769px) {
+  /* tombol Ringkasan & Excel rata kanan */
+  #tab-cekcash #ccDash { margin-left: auto; }
+  /* kartu ringkasan lebih lega */
+  #tab-cekcash .cr-info { gap: 8px 10px; margin: 6px 2px 8px; }
+  #tab-cekcash .cr-info > span:not(.cr-leg) { padding: 6px 13px; font-size: .8rem; border-radius: 8px; }
+  /* tabel: huruf lebih kecil, baris sedikit lebih lega */
+  #tab-cekcash #ccBody > table.cc-tbl { font-size: .7rem; }
+  #tab-cekcash #ccBody > table.cc-tbl td { padding: 5px 6px; }
+  #tab-cekcash #ccBody > table.cc-tbl thead th { font-size: .7rem; }
+  #tab-cekcash #ccBody > table.cc-tbl thead tr:first-child th { font-size: .76rem; }
+  #tab-cekcash #ccBody > table.cc-tbl .cr-kat { font-size: .62rem; }
+  #tab-cekcash #ccBody > table.cc-tbl .cr-ket { font-size: .64rem; }
+}
 </style>
 
 <div class="tab-content active" id="tab-cekcash">
