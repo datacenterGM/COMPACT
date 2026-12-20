@@ -1,6 +1,12 @@
 /* backup.js — Backup, Restore & Sync antar-device (dipindah dari index lama).
  * Dimuat di SEMUA halaman. Panel dibuka dengan: LaporanBackup.open()
- * Dashboard (index.html): sinkron otomatis penuh. Halaman lain: hanya mengirim perubahan, dan hanya reload sendiri bila device masih KOSONG (device baru). */
+ * Dashboard (index.html): sinkron otomatis penuh. Halaman lain: hanya mengirim perubahan, dan hanya reload sendiri bila device masih KOSONG (device baru).
+ *
+ * REVISI KECEPATAN (unduh dari cloud):
+ *  A) Potongan data diunduh PARALEL (4 sekaligus) dengan progres "n/total", bukan satu request raksasa.
+ *  C) Pemulihan tipe ($d tanggal / $ab biner) memakai penelusuran ringan, bukan reviver JSON.parse yang memanggil Object.keys di tiap objek.
+ *  Penanda waktu tiap tahap: console ([sync] ...) dan tersimpan di localStorage 'syncTiming' (tampil di panel Backup/Sync).
+ *  Sidik jari (fpWalk/quick/fpOfSnap) dan format data di cloud TIDAK diubah. */
 (function () {
 function __bkBoot() {
   const st = document.createElement("style"); st.textContent = "  .bk-ov{font-family:\"Segoe UI\",Arial,sans-serif;--bg:#fff;--tx:#1e293b;--mu:#64748b;--bd:#d6dde8;--pr:#1f4e8c;display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);align-items:stretch;justify-content:flex-end;padding:0}\n  .bk-ov.dk{--bg:#161b22;--tx:#e6edf3;--mu:#8b949e;--bd:#30363d;--pr:#2f5fa8}\n  .bk-ov.show{display:flex}\n@keyframes bkIn{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}\n  .bk-box{background:var(--bg);color:var(--tx);width:min(100%,360px);height:100%;max-height:none;overflow:auto;border-radius:0;padding:16px 14px calc(16px + env(safe-area-inset-bottom,0px));border:0;border-left:1px solid var(--bd);box-shadow:-8px 0 30px rgba(0,0,0,.35);animation:bkIn .22s ease-out;font-size:.78rem;line-height:1.45}\n  .bk-box h3{font-size:.9rem;margin:2px 0 6px;display:flex;justify-content:space-between;align-items:center}\n  .bk-box h3 button{background:none;border:0;color:var(--mu);font-size:1.1rem;cursor:pointer}\n  .bk-box .mu{color:var(--mu);font-size:.72rem}\n  .bk-b{display:block;width:100%;text-align:left;padding:9px 12px;margin:6px 0;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--tx);font:600 .8rem inherit;font-family:inherit;cursor:pointer}\n  .bk-b.p{background:var(--pr);color:#fff;border-color:var(--pr)} .bk-b:disabled{opacity:.45;cursor:not-allowed}\n  .bk-hr{border:0;border-top:1px solid var(--bd);margin:12px 0}\n  #bkMsg{margin-top:8px;padding:7px 9px;border-radius:7px;background:rgba(37,99,235,.12);display:none;word-break:break-word}\n  #bkMsg.err{background:rgba(220,38,38,.14);color:#dc2626}\n  .bk-lnk{background:none;border:0;color:var(--pr);text-decoration:underline;cursor:pointer;font-size:.72rem;padding:0}"; document.head.appendChild(st);
@@ -27,9 +33,22 @@ const IS_HOME = /\/(index\.html|cari\.html)?$/i.test(location.pathname);   /* ha
 const DEFAULT_CODE = 'yhK0ZtOq7De3kJjokhomkRgD';
 const $ = s => document.querySelector(s), LS = localStorage, CHUNK = 900000, PFX = 'COMPACT_Backup_Laporan_', PFX_OLD = 'Backup_Laporan_';
 const HAS_DIR = 'showDirectoryPicker' in window, HAS_GZ = typeof CompressionStream !== 'undefined';
+const DL_PARALLEL = 4;   /* jumlah potongan yang diunduh bersamaan (3-6 aman) */
 const fmtT = t => t ? new Date(t).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
 const rq = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const txd = t => new Promise((ok, no) => { t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error); });
+/* ---------- penanda waktu (untuk mencari bagian yang paling lambat) ---------- */
+function mkTimer() {
+  const t0 = performance.now(); let last = t0; const r = [];
+  const f = l => { const n = performance.now(); r.push(l + ' ' + Math.round(n - last) + 'ms'); last = n; };
+  f.save = tag => {
+    const s = tag + ': ' + r.join(' • ') + ' • TOTAL ' + Math.round(performance.now() - t0) + 'ms';
+    try { console.log('[sync] ' + s); } catch (_) {}
+    try { LS.setItem('syncTiming', s); } catch (_) {}
+    return s;
+  };
+  return f;
+}
 const idb = (d, s, kp) => new Promise((ok, no) => {
   /* Pastikan object store 's' ada TANPA menghapus data.
      - Dibuka tanpa nomor versi -> tidak ada VersionError bila halaman lain sudah menaikkan versi.
@@ -76,14 +95,27 @@ const enc = o => JSON.stringify(o, function (k, v) {
   if (isBin(x)) return { $ab: abToB64(bytesOf(x)) };
   return v;
 });
-const dec = t => JSON.parse(t, (k, v) => {
-  if (v && typeof v === 'object') {
+/* Pemulihan tipe: aturan SAMA dengan reviver lama (objek berkunci tunggal '$d' -> Date, '$ab' -> ArrayBuffer),
+   tetapi ditelusuri langsung setelah JSON.parse tanpa reviver: tanpa Object.keys/callback di tiap simpul. */
+function revive(v) {
+  if (v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i++) { const x = v[i]; if (x !== null && typeof x === 'object') { const y = revive(x); if (y !== x) v[i] = y; } }
+    return v;
+  }
+  if ('$d' in v || '$ab' in v) {
     const ks = Object.keys(v);
-    if (ks.length === 1 && '$d' in v) return new Date(v.$d == null ? NaN : v.$d);
-    if (ks.length === 1 && '$ab' in v) return b64ToAb(v.$ab);
+    if (ks.length === 1 && ks[0] === '$d') return new Date(v.$d == null ? NaN : v.$d);
+    if (ks.length === 1 && ks[0] === '$ab') return b64ToAb(v.$ab);
+  }
+  for (const k in v) {
+    if (!Object.prototype.hasOwnProperty.call(v, k)) continue;
+    const x = v[k];
+    if (x !== null && typeof x === 'object') { const y = revive(x); if (y !== x) v[k] = y; }
   }
   return v;
-});
+}
+const dec = t => revive(JSON.parse(t));
 const pipe = async (u, S) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new S('gzip'))).arrayBuffer());
 const b64 = u => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(new Blob([u])); });
 const unb64 = async s => new Uint8Array(await (await fetch('data:application/octet-stream;base64,' + s)).arrayBuffer());
@@ -236,9 +268,13 @@ async function pack(o) {
   if (!HAS_GZ) return utf8(j);
   return new Uint8Array(await new Response(new Blob([j]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 }
-async function unpack(u) {
+async function unpack(u, T) {
   if (u[0] === 0x1f && u[1] === 0x8b) u = await pipe(u, DecompressionStream);
-  const o = dec(new TextDecoder().decode(u));
+  if (T) T('gunzip');
+  const txt = new TextDecoder().decode(u);
+  if (T) T('decode-teks');
+  const o = dec(txt);
+  if (T) T('parse+pulihkan-tipe');
   if (!o || !o.d) throw new Error('File bukan backup Laporan yang valid.');
   return o;
 }
@@ -316,21 +352,50 @@ async function upload() {
 /* Setelah data cloud/backup ditulis ke penyimpanan: beri tahu halaman induk (index.html) supaya tab lain yang sudah terbuka
    (dan masih menampilkan data kosong) dimuat ulang. Tanpa ini, tab yang dibuka SEBELUM data tiba tetap kosong. */
 function notifyPulled() { try { const bc = new BroadcastChannel('laporan-pulled'); bc.postMessage({ from: location.pathname + location.search }); bc.close(); } catch (e) {} }
+/* Unduh satu potongan; ulangi sekali bila gagal sementara (jaringan HP sering putus-nyambung). */
+async function fetchPart(ns, ver, i) {
+  for (let t = 0; ; t++) {
+    try {
+      const r = await sb(`laporan_sync?select=data&ns=eq.${ns}&ver=eq.${encodeURIComponent(ver)}&part=eq.${i}`);
+      if (!r || !r[0] || typeof r[0].data !== 'string') throw new Error('Data cloud belum lengkap, coba lagi.');
+      return r[0].data;
+    } catch (e) { if (t >= 1 || (e && e.message === 'TABEL_BELUM_ADA')) throw e; }
+  }
+}
 async function download(silent) {
   /* Ambil dari cloud memakai Kode Sinkron yang sudah tersimpan di perangkat.
      Tombol Ambil tidak lagi memunculkan prompt PIN/Kode. Kode tetap diperlukan
      untuk membuka enkripsi; atur satu kali melalui Upload / Ganti Kode Sinkron. */
   const code = LS.getItem('syncCode');
   if (!code) throw new Error('Kode Sinkron belum disimpan di perangkat ini. Atur satu kali melalui Backup/Sync → Upload atau Ganti Kode Sinkron, lalu klik Ambil Data Terbaru lagi.');
-  const m = await cloudMeta(code);
+  const T = mkTimer();
+  const m = await cloudMeta(code); T('meta');
   if (!m) throw new Error('Belum ada data di cloud untuk Kode Sinkron ini.');
   msg('Mengambil data dari cloud...');
-  const rows = await sb(`laporan_sync?select=part,data&ns=eq.${await nsOf(code)}&ver=eq.${encodeURIComponent(m.ver)}&part=gte.0&order=part`);
-  if (!rows || rows.length !== m.n) throw new Error('Data cloud belum lengkap, coba lagi.');
-  const o = await unpack(await unseal(await unb64(rows.map(r => r.data).join('')), code));
+  /* Unduh potongan secara paralel; urutan dijaga lewat indeks, jadi hasil gabungan sama persis dengan cara lama. */
+  const ns = await nsOf(code), parts = new Array(m.n), queue = Array.from({ length: m.n }, (_, i) => i);
+  let got = 0, failed = false;
+  const progress = () => { const t = `Mengambil data dari cloud ${got}/${m.n}...`; msg(t); if (QUIET) pill('⏳ ' + t, 'busy'); };
+  progress();
+  const worker = async () => {
+    while (queue.length && !failed) {
+      const i = queue.shift();
+      try { parts[i] = await fetchPart(ns, m.ver, i); } catch (e) { failed = true; throw e; }
+      got++; progress();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(DL_PARALLEL, m.n) }, worker));
+  if (parts.length !== m.n || parts.some(p => typeof p !== 'string')) throw new Error('Data cloud belum lengkap, coba lagi.');
+  T('unduh ' + m.n + ' potongan');
+  const joined = parts.join('');
+  const bin = await unb64(joined); T('base64->bytes (' + Math.round(joined.length / 1048576 * 10) / 10 + ' MB teks)');
+  const plain = await unseal(bin, code); T('dekripsi');
+  const o = await unpack(plain, T);
   if (!silent && !confirm(`Ambil data dari cloud (${fmtT(m.ver)})?\n\n${sum(o)}\n\nData di device ini akan DITIMPA.`)) return msg('Dibatalkan.');
-  const rd = await apply(o); LS.setItem('syncLast', m.ver); LS.setItem('syncFp', (await quick()).fp); LS.removeItem('syncHash');
+  const rd = await apply(o); T('tulis ke penyimpanan');
+  LS.setItem('syncLast', m.ver); LS.setItem('syncFp', (await quick()).fp); LS.removeItem('syncHash'); T('hitung sidik jari');
   if (rd) { LS.setItem('syncFp', 'tanda-dicek-lokal'); LS.removeItem('syncChecked'); }   /* ada tanda dicek lokal yang lebih baru: jangan dianggap sudah tersinkron, kirim ke cloud setelah muat ulang */
+  T.save('Unduh dari cloud');
   notifyPulled(); msg('✅ Selesai. Memuat ulang...'); setTimeout(() => location.reload(), 700);
 }
 
@@ -510,7 +575,7 @@ async function status() {
   const c = LS.getItem('syncCode');
   if (!c) cl = 'Kode Sinkron belum diatur';
   else try { const m = await cloudMeta(c); cl = m ? fmtT(m.ver) : 'belum ada'; } catch (e) { cl = e.message === 'TABEL_BELUM_ADA' ? 'tabel Supabase belum dibuat' : 'tidak terhubung'; }
-  $('#syStat').textContent = `Sync terakhir di device ini: ${fmtT(loc)} • Data di Cloud: ${cl}`;
+  $('#syStat').textContent = `Sync terakhir di device ini: ${fmtT(loc)} • Data di Cloud: ${cl}` + (LS.getItem('syncTiming') ? ` • Waktu proses terakhir → ${LS.getItem('syncTiming')}` : '');
 }
 const isDark = () => { const m = (getComputedStyle(document.body).backgroundColor || '').match(/[\d.]+/g) || []; if (m.length > 3 && +m[3] === 0) return false; return m.length >= 3 && (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) < 128; };
 function openPanel() { const ov = $('#bkOv'); ov.classList.toggle('dk', isDark()); ov.classList.add('show'); $('#bkMsg').style.display = 'none'; status(); }
