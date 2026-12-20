@@ -621,6 +621,52 @@
     .lh-save:hover:not(:disabled) { background:var(--row-hover); }
     .lh-dayb { background:none; border:none; cursor:pointer; font-size:11px; padding:0 2px; margin-left:4px; opacity:.55; vertical-align:baseline; }
     .lh-dayb:hover { opacity:1; }
+    /* ===== Tab TITIP (Daftar TITIP & Cek TITIP): gaya lembar, hanya tampilan ===== */
+    #tab-titip :is(#titipSubList, #titipSubCek) .table-wrap { background:#fff; border:1px solid #000; border-radius:0; font-family:Calibri,Arial,sans-serif; }
+    #tab-titip :is(#titipSubList, #titipSubCek) table { border-collapse:collapse; font-size:12px; }
+    #tab-titip :is(#titipSubList, #titipSubCek) th, #tab-titip :is(#titipSubList, #titipSubCek) td {
+      border:1px solid #000; padding:2px 6px; white-space:nowrap; font-size:12px; line-height:1.35;
+      color:#000; background:#fff; text-transform:none; letter-spacing:0;
+    }
+    #tab-titip :is(#titipSubList, #titipSubCek) th { background:#0d3b9e; color:#fff; font-weight:700; text-align:center; padding:4px 6px; }
+    #tab-titip :is(#titipSubList, #titipSubCek) td { text-align:right; }
+    #tab-titip :is(#titipSubList, #titipSubCek) td.center { text-align:center; }
+    #tab-titip :is(#titipSubList, #titipSubCek) td.text-left { text-align:left; }
+    #tab-titip :is(#titipSubList, #titipSubCek) td strong, #tab-titip :is(#titipSubList, #titipSubCek) td b { font-weight:700; }
+    #tab-titip :is(#titipSubList, #titipSubCek) tr.total-row td { background:#ccd4de; font-weight:700; border-top:1px solid #000; }
+    #tab-titip :is(#titipSubList, #titipSubCek) .empty-rincian { text-align:center; color:#000; }
+    /* Daftar TITIP */
+    #tab-titip #titipSubList td:nth-child(2), #tab-titip #titipSubList td:nth-child(3) { text-align:center; }
+    #tab-titip #titipBody tr td:nth-child(9) { background:#fde9d9; font-weight:700; }
+    #tab-titip #titipBody tr:hover td { background:#eaf1fb; }
+    #tab-titip #titipBody tr:hover td:nth-child(9) { background:#fbd9bd; }
+    /* Cek TITIP */
+    #tab-titip #titipSubCek thead tr.cek-month-row td {
+      background:#dfe7f7; color:#000; font-weight:700; text-align:left; white-space:normal;
+      padding:4px 8px; border:1px solid #000;
+    }
+    #tab-titip #titipSubCek .cek-xl { background:#fff; color:#000; border:1px solid #666; border-radius:4px; padding:0 8px; font-size:11px; }
+    #tab-titip #titipSubCek table.cek-month-table thead th.cek-mth { background:#0d3b9e; color:#fff; font-size:12px; letter-spacing:0; padding:4px 6px; border:1px solid #000; }
+    #tab-titip #titipSubCek table.cek-month-table thead tr.cek-h2 th { background:#2456c8; color:#fff; font-size:11.5px; font-weight:600; padding:3px 6px; border:1px solid #000; }
+    #tab-titip #titipSubCek table.cek-month-table thead th.cek-grp { border-left:1px solid #000; }
+    #tab-titip #titipSubCek table.cek-month-table tbody td.cek-grp { border-left:1px solid #000; }
+    #tab-titip #titipSubCek tr.cek-row td:nth-child(2) { text-align:center; }
+    #tab-titip #titipSubCek tr.cek-row:hover td { background:#eaf1fb; }
+    #tab-titip #titipSubCek tr.cek-row td:nth-last-child(2) { background:#fde9d9; font-weight:700; }
+    #tab-titip #titipSubCek tr.cek-row:hover td:nth-last-child(2) { background:#fbd9bd; }
+    #tab-titip #titipSubCek tr.cek-row:focus-visible { outline:2px solid #0d3b9e; outline-offset:-2px; }
+    #tab-titip #titipSubCek .cek-pay { color:#0369a1; font-weight:700; }
+    #tab-titip #titipSubCek .cek-sisa { color:#333; }
+    #tab-titip #titipSubCek .cek-na { color:#999; opacity:1; }
+    #tab-titip #titipSubCek table.cek-month-table { margin-bottom:14px; }
+    /* badge di tab TITIP: kecil dan berwarna terang agar terbaca di latar putih */
+    #tab-titip :is(#titipSubList, #titipSubCek) .badge { padding:0 7px; font-size:11px; line-height:1.5; border-radius:4px; box-shadow:none; text-shadow:none; }
+    #tab-titip :is(#titipSubList, #titipSubCek) .badge-lunas { background:#e0f2fe; color:#0369a1; border:1px solid #0ea5e9; }
+    #tab-titip :is(#titipSubList, #titipSubCek) .badge-titip { background:#fee2e2; color:#b91c1c; border:1px solid #ef4444; }
+    #tab-titip :is(#titipSubList, #titipSubCek) .badge-sebagian { background:#fef3c7; color:#b45309; border:1px solid #f59e0b; }
+    #tab-titip :is(#titipSubList, #titipSubCek) .badge-tf { background:#dbeafe; color:#1d4ed8; }
+    #tab-titip :is(#titipSubList, #titipSubCek) .badge-bg { background:#f3e8ff; color:#7e22ce; }
+    #tab-titip :is(#titipSubList, #titipSubCek) .cek-chain { background:#f3e8ff; color:#7e22ce; }
     /* badge Ket diperkecil agar baris tetap kompak */
     #tab-rincian .badge { padding:0 7px; font-size:11px; line-height:1.5; border-radius:4px; box-shadow:none; text-shadow:none; }
     #tab-rincian .badge-lunas { background:#e0f2fe; color:#0369a1; border:1px solid #0ea5e9; }
