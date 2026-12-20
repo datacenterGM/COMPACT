@@ -662,6 +662,21 @@
     :root[data-theme="dark"] .filter-bar .tab-sel:hover { background-color: #22324e; }
     @media (max-width: 768px) { .filter-bar .tabs { flex: 1 1 100%; } .filter-bar .tab-sel { width: 100%; max-width: none; } }
   </style>
+<style>
+    /* === Tab Ringkasan (tambahan, berdiri sendiri) === */
+    .rk-wrap { padding: 4px 12px 14px; }
+    .rk-note { font-size: .74rem; color: var(--muted); margin: 8px 0 2px; }
+    .rk-h1 { font-size: 1.05rem; font-weight: 700; color: #1f3b73; margin: 10px 0 2px; }
+    .rk-h2 { font-size: 1.05rem; font-weight: 700; color: #1f3b73; margin: 6px 0 8px; }
+    .rk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+    @media (max-width: 1000px) { .rk-grid { grid-template-columns: 1fr; } }
+    .rk-tbl { width: 100%; margin-bottom: 14px; }
+    .rk-tbl th { background-color: #1f3b73; }
+    .rk-tbl td.rk-bln { text-transform: lowercase; }
+    .rk-tbl tfoot td { position: static; }
+    :root[data-theme="dark"] .rk-h1, :root[data-theme="dark"] .rk-h2 { color: #9ecbff; }
+    :root[data-theme="dark"] .rk-tbl th { background-color: #1f4e8c; }
+  </style>
 </head>
 <body class="no-data" data-tab="lengkap">
 
@@ -683,6 +698,7 @@
         <button class="tab active" data-tab="lengkap">Data Lengkap</button>
         <button class="tab" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
         <button class="tab" data-tab="cek">🔎 Cek Cash Dropping <span class="tab-n" id="cekN"></span></button>
+        <button class="tab" data-tab="ringkasan">📊 Ringkasan</button>
       </div>
         <label class="f fgrow"><span class="fl">CARI PRODUK / CUSTOMER / FAKTUR</span>
           <input type="text" class="search-box" id="globalSearch" placeholder="Ketik untuk mencari...">
@@ -794,6 +810,10 @@
         </div>
         <div class="table-wrapper"><div id="table-cek"></div></div>
         <div class="pagination" id="page-cek"></div>
+      </div>
+
+      <div class="tab-content" id="tab-ringkasan">
+        <div class="table-wrapper"><div id="table-ringkasan"></div></div>
       </div>
 
       <div class="tab-content" id="tab-batal">
@@ -2972,6 +2992,82 @@
     } catch (e) {}
   </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
+<script>
+/* ===== TAB RINGKASAN =====
+   Rekap bulanan per kelompok produk (Fitri / Rupa-Rupa). Hanya MEMBACA data yang sudah ada (allData),
+   tidak mengubah data, penyimpanan, maupun tab lain. Faktur batal & pasangan batal tidak dihitung
+   (aturan sama dengan kartu total). Mengikuti filter: Sales, Tanggal, dan kotak pencarian.
+   Filter Bulan sengaja tidak dipakai karena tabel ini memang merekap per bulan. */
+(function () {
+  tabState.ringkasan = { data: [], filtered: [], page: 1, search: '' };
+  const origRender = window.renderTab;
+
+  function rkRows() {
+    let base = allData;
+    if (dateFrom || dateTo) base = base.filter(inDateRange);
+    if (salesFilter) base = base.filter(r => (r.orphan && !r.Sales) || sKey(r) === salesFilter);
+    const q = tabState.ringkasan.search || '';
+    if (q) {
+      const nq = normSearch(q), words = nq.split(' ').filter(Boolean);
+      const esc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const wb = '(^|[^a-z0-9])';
+      const phraseRe = new RegExp(wb + esc(nq));
+      const wordRes = words.map(w => new RegExp(wb + esc(w)));
+      let hit = base.filter(r => phraseRe.test(searchHay(r)));
+      if (!hit.length) hit = base.filter(r => { const h = searchHay(r); return wordRes.every(re => re.test(h)); });
+      base = hit;
+    }
+    return base;
+  }
+
+  function rkAggregate(rows) {
+    const F = new Map(), R = new Map();
+    rows.forEach(r => {
+      const k = fkey(r);
+      if (batalMap[k] || r._pair) return;
+      const mk = monthKeyOf(r.Tanggal); if (!mk) return;
+      const g = MINYAK_RE.test(String(r.Produk || '')) ? F : R;
+      let e = g.get(mk); if (!e) g.set(mk, e = { qty: 0, nom: 0, profit: 0 });
+      const q = Number(r.Jumlah) || 0, t = Number(r.Total) || 0;
+      e.qty += q; e.nom += t; e.profit += t - (Number(r['Harga Beli']) || 0) * q;
+    });
+    return { F, R };
+  }
+
+  function rkTable(title, map, multiYear) {
+    const keys = [...map.keys()].sort();
+    let h = '<div class="rk-h2">' + title + '</div>';
+    if (!keys.length) return h + '<div class="empty-msg" style="padding:1rem">Tidak ada data</div>';
+    const n0 = v => formatNum(Math.round(v));
+    const q0 = v => formatNum(Math.round(v * 100) / 100);
+    let tq = 0, tn = 0, tp = 0;
+    h += '<table class="rk-tbl"><thead><tr><th>Bulan</th><th>Qty</th><th>Nominal Penjualan</th><th>Profit</th></tr></thead><tbody>';
+    keys.forEach(k => {
+      const e = map.get(k); tq += e.qty; tn += e.nom; tp += e.profit;
+      const [y, m] = k.split('-');
+      const lbl = (BLN[+m - 1] || m).toLowerCase() + (multiYear ? ' ' + y : '');
+      h += '<tr><td class="rk-bln">' + lbl + '</td><td class="num">' + q0(e.qty) + '</td><td class="num">' + n0(e.nom) + '</td><td class="num">' + n0(e.profit) + '</td></tr>';
+    });
+    h += '</tbody><tfoot><tr><td>TOTAL</td><td class="num">' + q0(tq) + '</td><td class="num">' + n0(tn) + '</td><td class="num">' + n0(tp) + '</td></tr></tfoot></table>';
+    return h;
+  }
+
+  function rkHtml() {
+    const { F, R } = rkAggregate(rkRows());
+    const years = new Set([...F.keys(), ...R.keys()].map(k => k.slice(0, 4)));
+    const multi = years.size > 1;
+    return '<div class="rk-wrap"><div class="rk-h1">Rekap Data Bulanan (mengikuti filter aktif)</div>' +
+      '<div class="rk-note">Faktur batal tidak dihitung. Filter Bulan tidak dipakai di sini; Sales, Tanggal, dan pencarian berlaku.</div>' +
+      '<div class="rk-grid"><div>' + rkTable('Produk Fitri', F, multi) + '</div><div>' + rkTable('Produk Rupa Rupa', R, multi) + '</div></div></div>';
+  }
+
+  window.renderTab = function (key) {
+    if (key !== 'ringkasan') return origRender.apply(this, arguments);
+    const k = document.getElementById('kpiCards'); if (k) k.style.display = 'none';
+    document.getElementById('table-ringkasan').innerHTML = rkHtml();
+  };
+})();
+</script>
 <script src="backup.js"></script>
 <script>
 /* Pesan awal "Tunggu Sebentar.. Ambil Data Server" tampil selama aplikasi mengecek/mengambil data dari server.
