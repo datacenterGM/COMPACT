@@ -3056,7 +3056,7 @@
     const { F, R } = rkAggregate(rkRows());
     const years = new Set([...F.keys(), ...R.keys()].map(k => k.slice(0, 4)));
     const multi = years.size > 1;
-    return '<div class="rk-wrap"><div class="rk-h1">Rekap Data Bulanan (mengikuti filter aktif)</div>' +
+    return '<div class="rk-wrap">' +
       '<div class="rk-note">Faktur batal tidak dihitung. Filter Bulan tidak dipakai di sini; Sales, Tanggal, dan pencarian berlaku.</div>' +
       '<div class="rk-grid"><div>' + rkTable('Produk Fitri', F, multi) + '</div><div>' + rkTable('Produk Rupa Rupa', R, multi) + '</div></div></div>';
   }
