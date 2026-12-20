@@ -659,6 +659,17 @@
     #tab-titip #titipSubCek .cek-sisa { color:#333; }
     #tab-titip #titipSubCek .cek-na { color:#999; opacity:1; }
     #tab-titip #titipSubCek table.cek-month-table { margin-bottom:14px; }
+    /* Cek TITIP: pembayaran ditebak (nomor faktur pembayaran beda) -> No Faktur, Nama Toko, Alamat merah muda */
+    #tab-titip #titipSubCek tr.cek-row td.cek-tebak { background:#ffc9d6; }
+    #tab-titip #titipSubCek tr.cek-row:hover td.cek-tebak { background:#ffb0c4; }
+    /* Sub tab & filter status TITIP: lebih tipis dan warna aktif kalem */
+    .filter-group.titip-subtabs .filter-btn,
+    #cekStatusGroup .filter-btn { font-weight:400; color:var(--muted); }
+    .filter-group.titip-subtabs .filter-btn.active,
+    #cekStatusGroup .filter-btn.active {
+      background:rgba(59,130,246,0.14); color:var(--text); font-weight:500;
+    }
+    .filter-group.titip-subtabs .filter-btn.active { border-color:rgba(59,130,246,0.55); }
     /* badge di tab TITIP: kecil dan berwarna terang agar terbaca di latar putih */
     #tab-titip :is(#titipSubList, #titipSubCek) .badge { padding:0 7px; font-size:11px; line-height:1.5; border-radius:4px; box-shadow:none; text-shadow:none; }
     #tab-titip :is(#titipSubList, #titipSubCek) .badge-lunas { background:#e0f2fe; color:#0369a1; border:1px solid #0ea5e9; }
@@ -2498,7 +2509,7 @@ function toggleMenu(e) {
           const t = st.t;
           const cand = new Set(g.pays.filter(p => titipAddrCompat(t.ak, p.ak) || (t.fk && p.fk === t.fk)));
           if (t.fk) (byFk.get(t.fk) || []).forEach(p => cand.add(p));
-          st.cand = [...cand].filter(p => p.dk > t.dk);
+          st.cand = [...cand].filter(p => p.dk > t.dk || (p.dk === t.dk && t.fk && p.fk === t.fk));   // tanggal sama hanya bila faktur persis sama
         }
         // skor: sales cocok (+4), produk cocok (+4), faktur sama (+10) / mirip (+1); beda eksplisit (-2).
         const scoreOf = (t, p) => {
@@ -2559,11 +2570,16 @@ function toggleMenu(e) {
           if (total <= 0) an.push('Tagihan kosong / Rp 0');
           if (total > 0 && ownPaid === 0 && susulan === 0) an.push('Titip tanpa pembayaran sama sekali (awal maupun susulan)');
           if (total > 0 && ownPaid > total) an.push('Bayar awal melebihi tagihan (Rp ' + fmt(ownPaid - total) + ')');
-          if (remaining > 0 && remaining <= 1000) an.push('Sisa sangat kecil (Rp ' + fmt(remaining) + '), kemungkinan pembulatan');
+          if (remaining > 0 && remaining <= 1000 && (ownPaid + susulan) > 0) an.push('Sisa sangat kecil (Rp ' + fmt(remaining) + '), kemungkinan pembulatan');
           if (susDetail.some(d => d.amb)) an.push('Ada pembayaran yang bisa tertukar dengan titip lain toko ini');
           if (susDetail.some(d => d.ph === 'skor' && (d.am === false || d.tm === false))) an.push('Ada pembayaran yang hanya cocok dari toko (alamat/nama toko beda)');
           if (susDetail.some(d => d.imp)) an.push('Ada pelunasan yang dibaca dari keterangan LUNAS (kolom bayar kosong)');
           if (cl.prev.length >= 2 && _row._status !== 'LUNAS') an.push('Faktur ini titip berulang ' + (cl.prev.length + 1) + ' kali');
+          const tebak = susDetail.filter(d => d.fm === 'lain');
+          if (tebak.length) {
+            an.unshift('Pembayaran DITEBAK: nomor faktur pembayaran berbeda dari faktur ini (' + [...new Set(tebak.map(d => d.faktur || '—'))].join(', ') + '). Mohon cek manual, bisa jadi itu pembayaran faktur lain.');
+            _row._tebak = true;
+          }
           _row._anom = an;
           const man = _titipManual[titipManKey(_row)];
           if (man && _row._status !== 'LUNAS') {   // dilunasi manual → masuk status LUNAS, sisa dianggap 0
@@ -2868,6 +2884,7 @@ function toggleMenu(e) {
         const NS = grpRows.reduce((a, x) => Math.max(a, payOf.get(x).length), CEK_MIN_BAYAR);   // jumlah kolom Bayar (min. 3)
         const slots = Array.from({ length: NS }, (_, j) => j);
         const firstNo = rows.findIndex(x => cekFakturMonth(x).key === month);
+        const shownRows = list.map(it => it.r);   // baris bulan ini yang tampil di halaman ini
         const label = CEK_BULAN[Number(month.slice(5)) - 1] + ' ' + month.slice(0, 4);
         const out = [];
         list.forEach(({ r, idx }) => {
@@ -2876,9 +2893,9 @@ function toggleMenu(e) {
         out.push(`<tr class="cek-row" tabindex="0" title="Klik untuk lihat detail" onclick="openCekDetail(${idx})" onkeydown="if(event.key==='Enter')openCekDetail(${idx})">
           <td class="center">${idx - firstNo + 1}</td>
           <td class="text-left">${esc(r.tglFaktur) || '—'}</td>
-          <td class="text-left">${esc(r.faktur)}${r._chainN > 1 ? `<span class="cek-chain" title="Faktur ini sudah titip ${r._chainN} kali (tagihan awal Rp ${fmt(r._firstTagihan)}). Yang dihitung titip terakhir.">×${r._chainN}</span>` : ''}</td>
-          <td class="text-left">${esc(r.toko)}</td>
-          <td class="text-left">${esc(r.alamat)}</td>
+          <td class="text-left${r._tebak ? ' cek-tebak' : ''}"${r._tebak ? ' title="Pembayaran faktur ini ditebak (nomor faktur pembayaran berbeda). Mohon cek manual."' : ''}>${esc(r.faktur)}${r._chainN > 1 ? `<span class="cek-chain" title="Faktur ini sudah titip ${r._chainN} kali (tagihan awal Rp ${fmt(r._firstTagihan)}). Yang dihitung titip terakhir.">×${r._chainN}</span>` : ''}</td>
+          <td class="text-left${r._tebak ? ' cek-tebak' : ''}">${esc(r.toko)}</td>
+          <td class="text-left${r._tebak ? ' cek-tebak' : ''}">${esc(r.alamat)}</td>
           <td class="text-left">${esc(r.sales) || '—'}</td>
           <td>${fmtCell(cekTagihan(r))}</td>
           ${slots.map(j => {
@@ -2904,10 +2921,10 @@ function toggleMenu(e) {
           </thead>
           <tbody>${out.join('')}
             <tr class="total-row">
-              <td></td><td class="text-left" colspan="5">TOTAL ${esc(label)}</td>
-              <td>${fmtCell(g.tag)}</td>
-              ${slots.map(j => `<td class="cek-grp"></td><td>${fmtCell(grpRows.reduce((a, x) => a + (((payOf.get(x) || [])[j] || {}).n || 0), 0))}</td><td></td>`).join('')}
-              <td class="cek-grp"><b>${fmt(g.sisa)}</b></td><td></td>
+              <td></td><td class="text-left" colspan="5">${shownRows.length < grpRows.length ? `SUBTOTAL ${esc(label)} (halaman ini: ${fmt(shownRows.length)} dari ${fmt(grpRows.length)} faktur)` : `TOTAL ${esc(label)}`}</td>
+              <td>${fmtCell(shownRows.reduce((a, x) => a + cekTagihan(x), 0))}</td>
+              ${slots.map(j => `<td class="cek-grp"></td><td>${fmtCell(shownRows.reduce((a, x) => a + (((payOf.get(x) || [])[j] || {}).n || 0), 0))}</td><td></td>`).join('')}
+              <td class="cek-grp"><b>${fmt(shownRows.reduce((a, x) => a + (x._sisa || 0), 0))}</b></td><td></td>
             </tr>
           </tbody>
         </table>`);
