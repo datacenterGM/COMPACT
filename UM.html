@@ -580,6 +580,44 @@
     tr.day-row { cursor: pointer; }
     tr.day-row:hover td { background: var(--total-row); }
     tr.day-row.active td { background: var(--total-row); }
+
+    /* ===== Tabel Dashboard, Detail Harian & Rincian Harian: gaya lembar (header biru, garis hitam, kompak) ===== */
+    :is(#tab-detail, #tab-rincian, #tab-dashboard) .table-wrap { background:#fff; border:1px solid #000; border-radius:0; font-family:Calibri,Arial,sans-serif; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard) table { border-collapse:collapse; font-size:12px; width:100%; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard) th,
+    :is(#tab-detail, #tab-rincian, #tab-dashboard) td {
+      border:1px solid #000; padding:2px 6px; white-space:nowrap;
+      font-size:12px; line-height:1.35; color:#000; background:#fff;
+      text-transform:none; letter-spacing:0;
+    }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard) th {
+      background:#0d3b9e; color:#fff; font-weight:700; text-align:center; padding:4px 6px;
+    }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard) td { text-align:right; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard) td.center { text-align:center; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard) td.text-left { text-align:left; }
+    #tab-detail td.text-left { text-align:center; }
+    #tab-rincian td:nth-child(2), #tab-rincian td:nth-child(3) { text-align:center; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard) td strong { font-weight:700; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard) td span[style*="opacity"] { opacity:.6 !important; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard) tr:hover td { background:#fff; }
+    #tab-detail tr.day-row:hover td, #tab-rincian tr.rin-row:hover td, #tab-dashboard tbody tr:hover td { background:#eaf1fb; }
+    #tab-detail tr.day-row.active td { background:#dbe7fb; }
+    #tab-rincian tr.rin-row.rin-hit td { background:#bfd4f6 !important; box-shadow:none; }
+    /* kolom total berwarna krem */
+    #detailBody tr.day-row td:nth-child(5), #detailBody tr.day-row td:nth-child(8), #detailBody tr.day-row td:nth-child(11),
+    #monthSummaryBody tr:not(.total-row) td:nth-child(5), #monthSummaryBody tr:not(.total-row) td:nth-child(8), #monthSummaryBody tr:not(.total-row) td:nth-child(9) { background:#fde9d9; }
+    #detailBody tr.day-row:hover td:nth-child(5), #detailBody tr.day-row:hover td:nth-child(8), #detailBody tr.day-row:hover td:nth-child(11),
+    #monthSummaryBody tr:not(.total-row):hover td:nth-child(5), #monthSummaryBody tr:not(.total-row):hover td:nth-child(8), #monthSummaryBody tr:not(.total-row):hover td:nth-child(9) { background:#fbd9bd; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard) tr.total-row td { background:#ccd4de; font-weight:700; border-top:1px solid #000; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard) .empty-rincian { text-align:center; color:#000; }
+    /* badge Ket diperkecil agar baris tetap kompak */
+    #tab-rincian .badge { padding:0 7px; font-size:11px; line-height:1.5; border-radius:4px; box-shadow:none; text-shadow:none; }
+    #tab-rincian .badge-lunas { background:#e0f2fe; color:#0369a1; border:1px solid #0ea5e9; }
+    #tab-rincian .badge-titip { background:#fee2e2; color:#b91c1c; border:1px solid #ef4444; }
+    #tab-rincian .badge-tf { background:#dbeafe; color:#1d4ed8; }
+    #tab-rincian .badge-bg { background:#f3e8ff; color:#7e22ce; }
+    #tab-rincian .badge-sebagian { background:#fef3c7; color:#b45309; border-color:#f59e0b; }
     .rincian-section-title {
       font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
       letter-spacing: 0.04em; color: var(--muted);
@@ -769,6 +807,7 @@
     </div>
 
     <div id="tab-detail" style="display: block;">
+      <div id="detailSummary" class="cards" style="margin-bottom:14px"></div>
       <div class="toolbar">
         <div class="toolbar-left">
           <select id="detailMonth" onchange="(async()=>{closeRincian(); await ensureMonthLoaded(this.value); renderDetail();})()"><option value="">—</option></select>
@@ -778,7 +817,6 @@
           <span style="color:var(--muted);font-size:0.8rem">Klik baris tanggal untuk lihat rincian faktur</span>
         </div>
       </div>
-      <div id="detailSummary" class="cards" style="margin-bottom:14px"></div>
       <div class="table-wrap" data-fit style="min-height: 240px;">
         <table>
           <thead>
