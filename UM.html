@@ -365,6 +365,7 @@
     /* garis pemisah antar bagian, termasuk sebelum Sisa TITIP */
     #titipSubCek table.cek-month-table thead th.cek-grp { border-left: 1px solid rgba(59,130,246,0.45); }
     #titipSubCek table.cek-month-table tbody td.cek-grp { border-left: 1px solid var(--border); }
+    .cek-sisa { color: var(--muted); font-variant-numeric: tabular-nums; }
     .cek-pay { color: #38bdf8; font-weight: 600; }
     html[data-theme="light"] .cek-pay { color: #0369a1; }
     .badge-sebagian { background: rgba(245,158,11,0.22); color: #fcd34d; border: 1px solid rgba(245,158,11,0.7); font-weight: 700; }
@@ -2711,6 +2712,16 @@ function toggleMenu(e) {
     }
     // tagihan awal faktur (sebelum dititip berulang)
     const cekTagihan = r => Number(r._chainN > 1 ? r._firstTagihan : r.tagihan) || 0;
+    // Semua pembayaran sebuah faktur berurutan menurut waktu (Bayar 1, 2, 3, …), lintas bulan, lengkap dengan sisa berjalan.
+    // Jumlah kolom tidak dibatasi 3: bila suatu saat ada pembayaran ke-4 dst., kolom bertambah otomatis.
+    const CEK_MIN_BAYAR = 3;
+    function cekPayList(r, cols) {
+      const list = [];
+      cols.forEach(m => cekBayar(r, m).forEach(p => { if ((Number(p.n) || 0) > 0) list.push({ tgl: p.tgl, n: Number(p.n) || 0, k: m }); }));
+      let sisa = cekTagihan(r);
+      list.forEach(p => { sisa = Math.max(0, sisa - p.n); p.sisa = sisa; });
+      return list;
+    }
     const cekJumlahBulan = (list, m) => list.reduce((a, r) => a + cekBayar(r, m).reduce((b, p) => b + p.n, 0), 0);
     function renderCekTitip() {
       const wrap = document.getElementById('cekTables');
@@ -2760,7 +2771,11 @@ function toggleMenu(e) {
       const html = [];
       for (const [month, list] of groups) {
         const g = rec.get(month);
-        const cols = keys.filter(k => k >= month);   // hanya kolom bulan yang dipindai tabel ini
+        const cols = keys.filter(k => k >= month);   // hanya bulan yang dipindai tabel ini
+        const grpRows = rows.filter(x => cekFakturMonth(x).key === month);
+        const payOf = new Map(grpRows.map(x => [x, cekPayList(x, cols)]));
+        const NS = grpRows.reduce((a, x) => Math.max(a, payOf.get(x).length), CEK_MIN_BAYAR);   // jumlah kolom Bayar (min. 3)
+        const slots = Array.from({ length: NS }, (_, j) => j);
         const firstNo = rows.findIndex(x => cekFakturMonth(x).key === month);
         const label = CEK_BULAN[Number(month.slice(5)) - 1] + ' ' + month.slice(0, 4);
         const out = [];
@@ -2775,10 +2790,10 @@ function toggleMenu(e) {
           <td class="text-left">${esc(r.alamat)}</td>
           <td class="text-left">${esc(r.sales) || '—'}</td>
           <td>${fmtCell(cekTagihan(r))}</td>
-          ${cols.map(m => {
-            const p = cekBayar(r, m);
-            return p.length ? `<td class="center cek-grp">${p.map(x => esc(x.tgl)).join('<br>')}</td><td><span class="cek-pay">${p.map(x => fmt(x.n)).join('<br>')}</span></td>`
-              : '<td class="center cek-grp"><span class="cek-na">-</span></td><td><span class="cek-na">-</span></td>';
+          ${slots.map(j => {
+            const p = (payOf.get(r) || [])[j];
+            return p ? `<td class="center cek-grp">${esc(p.tgl)}</td><td><span class="cek-pay">${fmt(p.n)}</span></td><td class="cek-sisa">${fmt(p.sisa)}</td>`
+              : '<td class="center cek-grp"><span class="cek-na">-</span></td><td><span class="cek-na">-</span></td><td><span class="cek-na">-</span></td>';
           }).join('')}
           <td class="cek-grp"><b>${fmt(r._sisa)}</b></td>
           <td class="text-left"><span class="${badge}">${esc(st)}</span>${r._manual ? `<span class="kor-mark" title="Dilunasi manual (selisih Rp ${fmt(r._manual.sisaAsli)})">✎</span>` : ''}${r._anom && r._anom.length ? `<span class="kor-mark" title="${esc(r._anom.join(' • '))}">⚠</span>` : ''}</td>
@@ -2786,21 +2801,21 @@ function toggleMenu(e) {
       });
         html.push(`<table class="cek-month-table">
           <thead>
-            <tr class="cek-month-row"><td colspan="${9 + cols.length * 2}">Data TITIP Faktur ${esc(label)} — dicek ke ${esc(cekMonthNames(cols))} · ${g.n} faktur · sisa Rp ${fmt(g.sisa)}<button type="button" class="cek-xl" onclick="exportCekTitipExcel('${esc(month)}')" title="Simpan tabel ini ke Excel">📊 Excel</button></td></tr>
+            <tr class="cek-month-row"><td colspan="${9 + NS * 3}">Data TITIP Faktur ${esc(label)} — dicek ke ${esc(cekMonthNames(cols))} · ${g.n} faktur · sisa Rp ${fmt(g.sisa)}<button type="button" class="cek-xl" onclick="exportCekTitipExcel('${esc(month)}')" title="Simpan tabel ini ke Excel">📊 Excel</button></td></tr>
             <tr>
               <th class="center" rowspan="2">No</th><th class="text-left" rowspan="2">Tgl Faktur</th><th class="text-left" rowspan="2">No Faktur</th>
               <th class="text-left" rowspan="2">Nama Toko</th><th class="text-left" rowspan="2">Alamat</th><th class="text-left" rowspan="2">Sales</th>
               <th rowspan="2">Tagihan</th>
-              ${cols.map(m => `<th class="cek-mth cek-grp" colspan="2">${esc(cekShortMonth(m))}</th>`).join('')}
+              ${slots.map(j => `<th class="cek-mth cek-grp" colspan="3">BAYAR ${j + 1}</th>`).join('')}
               <th class="cek-grp" rowspan="2">Sisa TITIP</th><th class="text-left" rowspan="2">Status</th>
             </tr>
-            <tr class="cek-h2">${cols.map(() => '<th class="cek-grp cek-c">Tgl Titip</th><th>Nominal</th>').join('')}</tr>
+            <tr class="cek-h2">${slots.map(() => '<th class="cek-grp cek-c">Tgl Bayar</th><th>Nominal</th><th>Sisa</th>').join('')}</tr>
           </thead>
           <tbody>${out.join('')}
             <tr class="total-row">
               <td></td><td class="text-left" colspan="5">TOTAL ${esc(label)}</td>
               <td>${fmtCell(g.tag)}</td>
-              ${cols.map(m => `<td class="cek-grp"></td><td>${fmtCell(cekJumlahBulan(rows.filter(x => cekFakturMonth(x).key === month), m))}</td>`).join('')}
+              ${slots.map(j => `<td class="cek-grp"></td><td>${fmtCell(grpRows.reduce((a, x) => a + (((payOf.get(x) || [])[j] || {}).n || 0), 0))}</td><td></td>`).join('')}
               <td class="cek-grp"><b>${fmt(g.sisa)}</b></td><td></td>
             </tr>
           </tbody>
@@ -2978,7 +2993,10 @@ function toggleMenu(e) {
     // Susun sheet "Cek TITIP" (murni data → worksheet; tanpa akses DOM)
     function buildCekTitipSheet(XL, d) {
       const { rows, keys, scanCols, rec, filters, tglCetak, store: st } = d;
-      const nc = 9 + scanCols.length * 2;
+      const plMap = new Map(rows.map(r => [r, cekPayList(r, scanCols)]));
+      const NS = rows.reduce((a, r) => Math.max(a, plMap.get(r).length), CEK_MIN_BAYAR);   // kolom Bayar (min. 3)
+      const slotIdx = Array.from({ length: NS }, (_, j) => j);
+      const nc = 9 + NS * 3;
       const thin = { style: 'thin', color: { rgb: '808080' } };
       const box = { top: thin, bottom: thin, left: thin, right: thin };
       const NUM = '#,##0;-#,##0;"-"';
@@ -3014,9 +3032,9 @@ function toggleMenu(e) {
       put(pad([]), 6);
 
       const head = ['No', 'Tgl Faktur', 'No Faktur', 'Nama Toko', 'Alamat', 'Sales', 'Tagihan']
-        .concat(scanCols.flatMap(m => [cekShortMonth(m), '']), ['Sisa TITIP', 'Status']);
+        .concat(slotIdx.flatMap(j => ['BAYAR ' + (j + 1), '', '']), ['Sisa TITIP', 'Status']);
       const headRow = put(head, 18);
-      const head2 = put(pad(['', '', '', '', '', '', ''].concat(scanCols.flatMap(() => ['Tgl Titip', 'Nominal']))), 18);
+      const head2 = put(pad(['', '', '', '', '', '', ''].concat(slotIdx.flatMap(() => ['Tgl Bayar', 'Nominal', 'Sisa']))), 18);
 
       const styles = new Map(); // "r,c" -> style
       const setS = (r, c, sty) => styles.set(r + ',' + c, sty);
@@ -3024,20 +3042,20 @@ function toggleMenu(e) {
         const bulan = c >= 7 && c < nc - 2;
         setS(headRow, c, bulan ? S.headMonth : S.head); setS(head2, c, S.head);
         if (!bulan) merges.push({ s: { r: headRow, c }, e: { r: head2, c } });
-        else if ((c - 7) % 2 === 0) merges.push({ s: { r: headRow, c }, e: { r: headRow, c: c + 1 } });
+        else if ((c - 7) % 3 === 0) merges.push({ s: { r: headRow, c }, e: { r: headRow, c: c + 2 } });
       }
       [r0].forEach(r => setS(r, 0, S.title)); [r1, r2].forEach(r => setS(r, 0, S.info));
 
       let curMonth = null, n = 0;
-      const grand = { tag: 0, own: 0, sisa: 0, byM: {} };
+      const grand = { tag: 0, own: 0, sisa: 0, byS: {} };
       const flushSub = (mk) => {
         const g = rec.get(mk); if (!g) return;
         const list = rows.filter(x => x._monthKey === mk);
         const tag = list.reduce((a, x) => a + cekTagihan(x), 0);
         const row = ['Subtotal', '', '', '', '', '', tag];
-        scanCols.forEach(m => {
-          const v = cekJumlahBulan(list, m);
-          row.push('', v); grand.byM[m] = (grand.byM[m] || 0) + v;
+        slotIdx.forEach(j => {
+          const v = list.reduce((a, x) => a + (((plMap.get(x) || [])[j] || {}).n || 0), 0);
+          row.push('', v, ''); grand.byS[j] = (grand.byS[j] || 0) + v;
         });
         row.push(g.sisa, '');
         const r = put(row, 15);
@@ -3057,25 +3075,25 @@ function toggleMenu(e) {
         }
         n++;
         const row = [n, r.tglFaktur || '', r.faktur || '', r.toko || '', r.alamat || '', r.sales || '', cekTagihan(r)];
-        let baris = 1;
-        scanCols.forEach(m => {
-          const p = cekBayar(r, m);
-          baris = Math.max(baris, p.length);
-          if (p.length > 1) row.push(p.map(x => x.tgl).join('\n'), p.map(x => Number(x.n).toLocaleString('id-ID')).join('\n'));
-          else row.push(p.length ? p[0].tgl : '-', p.length ? p[0].n : '-');
+        const pl = plMap.get(r) || [];
+        slotIdx.forEach(j => {
+          const p = pl[j];
+          if (p) row.push(p.tgl, p.n, p.sisa); else row.push('-', '-', '-');
         });
         row.push(r._sisa || 0, r._status || '');
-        const ri = put(row, 15 * baris);
-        const wrap = sty => ({ ...sty, alignment: { ...sty.alignment, wrapText: true } });
+        const ri = put(row, 15);
         [S.ctr, S.ctr, S.txt, S.txt, S.txt, S.txt, S.num].forEach((sty, c) => setS(ri, c, sty));
-        scanCols.forEach((m, j) => { setS(ri, 7 + j * 2, wrap(S.ctr)); setS(ri, 8 + j * 2, wrap(S.num)); });
+        slotIdx.forEach(j => {
+          const has = !!pl[j];
+          setS(ri, 7 + j * 3, has ? S.ctr : S.na); setS(ri, 8 + j * 3, has ? S.num : S.na); setS(ri, 9 + j * 3, has ? S.num : S.na);
+        });
         setS(ri, nc - 2, S.numB);
         setS(ri, nc - 1, stStyle(r._status));
       });
       if (curMonth !== null) flushSub(curMonth);
 
       const trow = ['TOTAL', '', '', '', '', '', grand.tag];
-      scanCols.forEach(m => trow.push('', grand.byM[m] || 0));
+      slotIdx.forEach(j => trow.push('', grand.byS[j] || 0, ''));
       trow.push(grand.sisa, '');
       const tr = put(trow, 18);
       for (let c = 0; c < nc; c++) setS(tr, c, c < 6 ? S.totL : S.tot);
@@ -3090,7 +3108,7 @@ function toggleMenu(e) {
       }
       ws['!merges'] = merges;
       ws['!cols'] = [{ wch: 4 }, { wch: 11 }, { wch: 17 }, { wch: 22 }, { wch: 19 }, { wch: 10 }, { wch: 12 }]
-        .concat(scanCols.flatMap(() => [{ wch: 9 }, { wch: 12 }]), [{ wch: 12 }, { wch: 17 }]);
+        .concat(slotIdx.flatMap(() => [{ wch: 9 }, { wch: 12 }, { wch: 12 }]), [{ wch: 12 }, { wch: 17 }]);
       ws['!rows'] = rowH.map(h => h ? { hpt: h } : {});
       ws['!margins'] = { left: 0.3, right: 0.3, top: 0.4, bottom: 0.5, header: 0.2, footer: 0.25 };
       return { ws, headRow };
