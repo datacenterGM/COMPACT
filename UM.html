@@ -582,26 +582,26 @@
     tr.day-row.active td { background: var(--total-row); }
 
     /* ===== Tabel Dashboard, Detail Harian & Rincian Harian: gaya lembar (header biru, garis hitam, kompak) ===== */
-    :is(#tab-detail, #tab-rincian, #tab-dashboard) .table-wrap { background:#fff; border:1px solid #000; border-radius:0; font-family:Calibri,Arial,sans-serif; }
-    :is(#tab-detail, #tab-rincian, #tab-dashboard) table { border-collapse:collapse; font-size:12px; width:100%; }
-    :is(#tab-detail, #tab-rincian, #tab-dashboard) th,
-    :is(#tab-detail, #tab-rincian, #tab-dashboard) td {
+    :is(#tab-detail, #tab-rincian, #tab-dashboard, #tab-laporan) .table-wrap { background:#fff; border:1px solid #000; border-radius:0; font-family:Calibri,Arial,sans-serif; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard, #tab-laporan) table { border-collapse:collapse; font-size:12px; width:100%; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard, #tab-laporan) th,
+    :is(#tab-detail, #tab-rincian, #tab-dashboard, #tab-laporan) td {
       border:1px solid #000; padding:2px 6px; white-space:nowrap;
       font-size:12px; line-height:1.35; color:#000; background:#fff;
       text-transform:none; letter-spacing:0;
     }
-    :is(#tab-detail, #tab-rincian, #tab-dashboard) th {
+    :is(#tab-detail, #tab-rincian, #tab-dashboard, #tab-laporan) th {
       background:#0d3b9e; color:#fff; font-weight:700; text-align:center; padding:4px 6px;
     }
-    :is(#tab-detail, #tab-rincian, #tab-dashboard) td { text-align:right; }
-    :is(#tab-detail, #tab-rincian, #tab-dashboard) td.center { text-align:center; }
-    :is(#tab-detail, #tab-rincian, #tab-dashboard) td.text-left { text-align:left; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard, #tab-laporan) td { text-align:right; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard, #tab-laporan) td.center { text-align:center; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard, #tab-laporan) td.text-left { text-align:left; }
     #tab-detail td.text-left { text-align:center; }
     #tab-rincian td:nth-child(2), #tab-rincian td:nth-child(3) { text-align:center; }
-    :is(#tab-detail, #tab-rincian, #tab-dashboard) td strong { font-weight:700; }
-    :is(#tab-detail, #tab-rincian, #tab-dashboard) td span[style*="opacity"] { opacity:.6 !important; }
-    :is(#tab-detail, #tab-rincian, #tab-dashboard) tr:hover td { background:#fff; }
-    #tab-detail tr.day-row:hover td, #tab-rincian tr.rin-row:hover td, #tab-dashboard tbody tr:hover td { background:#eaf1fb; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard, #tab-laporan) td strong { font-weight:700; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard, #tab-laporan) td span[style*="opacity"] { opacity:.6 !important; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard, #tab-laporan) tr:hover td { background:#fff; }
+    #tab-detail tr.day-row:hover td, #tab-rincian tr.rin-row:hover td, #tab-dashboard tbody tr:hover td, #lhBody tr:not(.total-row):hover td { background:#eaf1fb; }
     #tab-detail tr.day-row.active td { background:#dbe7fb; }
     #tab-rincian tr.rin-row.rin-hit td { background:#bfd4f6 !important; box-shadow:none; }
     /* kolom total berwarna krem */
@@ -609,8 +609,18 @@
     #monthSummaryBody tr:not(.total-row) td:nth-child(5), #monthSummaryBody tr:not(.total-row) td:nth-child(8), #monthSummaryBody tr:not(.total-row) td:nth-child(9) { background:#fde9d9; }
     #detailBody tr.day-row:hover td:nth-child(5), #detailBody tr.day-row:hover td:nth-child(8), #detailBody tr.day-row:hover td:nth-child(11),
     #monthSummaryBody tr:not(.total-row):hover td:nth-child(5), #monthSummaryBody tr:not(.total-row):hover td:nth-child(8), #monthSummaryBody tr:not(.total-row):hover td:nth-child(9) { background:#fbd9bd; }
-    :is(#tab-detail, #tab-rincian, #tab-dashboard) tr.total-row td { background:#ccd4de; font-weight:700; border-top:1px solid #000; }
-    :is(#tab-detail, #tab-rincian, #tab-dashboard) .empty-rincian { text-align:center; color:#000; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard, #tab-laporan) tr.total-row td { background:#ccd4de; font-weight:700; border-top:1px solid #000; }
+    :is(#tab-detail, #tab-rincian, #tab-dashboard, #tab-laporan) .empty-rincian { text-align:center; color:#000; }
+    /* Laporan Harian: No & Tanggal rata tengah, kolom Total krem */
+    #tab-laporan td.text-left { text-align:center; }
+    #lhBody tr:not(.total-row) td:nth-child(9) { background:#fde9d9; }
+    #lhBody tr:not(.total-row):hover td:nth-child(9) { background:#fbd9bd; }
+    #tab-laporan td.empty { text-align:center; padding:12px; }
+    /* tombol Simpan Excel (Laporan Harian): kalem, tidak mencolok */
+    .lh-save { font-weight:400; font-size:0.78rem; padding:4px 10px; color:var(--text); border:1px solid var(--border); background:var(--card); }
+    .lh-save:hover:not(:disabled) { background:var(--row-hover); }
+    .lh-dayb { background:none; border:none; cursor:pointer; font-size:11px; padding:0 2px; margin-left:4px; opacity:.55; vertical-align:baseline; }
+    .lh-dayb:hover { opacity:1; }
     /* badge Ket diperkecil agar baris tetap kompak */
     #tab-rincian .badge { padding:0 7px; font-size:11px; line-height:1.5; border-radius:4px; box-shadow:none; text-shadow:none; }
     #tab-rincian .badge-lunas { background:#e0f2fe; color:#0369a1; border:1px solid #0ea5e9; }
@@ -1022,14 +1032,11 @@
     </div>
 
     <div id="tab-laporan" style="display:none">
-      <div class="section-title">📋 Laporan Harian — Simpan ke Excel</div>
-      <p style="color:var(--muted);font-size:0.85rem;margin-bottom:12px">
-        Simpan satu bulan ke Excel dengan format laporan uang masuk harian: satu sheet per tanggal (Piutang Tempo per sales, Cash Dropping, Total Uang Masuk, kolom tanda tangan). Siap cetak A4 landscape.
-      </p>
+      <div class="section-title" style="margin-bottom:10px">📋 Laporan Harian — Simpan ke Excel</div>
       <div class="toolbar">
         <div class="toolbar-left">
           <select id="lhMonth" onchange="lhRender()"></select>
-          <button type="button" class="btn btn-primary btn-sm" onclick="exportLaporanHarianExcel()">📊 Simpan Excel</button>
+          <button type="button" class="btn btn-ghost btn-sm lh-save" onclick="exportLaporanHarianExcel()">📊 Simpan Excel</button>
           <span id="lhInfo" style="color:var(--muted);font-size:0.78rem"></span>
         </div>
       </div>
@@ -5187,7 +5194,7 @@ function toggleMenu(e) {
         const np = tx.filter(x => x.section === 'PIUTANG').length, nd = tx.length - np;
         const g = (d.mc || 0) + (d.mt || 0) + (d.rc || 0) + (d.rt || 0);
         tot += g; nf += tx.length;
-        return `<tr><td class="text-left">${i + 1}</td><td class="text-left">${esc(d.tgl)}</td><td>${fmt(np)}</td><td>${fmt(nd)}</td>` +
+        return `<tr><td class="text-left">${i + 1}</td><td class="text-left">${esc(d.tgl)} <button type="button" class="lh-dayb" title="Simpan Excel tanggal ${esc(d.tgl)}" onclick="exportLaporanHarianTanggal('${key}','${esc(d.tgl)}')">💾</button></td><td>${fmt(np)}</td><td>${fmt(nd)}</td>` +
           `<td>${fmtCell(d.mc || 0)}</td><td>${fmtCell(d.mt || 0)}</td><td>${fmtCell(d.rc || 0)}</td><td>${fmtCell(d.rt || 0)}</td><td><b>${fmtCell(g)}</b></td></tr>`;
       }).join('') + `<tr class="total-row"><td></td><td class="text-left">TOTAL</td><td colspan="6"></td><td>${fmtCell(tot)}</td></tr>`;
       if (info) info.textContent = `${days.length} sheet (satu per tanggal) · ${fmt(nf)} faktur · ${lhMonthLabel(key)}`;
@@ -5224,6 +5231,33 @@ function toggleMenu(e) {
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       toast(`Excel diunduh: ${days.length} sheet, ${fmt(nf)} faktur` + (printOk ? '' : ' (atur Landscape + Fit to 1 page wide sebelum cetak)'));
+    }
+
+    async function exportLaporanHarianTanggal(key, tgl) {
+      if (!key || !store[key]) { toast('Data bulan tidak ditemukan.', 'error'); return; }
+      const loaded = await ensureMonthLoaded(key);
+      if (!loaded) { toast('Gagal memuat data bulan ini dari storage. Coba reload halaman.', 'error'); return; }
+      const d = (store[key].days || []).find(x => x.tgl === tgl);
+      if (!d) { toast('Tanggal ' + tgl + ' tidak ditemukan.', 'error'); return; }
+      let XL;
+      try { XL = await ensureXLSXStyle(); }
+      catch (e) { toast(e.message || 'Gagal memuat library Excel', 'error'); return; }
+      const wb = XL.utils.book_new();
+      const nm = String(d.tgl).replace(/[\\\/\?\*\[\]:]/g, '-').slice(0, 31);
+      const { ws, lastRow } = lhBuildDaySheet(XL, d, key, x => getDisplayKet(x) || x.ket || '');
+      XL.utils.book_append_sheet(wb, ws, nm);
+      wb.Workbook = { Names: [{ Name: '_xlnm.Print_Area', Ref: `'${nm}'!$B$2:$O$${lastRow}`, Sheet: 0 }] };
+      let bytes = XL.write(wb, { bookType: 'xlsx', type: 'array' });
+      let printOk = true;
+      try { bytes = await lhPatchPrint(bytes); } catch (e) { printOk = false; }
+      const [yy] = key.split('-').map(Number);
+      const fname = `LAPORAN_UANG_MASUK_${String(d.tgl)}-${yy}.xlsx`;
+      const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = fname;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast(`Excel diunduh: ${d.tgl}, ${fmt((d.txns || []).length)} faktur` + (printOk ? '' : ' (atur Landscape + Fit to 1 page wide sebelum cetak)'));
     }
 
 
