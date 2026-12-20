@@ -650,6 +650,17 @@
       .filter-bar .menu-btn svg { width: 12px; height: 12px; }
       .table-wrapper { max-height: calc(100vh - 138px); }
     }
+  
+    /* === Dropdown "Data Lengkap" ikut baris filter; warna kalem === */
+    .filter-bar .tabs { flex: 0 0 auto; }
+    .filter-bar .tab-sel { width: auto; min-width: 128px; max-width: 210px; height: 26px; padding: 0 1.6rem 0 .65rem; font-size: .78rem; font-weight: 600;
+      color: #1f3b73; border: 1px solid #c5d3ea; border-radius: 5px; background-color: #eef3fb; background-repeat: no-repeat; background-position: right .5rem center; background-size: 10px;
+      background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231f3b73' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); }
+    .filter-bar .tab-sel:hover { background-color: #e3ebf8; }
+    :root[data-theme="dark"] .filter-bar .tab-sel { color: #9ecbff; border-color: #2d4468; background-color: #1b2840; background-repeat: no-repeat; background-position: right .5rem center; background-size: 10px;
+      background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ecbff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); }
+    :root[data-theme="dark"] .filter-bar .tab-sel:hover { background-color: #22324e; }
+    @media (max-width: 768px) { .filter-bar .tabs { flex: 1 1 100%; } .filter-bar .tab-sel { width: 100%; max-width: none; } }
   </style>
 </head>
 <body class="no-data" data-tab="lengkap">
@@ -658,13 +669,6 @@
     
     <!-- BARIS ATAS: SELALU TAMPIL (Menu bisa diakses kapan saja) -->
     <div class="top-controls">
-      <div class="tabs" id="tabs">
-        <select class="tab-sel" id="tabSel" title="Pilih tampilan"></select>
-        <button class="tab active" data-tab="lengkap">Data Lengkap</button>
-        <button class="tab" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
-        <button class="tab" data-tab="cek">🔎 Cek Cash Dropping <span class="tab-n" id="cekN"></span></button>
-      </div>
-      
       <div class="kpi-cards" id="kpiCards" style="display:none">
         <div class="kpi k-faktur"><div class="kl">Total Faktur</div><div class="kv" id="kpiFaktur">0</div><div class="ks" id="kpiFakturSub">0 baris item</div></div>
         <div class="kpi k-jual"><div class="kl">Total Penjualan</div><div class="kv" id="kpiJual">Rp 0</div><div class="ks" id="kpiJualSub">Cash: 0 • Tempo: 0</div></div>
@@ -674,6 +678,12 @@
 
     <!-- BARIS FILTER: satu baris, langsung di atas tabel -->
     <div class="filter-bar" id="filterBar">
+      <div class="tabs" id="tabs">
+        <select class="tab-sel" id="tabSel" title="Pilih tampilan"></select>
+        <button class="tab active" data-tab="lengkap">Data Lengkap</button>
+        <button class="tab" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
+        <button class="tab" data-tab="cek">🔎 Cek Cash Dropping <span class="tab-n" id="cekN"></span></button>
+      </div>
         <label class="f fgrow"><span class="fl">CARI PRODUK / CUSTOMER / FAKTUR</span>
           <input type="text" class="search-box" id="globalSearch" placeholder="Ketik untuk mencari...">
         </label>
