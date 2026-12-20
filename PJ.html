@@ -3066,6 +3066,10 @@
     const k = document.getElementById('kpiCards'); if (k) k.style.display = 'none';
     document.getElementById('table-ringkasan').innerHTML = rkHtml();
   };
+
+  /* Tab Ringkasan jadi tampilan awal saat halaman dibuka */
+  const first = document.querySelector('#tabs .tab[data-tab="ringkasan"]');
+  if (first) first.click();
 })();
 </script>
 <script src="backup.js"></script>
