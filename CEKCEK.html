@@ -148,7 +148,7 @@ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUp
 const fkey=v=>norm(v).replace(/\s/g,'');
 const dateISO=v=>{
  if(!v)return '';
- if(v instanceof Date){const d=new Date(v.getTime()+43200000);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+ if(v instanceof Date){const d=v;if(isNaN(d.getTime()))return '';return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
  if(typeof v==='number'&&v>20000){let d=XLSX.SSF.parse_date_code(v);return d?`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`:''}
  let s=String(v).trim();
  let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
@@ -278,21 +278,30 @@ function nameSimilarity(a,b){
  for(const t of ax)if(bySet.has(t))inter++;
  return (2*inter)/(ax.length+by.length);
 }
+function salesSim(a,b){
+ const x=norm(a),y=norm(b);if(!x||!y)return 0;if(x===y)return 1;
+ const ax=x.split(' ').filter(Boolean),by=y.split(' ').filter(Boolean);if(!ax.length||!by.length)return 0;
+ /* satu kata dianggap sama bila persis sama, atau salah satunya memuat yang lain (min. 4 huruf), mis. HAFID ~ KHAFID */
+ const same=(s,t)=>s===t||(s.length>=4&&t.length>=4&&(s.includes(t)||t.includes(s)));
+ let inter=0;for(const t of ax)if(by.some(w=>same(t,w)))inter++;
+ return (2*inter)/(ax.length+by.length);
+}
 const secType=s=>{const n=norm(s);return /PIUTANG|TEMPO/.test(n)?'PIUTANG':/DROP/.test(n)?'DROPPING':'CASH'};
 const isTempo=p=>(p.payTypes||[]).some(x=>x.includes('TEMPO'));
 const NAMES={fk:'No. faktur',toko:'Customer/Toko',alamat:'Alamat',produk:'Produk (FITRI↔Minyak, selain FITRI↔Rupa-rupa)',bayar:'Jenis pembayaran',nominal:'Nominal'};
 function identityScore(p,u){
  const toko=nameSimilarity(p.customer,u.customer);
  const alamat=(!p.alamat||!u.alamat)?null:tokSim(toks(p.alamat),u._as,u._at.length);
- const sales=(!p.sales||!u.sales)?null:nameSimilarity(p.sales,u.sales);
+ const sales=(!p.sales||!u.sales)?null:salesSim(p.sales,u.sales);
  // Jika dua sisi sama-sama berisi identitas tetapi bertentangan, kandidat ditolak.
  if(toko<.66)return null;
- if(alamat!==null&&alamat<.25)return null;
- if(sales!==null&&sales<.50)return null;
  const fk=fkey(p.fk)===u._fk?1:0;
+ /* alamat/sales yang bertentangan menolak kandidat, KECUALI nomor faktur persis sama: itu tetap dipasangkan dan ditandai ✗ pada kolom cek */
+ if(!fk&&alamat!==null&&alamat<.25)return null;
+ if(!fk&&sales!==null&&sales<.50)return null;
  const amount=Math.abs(p.total-u.total)<1?1:0;
  const days=(p.tgl&&u.tgl)?Math.abs((new Date(p.tgl)-new Date(u.tgl))/86400000):999;
- return {toko,alamat,sales,fk,amount,days,score:toko*4+(alamat===null?0:alamat*2.5)+(sales===null?0:sales*2.5)+fk*.7+amount*.6+(days<=7?.2:0)};
+ return {toko,alamat,sales,fk,amount,days,score:toko*4+(alamat===null?0:alamat*2.5)+(sales===null?0:sales*2.5)+fk*.7+amount*.6+(days<=7?.2:0)+(fk&&amount?3:0)};
 }
 function classify(p,umRows,used,cands){
  const want=isTempo(p)?['PIUTANG']:['CASH','DROPPING'];
