@@ -319,6 +319,25 @@ function matchExact(pjs,ums,used){
  for(const x of pairs.sort((a,b)=>b.score-a.score)){if(res.has(x.i)||used.has(x.u._i))continue;res.set(x.i,x.u);used.add(x.u._i)}
  return res;
 }
+/* ===== Tanda "Sudah dicek" (disimpan di browser ini) ===== */
+const MARK_KEY='cekcek_sudah_dicek_v1';
+let MARKS={};try{MARKS=JSON.parse(localStorage.getItem(MARK_KEY)||'{}')||{}}catch(e){MARKS={}}
+function saveMarks(){try{localStorage.setItem(MARK_KEY,JSON.stringify(MARKS))}catch(e){alert('Tanda tidak bisa disimpan di browser ini, hanya berlaku sampai halaman ditutup.')}}
+function canMark(r){const s=r._orig?r._orig.status:r.status;return !r._umOnly&&!r.candidates&&r.u&&r.checks&&(s==='LAIN'||s==='BEDA')}
+function markKey(r){const bad=Object.keys(r.checks).filter(k=>r.checks[k]==='bad').sort().join(',');return (r.fk||'')+'|'+(r.u.fk||'')+'|'+bad}
+function applyMark(r){
+ if(!r._orig)r._orig={status:r.status,note:r.note};
+ const o=r._orig;
+ if(canMark(r)){const bad=Object.keys(r.checks).filter(k=>r.checks[k]==='bad'),m=MARKS[markKey(r)];
+  if(m){r.status='OK';r.manual=true;r.note='Sudah dicek manual, dianggap tidak masalah. Beda yang diabaikan: '+bad.map(k=>NAMES[k]).join(', ')+'.';return}}
+ r.status=o.status;r.note=o.note;r.manual=false;
+}
+function setMark(r,on){const k=markKey(r);if(on)MARKS[k]={t:Date.now()};else delete MARKS[k];saveMarks();applyMark(r)}
+function markBox(r){
+ if(r.manual)return '<div style="margin:0 0 10px"><button type="button" data-mark="off">↩ Batalkan tanda “sudah dicek”</button></div>';
+ if(canMark(r)&&r.status!=='OK')return '<div style="margin:0 0 10px"><button type="button" class="primary" data-mark="on">✓ Sudah dicek, tidak masalah</button> <small class="muted">Faktur ini jadi “Cocok”. Tanda tersimpan di browser ini.</small></div>';
+ return '';
+}
 function judge(p,u){
  const want=isTempo(p)?['PIUTANG']:['CASH','DROPPING'];
  const toko=nameSimilarity(p.customer,u.customer);
@@ -365,6 +384,7 @@ async function buildRows(pjRaw,umRaw){
  // Tampilkan juga setiap UM yang belum dipakai pasangan Penjualan.
  ums.filter(u=>!used.has(u._i)).forEach(u=>rows.push({fk:u.fk,customer:u.customer,alamat:u.alamat,sales:u.sales,tgl:u.tgl,total:0,fitri:0,lain:0,payTypes:[],u,status:'UM_ONLY',_umOnly:true,checks:null,note:'Ada catatan Uang Masuk tetapi belum ditemukan pasangan Penjualan.'}));
  rows.sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||'')||a.customer.localeCompare(b.customer));
+ rows.forEach(applyMark);
  rows.forEach((r,i)=>{r._id=i;r._q=norm([r.fk,r.customer,r.alamat,r.sales,r.u?.fk].join(' '))});
 }
 function baseList(){let ms=MS.month.sel,pm=MS.pm.sel,pay=$('pay').value,q=norm($('search').value);return rows.filter(r=>(!ms.size||ms.has((r.tgl||'').slice(0,7)))&&(!pm.size||!r.u||!isMon((r.u.tgl||'').slice(0,7))||pm.has((r.u.tgl||'').slice(0,7)))&&(!pay||(r._umOnly?(pay==='TEMPO'?([...r.u._secTypes].includes('PIUTANG')):(![...r.u._secTypes].includes('PIUTANG'))):(pay==='CASH'?!isTempo(r):isTempo(r))))&&(!q||r._q.includes(q)))}
@@ -391,7 +411,7 @@ function render(){
  const shown=list.length>limit?list.slice(0,limit):list;
  for(const r of shown){const u=r.u,d=r.total-(u?.total||0),identity=`<b>${esc(r.customer||'—')}</b><small>${esc(r.alamat||'Alamat tidak tersedia')} · Sales: ${esc(r.sales||'—')}</small>`;
   const conclusion=r._umOnly?'Pembayaran belum ditemukan di Penjualan':r.candidates?'Kandidat ganda — buka detail untuk konfirmasi':r.note||'—';
-  h+=`<tr class="s-${r.status}${r.kor?' kor':''}" data-id="${r._id}"><td><span class="tag ${CLS[r.status]||'info'}">${LBL[r.status]||r.status}</span>${korBadges(r)}</td><td class="cust">${identity}</td><td>${r._umOnly?'—':fmtD(r.tgl)}</td><td>${r._umOnly?'—':`<b>${esc(r.fk)}</b>`}</td><td>${u?fmtD(u.tgl):'—'}</td><td>${u?esc(u.fk):'—'}</td><td>${u?secLabel(u):'—'}</td><td class="num">${r._umOnly?'—':rup(r.total)}</td><td class="num">${u?rup(u.total):'—'}</td><td class="num ${u&&Math.abs(d)>=1&&r.status!=='TITIP'?'neg':''}">${u?(Math.abs(d)<1?'Rp 0':rup(d)):'—'}</td><td>${esc(conclusion)}</td></tr>`;
+  h+=`<tr class="s-${r.status}${r.kor?' kor':''}" data-id="${r._id}"><td><span class="tag ${CLS[r.status]||'info'}">${r.manual?'COCOK · DICEK':(LBL[r.status]||r.status)}</span>${korBadges(r)}</td><td class="cust">${identity}</td><td>${r._umOnly?'—':fmtD(r.tgl)}</td><td>${r._umOnly?'—':`<b>${esc(r.fk)}</b>`}</td><td>${u?fmtD(u.tgl):'—'}</td><td>${u?esc(u.fk):'—'}</td><td>${u?secLabel(u):'—'}</td><td class="num">${r._umOnly?'—':rup(r.total)}</td><td class="num">${u?rup(u.total):'—'}</td><td class="num ${u&&Math.abs(d)>=1&&r.status!=='TITIP'?'neg':''}">${u?(Math.abs(d)<1?'Rp 0':rup(d)):'—'}</td><td>${esc(conclusion)}</td></tr>`;
  }
  h+='</tbody></table>';if(shown.length<list.length)h+=`<div class="empty"><button class="primary" id="more">Tampilkan ${Math.min(PAGE,list.length-shown.length).toLocaleString('id-ID')} lagi (${(list.length-shown.length).toLocaleString('id-ID')} tersisa)</button></div>`;$('table').innerHTML=h;
  $('rowInfo').textContent=`${per} · menampilkan ${shown.length.toLocaleString('id-ID')} dari ${list.length.toLocaleString('id-ID')} baris`;$('sumInfo').textContent='Total Penjualan pada daftar: '+rup(sum(list));
@@ -424,8 +444,9 @@ function detail(r){
   body=pjT+kT}
  else if(r._umOnly){body='<table class="dt"><thead><tr><th>Item</th><th>Data Penjualan</th><th>Data Uang Masuk</th><th>Hasil</th></tr></thead><tbody>'+R('Tanggal','—',fmtD(u.tgl),'')+R('Customer / Toko','—',u.customer,'bad')+R('Alamat','—',u.alamat,'na')+R('Sales','—',u.sales,'na')+R('No. Faktur','—',u.fk,'na')+R('Bagian UM','—',secLabel(u),'na')+R('Nominal','—',rup(u.total),'na')+'</tbody></table>'}
  else {body='<table class="dt"><thead><tr><th>Item</th><th>Data Penjualan (PJ)</th><th>Data Uang Masuk (UM)</th><th>Hasil</th></tr></thead><tbody>'+R('No. Faktur',r.fk,u?u.fk:'—',c.fk)+R('Keterangan UM','—',u&&u.ket?u.ket:'—','')+R('Tgl faktur (PJ) / tgl bayar (UM)',fmtD(r.tgl),u?fmtD(u.tgl):'—','')+R('Customer / Toko',r.customer,u?u.customer:'—',c.toko)+R('Alamat',r.alamat||'—',u?u.alamat||'—':'—',c.alamat)+R('Sales',r.sales||'—',u?u.sales||'—':'—',c.sales)+R('Produk FITRI → Minyak',rup(r.fitri),u?rup(u.mny):'—',c.produk)+R('Selain FITRI → Rupa-rupa',rup(r.lain),u?rup(u.rpa):'—',c.produk)+R('Pembayaran',isTempo(r)?'Tempo':'Cash',u?secLabel(u):'—',c.bayar)+R('Nominal',rup(r.total),u?rup(u.total):'—',c.nominal)+'</tbody></table>'}
- $('details').className='';$('details').innerHTML=verdict(r)+korHtml(r)+body+(r.candidates?`<p class="muted"><b>${esc(r.note||'')}</b></p>`:'');$('modal').classList.add('show');
+ $('details').className='';curRow=r;$('details').innerHTML=verdict(r)+markBox(r)+korHtml(r)+body+(r.candidates?`<p class="muted"><b>${esc(r.note||'')}</b></p>`:'');$('modal').classList.add('show');
 }
+let curRow=null;
 async function load(){
  $('reload').disabled=true;
  try{
@@ -456,6 +477,7 @@ document.addEventListener('click',()=>document.querySelectorAll('.mspanel').forE
 $('reload').onclick=load;$('pay').onchange=rerender;$('search').oninput=()=>{clearTimeout(_st);_st=setTimeout(rerender,200)};
 $('table').onclick=e=>{if(e.target.closest('#more')){limit+=PAGE;render();return}const tr=e.target.closest('tbody tr');if(tr&&tr.dataset.id!==undefined)detail(rows[+tr.dataset.id])};
 $('filters').onclick=e=>{let b=e.target.closest('button[data-filter]');if(b){active=b.dataset.filter;limit=PAGE;render()}};
+$('details').onclick=e=>{const b=e.target.closest('[data-mark]');if(!b||!curRow)return;setMark(curRow,b.dataset.mark==='on');$('modal').classList.remove('show');render()};
 $('close').onclick=()=>$('modal').classList.remove('show');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('show')};
 $('export').onclick=()=>{if(!rows.length)return alert('Belum ada data');let data=filtered().map(r=>{const u=r.u,c=r.checks||{};return {'Status':LBL[r.status]||r.status,'Tgl Faktur':r._umOnly?'':fmtD(r.tgl),'Tgl UM':u?fmtD(u.tgl):'','No Faktur PJ':r._umOnly?'':r.fk,'No Faktur UM':u?.fk||'','Customer':r.customer,'Alamat':r.alamat,'Sales PJ':r.sales,'Sales UM':u?.sales||'','Pembayaran PJ':r._umOnly?'':isTempo(r)?'Tempo':'Cash','Bagian UM':u?secLabel(u):'','PJ Produk FITRI':r.fitri||0,'PJ Selain FITRI':r.lain||0,'Nominal PJ':r._umOnly?'':r.total,'UM Minyak':u?.mny||0,'UM Rupa-rupa':u?.rpa||0,'Uang Masuk UM':u?.total||0,'Selisih':u&&!r._umOnly?r.total-u.total:'','Cek Faktur':c.fk||'','Cek Toko':c.toko||'','Cek Alamat':c.alamat||'','Cek Sales':c.sales==='info'?'beda (ditoleransi)':c.sales||'','Cek Produk':c.produk==='info'?'beda (ditoleransi)':c.produk||'','Cek Bayar':c.bayar||'','Cek Nominal':c.nominal||'','Dasar Cocok':r.method||'','Keterangan':r.note||'','Koreksi di PJ':korText(r)}});let ws=XLSX.utils.json_to_sheet(data);let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'CEKCEK');XLSX.writeFile(wb,'Hasil_CEKCEK.xlsx')};
 load();
