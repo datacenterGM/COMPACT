@@ -44,7 +44,7 @@ td.cust{white-space:normal;min-width:220px;max-width:320px}td.cust b{font-size:1
 tr.s-OK td:first-child{box-shadow:inset 4px 0 #16a34a}tr.s-NOMOR td:first-child,tr.s-BEDA td:first-child,tr.s-LAIN td:first-child{box-shadow:inset 4px 0 #d97706}tr.s-BELUM td:first-child{box-shadow:inset 4px 0 #dc2626}tr.s-TEMPO td:first-child{box-shadow:inset 4px 0 #2563eb}
 .tag{font-size:11px;padding:4px 9px}tr{cursor:pointer}
 .chips{display:flex;gap:4px}.chip{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid;white-space:nowrap}
-.c-ok{background:#dcfce7;color:#166534;border-color:#bbf7d0}.c-bad{background:#fee2e2;color:#991b1b;border-color:#fecaca}.c-na{background:#f1f5f9;color:#94a3b8;border-color:#e2e8f0}
+.c-ok{background:#dcfce7;color:#166534;border-color:#bbf7d0}.c-bad{background:#fee2e2;color:#991b1b;border-color:#fecaca}.c-info{background:#dbeafe;color:#1e40af;border-color:#bfdbfe}.c-na{background:#f1f5f9;color:#94a3b8;border-color:#e2e8f0}
 .dt{width:100%;border-collapse:collapse;white-space:normal;font-size:13.5px}.dt th{position:static;background:#eaf0f8;padding:8px 10px}.dt td{padding:8px 10px;border-bottom:1px solid #edf0f5}.dt td:first-child{color:#64748b;width:30%}
 @media(max-width:520px){.dt{font-size:12px}}
 
@@ -298,8 +298,8 @@ function identityScore(p,u){
  const fk=fkey(p.fk)===u._fk?1:0;
  /* alamat/sales yang bertentangan menolak kandidat, KECUALI nomor faktur persis sama: itu tetap dipasangkan dan ditandai ✗ pada kolom cek */
  if(!fk&&alamat!==null&&alamat<.25)return null;
- if(!fk&&sales!==null&&sales<.50)return null;
  const amount=Math.abs(p.total-u.total)<1?1:0;
+ if(!fk&&!amount&&sales!==null&&sales<.50)return null;
  const days=(p.tgl&&u.tgl)?Math.abs((new Date(p.tgl)-new Date(u.tgl))/86400000):999;
  return {toko,alamat,sales,fk,amount,days,score:toko*4+(alamat===null?0:alamat*2.5)+(sales===null?0:sales*2.5)+fk*.7+amount*.6+(days<=7?.2:0)+(fk&&amount?3:0)};
 }
@@ -326,9 +326,12 @@ function judge(p,u){
  const fk=fkey(p.fk)===u._fk;
  const diff=p.total-u.total,hasSplit=(u.mny+u.rpa)>0;
  const checks={fk:fk?'ok':'bad',toko:toko>=.66?'ok':'bad',alamat:alamat===null?'na':alamat>=.6?'ok':'bad',sales:sales===null?'na':sales>=.66?'ok':'bad',produk:!hasSplit?'na':(Math.abs(p.fitri-u.mny)<1&&Math.abs(p.lain-u.rpa)<1?'ok':'bad'),bayar:[...u._secTypes].every(t=>want.includes(t))?'ok':'bad',nominal:Math.abs(diff)<1?'ok':'bad'};
+ // Nilai uang sama: beda kolom Minyak/Rupa-rupa atau beda sales hanya salah ketik, bukan masalah.
+ const abaikan=checks.nominal==='ok'?['produk','sales'].filter(k=>checks[k]==='bad'):[];
+ abaikan.forEach(k=>checks[k]='info');
  const bad=Object.keys(checks).filter(k=>checks[k]==='bad');
  const status=!bad.length?'OK':!fk?'NOMOR':checks.nominal==='bad'?'BEDA':'LAIN';
- return {status,u,method:fk?'Nomor faktur sama':'Toko / alamat / sales mirip (nomor faktur berbeda)',diff,checks,note:status==='OK'?'Identitas dan nominal sesuai.':'Perlu periksa: '+bad.map(k=>NAMES[k]).join(', ')+'.'};
+ return {status,u,method:fk?'Nomor faktur sama':'Toko / alamat / sales mirip (nomor faktur berbeda)',diff,checks,note:status==='OK'?(abaikan.length?'Nominal sesuai. Beda diabaikan: '+abaikan.map(k=>k==='produk'?'kolom Minyak/Rupa-rupa':'sales').join(', ')+'.':'Identitas dan nominal sesuai.'):'Perlu periksa: '+bad.map(k=>NAMES[k]).join(', ')+'.'};
 }
 function classify(p,umRows,used,cands){
  const want=isTempo(p)?['PIUTANG']:['CASH','DROPPING'];
@@ -396,13 +399,13 @@ function verdict(r){
  if(r._umOnly)return box(...M,'Uang masuk tanpa penjualan',`Faktur UM <b>${esc(u.fk)}</b> belum punya pasangan di PJ.`);
  if(r.candidates)return box(...Y,'Ada beberapa kandidat mirip','Belum dipilih otomatis. Konfirmasi manual dari daftar di bawah.');
  if(!u)return box(...M,'Pembayaran belum ditemukan',`Faktur <b>${esc(r.fk)}</b> belum ada pasangannya di UM.`);
- if(r.status==='OK')return box(...G,'✓ Cocok','Semua data yang diperiksa sesuai.');
+ if(r.status==='OK')return box(...G,'✓ Cocok',esc(r.note));
  if(r.status==='NOMOR')return box(...M,'⚠ Ini faktur UM yang LAIN',`Faktur PJ <b>${esc(r.fk)}</b> tidak menemukan pasangan bernomor sama. Kolom UM menampilkan faktur <b>${esc(u.fk)}</b> yang datanya mirip, jadi <b>belum tentu</b> pembayaran faktur ini.`);
  return box(...Y,'Nomor faktur sama, ada data yang beda','Periksa: <b>'+CK.filter(([k])=>r.checks[k]==='bad').map(([k])=>esc(NAMES[k])).join(', ')+'</b>.');
 }
 function detail(r){
  const u=r.u||null,c=r.checks||{};$('mtitle').textContent=(r._umOnly?'Uang Masuk tanpa Penjualan — ':'Detail pemeriksaan — ')+(r.fk||'');
- const mk=k=>k?`<span class="chip c-${k}">${k==='ok'?'✓ Sama':k==='bad'?'✗ Beda':'– Tidak ada data'}</span>`:'';
+ const mk=k=>k?`<span class="chip c-${k}">${k==='ok'?'✓ Sama':k==='info'?'Beda, tidak masalah':k==='bad'?'✗ Beda':'– Tidak ada data'}</span>`:'';
  const R=(a,b,c1,k)=>`<tr><td>${a}</td><td><b>${esc(b)}</b></td><td><b>${esc(c1)}</b></td><td>${mk(k)}</td></tr>`;
  let body='';
  if(r.candidates){
@@ -449,6 +452,6 @@ $('reload').onclick=load;$('pay').onchange=rerender;$('search').oninput=()=>{cle
 $('table').onclick=e=>{if(e.target.closest('#more')){limit+=PAGE;render();return}const tr=e.target.closest('tbody tr');if(tr&&tr.dataset.id!==undefined)detail(rows[+tr.dataset.id])};
 $('filters').onclick=e=>{let b=e.target.closest('button[data-filter]');if(b){active=b.dataset.filter;limit=PAGE;render()}};
 $('close').onclick=()=>$('modal').classList.remove('show');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('show')};
-$('export').onclick=()=>{if(!rows.length)return alert('Belum ada data');let data=filtered().map(r=>{const u=r.u,c=r.checks||{};return {'Status':LBL[r.status]||r.status,'Tgl Faktur':r._umOnly?'':fmtD(r.tgl),'Tgl UM':u?fmtD(u.tgl):'','No Faktur PJ':r._umOnly?'':r.fk,'No Faktur UM':u?.fk||'','Customer':r.customer,'Alamat':r.alamat,'Sales PJ':r.sales,'Sales UM':u?.sales||'','Pembayaran PJ':r._umOnly?'':isTempo(r)?'Tempo':'Cash','Bagian UM':u?secLabel(u):'','PJ Produk FITRI':r.fitri||0,'PJ Selain FITRI':r.lain||0,'Nominal PJ':r._umOnly?'':r.total,'UM Minyak':u?.mny||0,'UM Rupa-rupa':u?.rpa||0,'Uang Masuk UM':u?.total||0,'Selisih':u&&!r._umOnly?r.total-u.total:'','Cek Faktur':c.fk||'','Cek Toko':c.toko||'','Cek Alamat':c.alamat||'','Cek Sales':c.sales||'','Cek Produk':c.produk||'','Cek Bayar':c.bayar||'','Cek Nominal':c.nominal||'','Dasar Cocok':r.method||'','Keterangan':r.note||'','Koreksi di PJ':korText(r)}});let ws=XLSX.utils.json_to_sheet(data);let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'CEKCEK');XLSX.writeFile(wb,'Hasil_CEKCEK.xlsx')};
+$('export').onclick=()=>{if(!rows.length)return alert('Belum ada data');let data=filtered().map(r=>{const u=r.u,c=r.checks||{};return {'Status':LBL[r.status]||r.status,'Tgl Faktur':r._umOnly?'':fmtD(r.tgl),'Tgl UM':u?fmtD(u.tgl):'','No Faktur PJ':r._umOnly?'':r.fk,'No Faktur UM':u?.fk||'','Customer':r.customer,'Alamat':r.alamat,'Sales PJ':r.sales,'Sales UM':u?.sales||'','Pembayaran PJ':r._umOnly?'':isTempo(r)?'Tempo':'Cash','Bagian UM':u?secLabel(u):'','PJ Produk FITRI':r.fitri||0,'PJ Selain FITRI':r.lain||0,'Nominal PJ':r._umOnly?'':r.total,'UM Minyak':u?.mny||0,'UM Rupa-rupa':u?.rpa||0,'Uang Masuk UM':u?.total||0,'Selisih':u&&!r._umOnly?r.total-u.total:'','Cek Faktur':c.fk||'','Cek Toko':c.toko||'','Cek Alamat':c.alamat||'','Cek Sales':c.sales==='info'?'beda (diabaikan)':c.sales||'','Cek Produk':c.produk==='info'?'beda (diabaikan)':c.produk||'','Cek Bayar':c.bayar||'','Cek Nominal':c.nominal||'','Dasar Cocok':r.method||'','Keterangan':r.note||'','Koreksi di PJ':korText(r)}});let ws=XLSX.utils.json_to_sheet(data);let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'CEKCEK');XLSX.writeFile(wb,'Hasil_CEKCEK.xlsx')};
 load();
 </script></body></html>
