@@ -1655,7 +1655,7 @@
           if (batalMap[fk]) totTxt += '<span class="bd bd-batal">BATAL</span>';
           else if (invKind[fk] === 'NOL') totTxt += '<span class="bd bd-nol" title="Total faktur nol — lihat tab Pelacak Batal">NOL</span>';
           else if (invKind[fk] === 'PARSIAL') totTxt += '<span class="bd bd-parsial" title="Ada item yang dibatalkan (dicoret). Total sudah bersih.">ITEM BATAL</span>';
-          if (!batalMap[fk] && editMap[fk]) totTxt += '<span class="bd bd-edit" title="Faktur diedit manual (jumlah/item dikurangi). Klik baris untuk melihat / mengembalikan.">DIEDIT</span>';
+          if (!batalMap[fk] && editMap[fk] && !editMap[fk]._redundant) totTxt += '<span class="bd bd-edit" title="Faktur diedit manual (jumlah/item dikurangi). Klik baris untuk melihat / mengembalikan.">DIEDIT</span>';
         }
         html += '<td class="num' + (show ? ' total-faktur-cell' : '') + '">' + totTxt + '</td>';
         html += '<td class="center">' + (show ? (r.Sales || '') : '') + '</td>';
@@ -2718,7 +2718,7 @@
     }
     async function saveEdit() {
       cekCache = null;
-      const clean = JSON.parse(JSON.stringify(editMap, (k, v) => k === '_stale' ? undefined : v));
+      const clean = JSON.parse(JSON.stringify(editMap, (k, v) => (k === '_stale' || k === '_redundant') ? undefined : v));
       const db = await peOpen();
       try {
         await new Promise((ok, no) => {
@@ -2743,9 +2743,16 @@
           if (r._edit || !(Number(r.Jumlah) > 0)) return;
           const b = lineBase(r); occ[b] = (occ[b] || 0) + 1; pool.set(b + '|' + occ[b], r);
         });
+        ent._redundant = false;
         (ent.lines || []).forEach(l => {
           const r = pool.get(l.k), q0 = r ? Number(r.Jumlah) : 0, d = q0 - Number(l.q1);
           if (!r || !(d > 1e-9) || !(Number(l.q1) >= 0)) { ent._stale = true; return; }
+          /* Bila data Excel SUDAH memuat baris pengurangan yang sama (sistem ikut mengoreksi faktur ini setelah edit manual dibuat),
+             edit manual tidak ditambahkan lagi — kalau tidak, item yang sama terpotong dua kali dan total faktur jadi minus. */
+          const occN = Number(String(l.k).split('|').pop()) || 1, expT = -(Number(r.Total) || 0) * d / q0;
+          const nNeg = (byFk.get(fk) || []).filter(n => !n._edit && Number(n.Jumlah) < 0 && normProd(n.Produk) === normProd(r.Produk) &&
+            Math.abs(Number(n.Jumlah) + d) < 1e-9 && Math.abs((Number(n.Total) || 0) - expT) < 1).length;
+          if (occN <= nNeg) { ent._redundant = true; return; }
           extra.push(Object.assign({}, r, { Jumlah: -d, Total: -(Number(r.Total) || 0) * d / q0, _edit: true, _noPair: Number(l.q1) > 1e-9, _editNote: ent.note || '' }));
         });
       });
