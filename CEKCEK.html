@@ -57,6 +57,15 @@ td.pj{background:#f6f9ff}td.um{background:#f4fbf6}
 td.gs,th.gs{border-left:2px solid #94a3b8}
 tbody tr:hover td{background:#fffbe6!important}
 .dt th:nth-child(2){background:#bfdbfe;color:#1e3a8a}.dt th:nth-child(3){background:#bbf7d0;color:#14532d}
+
+.msw{position:relative}
+.toolbar .msbtn{min-width:150px;text-align:left;padding:0 24px 0 8px;position:relative;white-space:nowrap;background:white;border:1px solid var(--line);border-radius:5px;height:24px;font-size:12px;font-weight:400}
+.msbtn:after{content:'';position:absolute;right:9px;top:50%;width:5px;height:5px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:translateY(-70%) rotate(45deg)}
+.mspanel{position:absolute;top:100%;left:0;margin-top:3px;min-width:100%;width:max-content;max-height:330px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:50;padding:4px}
+.mspanel[hidden]{display:none}
+.mspanel label{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:6px;font-size:13px;cursor:pointer;white-space:nowrap}
+.mspanel label:hover{background:#f1f5f9}.mspanel label.all{border-bottom:1px solid var(--line);font-weight:700;border-radius:6px 6px 0 0;margin-bottom:3px}
+.toolbar .mspanel input{min-width:0;flex:none;width:16px;height:16px;margin:0;padding:0;accent-color:var(--blue)}
 </style></head>
 <body>
 <main>
@@ -68,7 +77,8 @@ tbody tr:hover td{background:#fffbe6!important}
  <div class="card"><small>Belum Masuk UM</small><strong id="kMiss">—</strong><span id="kMissSub">Tidak ada pasangan di UM</span></div>
 </div>
 <div class="toolbar">
- <select id="month"><option value="">Bulan Penjualan: Semua</option></select>
+ <div class="msw"><button type="button" class="msbtn" id="monthBtn">Bulan Penjualan: Semua</button><div class="mspanel" id="monthPanel" hidden></div></div>
+ <div class="msw"><button type="button" class="msbtn" id="pmBtn">Bulan Pembayaran: Semua</button><div class="mspanel" id="pmPanel" hidden></div></div>
  <select id="pay"><option value="">Pembayaran: Semua</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select>
  <input id="search" placeholder="Cari faktur, customer, alamat, sales…">
  <button class="primary" id="reload">↻ Muat Ulang Data</button>
@@ -126,6 +136,17 @@ const fmtD=iso=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(iso||'');return m?`${m[3]
 const fmtDT=v=>{const d=new Date(v),p=n=>String(n).padStart(2,'0');return `${p(d.getDate())}/${p(d.getMonth()+1)}/${String(d.getFullYear()).slice(2)} ${p(d.getHours())}:${p(d.getMinutes())}`};
 const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 const monthLabel=m=>{const x=/^(\d{4})-(\d\d)$/.exec(m||'');return x?BLN[+x[2]-1]+' '+x[1]:'Semua bulan'};
+/* ===== Filter bulan: bisa dicentang banyak. Default: 4 bulan penjualan terbaru & 3 bulan pembayaran terbaru. Kosong = semua. ===== */
+const MS={month:{sel:new Set(),all:[],def:4,touched:false,pre:'Bulan Penjualan'},pm:{sel:new Set(),all:[],def:3,touched:false,pre:'Bulan Pembayaran'}};
+const isMon=m=>/^\d{4}-\d\d$/.test(m||'');
+const monShort=m=>{const x=/^(\d{4})-(\d\d)$/.exec(m||'');return x?BLN[+x[2]-1].slice(0,3)+' '+x[1]:'—'};
+function msShort(o){const a=[...o.sel].sort(),n=a.length;if(!n||n===o.all.length)return 'semua bulan';return n===1?monthLabel(a[0]):n+' bulan ('+monShort(a[0])+' – '+monShort(a[n-1])+')'}
+function msRender(k){const o=MS[k],all=!o.sel.size||o.sel.size===o.all.length;
+ $(k+'Panel').innerHTML='<label class="all"><input type="checkbox" data-all="1"'+(all?' checked':'')+'> Semua</label>'+o.all.map(m=>`<label><input type="checkbox" value="${m}"${o.sel.has(m)?' checked':''}> ${monthLabel(m)}</label>`).join('');
+ msLabel(k)}
+function msLabel(k){const o=MS[k],n=o.sel.size;$(k+'Btn').textContent=o.pre+': '+(!n||n===o.all.length?'Semua':n===1?monthLabel([...o.sel][0]):n+' bulan')}
+function msSet(k,months){const o=MS[k];o.all=months;o.sel=o.touched?new Set([...o.sel].filter(m=>months.includes(m))):new Set(months.slice(0,o.def));msRender(k)}
+const periodLabel=()=>'Penjualan: '+msShort(MS.month)+' · Pembayaran: '+msShort(MS.pm);
 const udate=v=>dateISO(v)||String(v||'');
 function idbRead(dbName,store,key){return new Promise((resolve,reject)=>{let req=indexedDB.open(dbName);req.onerror=()=>reject(req.error);req.onsuccess=()=>{let db=req.result;if(!db.objectStoreNames.contains(store)){db.close();resolve(null);return}let q=db.transaction(store,'readonly').objectStore(store).get(key);q.onsuccess=()=>{resolve(q.result??null);db.close()};q.onerror=()=>{reject(q.error);db.close()}}})}
 function getField(r,names){
@@ -260,7 +281,7 @@ async function buildRows(pjRaw,umRaw){
  rows.sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||'')||a.customer.localeCompare(b.customer));
  rows.forEach((r,i)=>{r._id=i;r._q=norm([r.fk,r.customer,r.alamat,r.sales,r.u?.fk].join(' '))});
 }
-function baseList(){let m=$('month').value,pay=$('pay').value,q=norm($('search').value);return rows.filter(r=>(!m||(r.tgl||'').slice(0,7)===m)&&(!pay||(r._umOnly?(pay==='TEMPO'?([...r.u._secTypes].includes('PIUTANG')):(![...r.u._secTypes].includes('PIUTANG'))):(pay==='CASH'?!isTempo(r):isTempo(r))))&&(!q||r._q.includes(q)))}
+function baseList(){let ms=MS.month.sel,pm=MS.pm.sel,pay=$('pay').value,q=norm($('search').value);return rows.filter(r=>(!ms.size||ms.has((r.tgl||'').slice(0,7)))&&(!pm.size||!r.u||!isMon((r.u.tgl||'').slice(0,7))||pm.has((r.u.tgl||'').slice(0,7)))&&(!pay||(r._umOnly?(pay==='TEMPO'?([...r.u._secTypes].includes('PIUTANG')):(![...r.u._secTypes].includes('PIUTANG'))):(pay==='CASH'?!isTempo(r):isTempo(r))))&&(!q||r._q.includes(q)))}
 function filtered(){return baseList().filter(r=>active==='ALL'||r.status===active)}
 const LBL={OK:'COCOK',NOMOR:'NOMOR BEDA',BEDA:'NOMINAL BEDA',LAIN:'PERLU DIPERIKSA',BELUM:'BELUM ADA UM',TEMPO:'TEMPO BELUM MASUK',UM_ONLY:'UM TANPA PENJUALAN'};
 const CLS={OK:'ok',NOMOR:'warn',BEDA:'warn',LAIN:'warn',BELUM:'bad',TEMPO:'info',UM_ONLY:'bad'};
@@ -272,8 +293,8 @@ function render(){
  const base=baseList(),list=base.filter(r=>active==='ALL'||r.status===active),counts={ALL:0,OK:0,NOMOR:0,BEDA:0,LAIN:0,BELUM:0,TEMPO:0,UM_ONLY:0};
  base.forEach(r=>{counts.ALL++;counts[r.status]=(counts[r.status]||0)+1});
  Object.keys(counts).forEach(k=>{let el=$('n'+k);if(el)el.textContent=counts[k]||0});
- const per=monthLabel($('month').value),sum=a=>a.reduce((v,r)=>v+(r._umOnly?0:r.total||0),0);
- $('kPJ').textContent=base.filter(r=>!r._umOnly).length.toLocaleString('id-ID');$('kPJsub').textContent=per;
+ const per=periodLabel(),sum=a=>a.reduce((v,r)=>v+(r._umOnly?0:r.total||0),0);
+ $('kPJ').textContent=base.filter(r=>!r._umOnly).length.toLocaleString('id-ID');$('kPJsub').textContent='Penjualan: '+msShort(MS.month);
  $('kNom').textContent=rup(sum(base));$('kOK').textContent=(counts.OK||0).toLocaleString('id-ID');$('kOKsub').textContent=rup(sum(base.filter(r=>r.status==='OK')));
  $('kCheck').textContent=((counts.NOMOR||0)+(counts.BEDA||0)+(counts.LAIN||0)).toLocaleString('id-ID');
  $('kMiss').textContent=((counts.BELUM||0)+(counts.TEMPO||0)+(counts.UM_ONLY||0)).toLocaleString('id-ID');$('kMissSub').textContent='Termasuk UM tanpa pasangan: '+(counts.UM_ONLY||0);
@@ -307,10 +328,8 @@ async function load(){
   await new Promise(r=>setTimeout(r,30));
   limit=PAGE;
   await buildRows(p,u);
-  let months=[...new Set(rows.map(r=>(r.tgl||'').slice(0,7)).filter(Boolean))].sort().reverse();
-  let old=$('month').value;
-  $('month').innerHTML='<option value="">Bulan Penjualan: Semua</option>'+months.map(m=>`<option value="${m}">${monthLabel(m)}</option>`).join('');
-  if(months.includes(old))$('month').value=old;
+  msSet('month',[...new Set(rows.map(r=>(r.tgl||'').slice(0,7)).filter(isMon))].sort().reverse());
+  msSet('pm',[...new Set(rows.map(r=>r.u?(r.u.tgl||'').slice(0,7):'').filter(isMon))].sort().reverse());
   render();
  }catch(e){
   $('table').innerHTML='<div class="empty">Data belum dapat dibaca.<br>'+esc(e.message)+'</div>';
@@ -319,7 +338,16 @@ async function load(){
  }
 }
 const rerender=()=>{limit=PAGE;render()};let _st=null;
-$('reload').onclick=load;$('month').onchange=rerender;$('pay').onchange=rerender;$('search').oninput=()=>{clearTimeout(_st);_st=setTimeout(rerender,200)};
+['month','pm'].forEach(k=>{
+ const o=MS[k],btn=$(k+'Btn'),panel=$(k+'Panel');
+ btn.onclick=e=>{e.stopPropagation();const open=panel.hidden;document.querySelectorAll('.mspanel').forEach(x=>x.hidden=true);panel.hidden=!open};
+ panel.onclick=e=>e.stopPropagation();
+ panel.onchange=e=>{const c=e.target;o.touched=true;
+  if(c.dataset.all)o.sel=new Set(o.all);else{if(c.checked)o.sel.add(c.value);else o.sel.delete(c.value)}
+  msRender(k);rerender()};
+});
+document.addEventListener('click',()=>document.querySelectorAll('.mspanel').forEach(x=>x.hidden=true));
+$('reload').onclick=load;$('pay').onchange=rerender;$('search').oninput=()=>{clearTimeout(_st);_st=setTimeout(rerender,200)};
 $('table').onclick=e=>{if(e.target.closest('#more')){limit+=PAGE;render();return}const tr=e.target.closest('tbody tr');if(tr&&tr.dataset.id!==undefined)detail(rows[+tr.dataset.id])};
 $('filters').onclick=e=>{let b=e.target.closest('button[data-filter]');if(b){active=b.dataset.filter;limit=PAGE;render()}};
 $('close').onclick=()=>$('modal').classList.remove('show');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('show')};
