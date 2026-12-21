@@ -586,13 +586,13 @@ async function exportXls() {
     var judul = 'DATA PIUTANG TEMPO PER FAKTUR' + (stv ? ' — ' + stv.toUpperCase() : '');
     var bulan = MON.length ? MON.slice().sort().map(monLabel).join(', ') : 'Semua Bulan';
     var now = new Date(), cetak = now.toLocaleString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    var totF = 0; rows.forEach(function (r) { totF += r.awal; });
+    var totF = 0, totS = 0; rows.forEach(function (r) { totF += r.awal; totS += r.lunas ? 0 : r.sisa; });
     var pad2 = function (n) { return String(n).padStart(2, '0'); };
 
     var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Piutang');
-    var W = [3, 11, 11, 6, 9, 19, 11, 14, 30, 24, 16];   /* A..K */
+    var W = [3, 11, 11, 6, 9, 19, 11, 14, 30, 24, 12, 14, 16];   /* A..M */
     ws.columns = W.map(function (w) { return { width: w }; });
-    var LAST = 11;
+    var LAST = 13, SC = 11;   /* LAST = kolom terakhir (M), SC = kolom Status (K) */
     var thin = function (c) { return { style: 'thin', color: { argb: c } }; };
     var fill = function (c) { return { type: 'pattern', pattern: 'solid', fgColor: { argb: c } }; };
     var BK = 'FF000000';
@@ -609,16 +609,16 @@ async function exportXls() {
     if (selTxt('ptKat')) ket.push('Produk: ' + selTxt('ptKat'));
     if (MON.length) ket.push('Bulan: ' + bulan);
     if (q) ket.push('Cari: "' + q + '"');
-    ws.mergeCells(4, C0, 4, 7);
+    ws.mergeCells(4, C0, 4, 8);
     var k4 = ws.getCell(4, C0); k4.value = ket.join('   |   ') + '   |'; k4.font = { size: 10 }; k4.alignment = { horizontal: 'left', vertical: 'middle' };
-    ws.mergeCells(4, 8, 4, LAST);
-    var d4 = ws.getCell(4, 8); d4.value = 'disave tgl ' + pad2(now.getDate()) + ' / ' + pad2(now.getMonth() + 1) + ' / ' + now.getFullYear();
+    ws.mergeCells(4, 9, 4, LAST);
+    var d4 = ws.getCell(4, 9); d4.value = 'disave tgl ' + pad2(now.getDate()) + ' / ' + pad2(now.getMonth() + 1) + ' / ' + now.getFullYear();
     d4.font = { size: 10 }; d4.alignment = { horizontal: 'right', vertical: 'middle' };
     ws.getRow(4).height = 18;
 
     /* baris 5: header */
-    var H = ['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat', 'Status'];
-    var AL = ['center', 'center', 'center', 'left', 'left', 'center', 'right', 'left', 'left', 'center'];
+    var H = ['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat', 'Status', 'Sisa', 'Tgl Terakhir bayar'];
+    var AL = ['center', 'center', 'center', 'left', 'left', 'center', 'right', 'left', 'left', 'center', 'right', 'center'];
     var box = function () { return { top: thin(BK), bottom: thin(BK), left: thin(BK), right: thin(BK) }; };
     var hrw = ws.getRow(HR); hrw.height = 22;
     H.forEach(function (h, i) {
@@ -629,14 +629,17 @@ async function exportXls() {
 
     /* data */
     rows.forEach(function (r) {
-      var stTxt = r.lunas ? 'LUNAS' : r.st === 'KURANG' ? 'KURANG ' + rp(r.sisa) : r.st === 'TITIP' ? 'TITIP' : '';
-      var row = ws.addRow([null, r.tgl, r.tempo, r.od, r.sales, r.no, r.kat, r.awal, r.cust, r.alamat, stTxt]);
+      var stTxt = r.lunas ? 'LUNAS' : r.st === 'KURANG' ? 'KURANG' : r.st === 'TITIP' ? 'TITIP' : '';
+      var lp = (r.pl && r.pl.length) ? r.pl[r.pl.length - 1] : (r.p3 || r.p2 || r.p1);   /* pembayaran terakhir */
+      var tglBayar = lp ? dmy(lp.tgl).replace(/^(\d{2}\/\d{2}\/)\d{2}(\d{2})$/, '$1$2') : '';
+      var row = ws.addRow([null, r.tgl, r.tempo, r.od, r.sales, r.no, r.kat, r.awal, r.cust, r.alamat, stTxt, r.lunas ? 0 : r.sisa, tglBayar]);
       row.height = 24;
       for (var i = 0; i < H.length; i++) {
         var cell = row.getCell(C0 + i);
         cell.font = { size: 10, bold: i === 6 }; cell.alignment = { horizontal: AL[i], vertical: 'middle' };
         cell.border = box();
         if (i === 6) { cell.numFmt = '#,##0'; cell.fill = fill('FFFFF3E0'); }
+        if (i === 10) cell.numFmt = '#,##0';
       }
       if (!r.lunas && r.lewat != null) {
         var red = r.od !== '' && r.od >= TJ_LIMIT, yel = r.lewat >= 0 && !red;
@@ -645,25 +648,25 @@ async function exportXls() {
           var od = row.getCell(4); od.fill = fill(red ? 'FFFCA5A5' : 'FFFFF0A8'); od.font = { size: 10, bold: true, color: { argb: red ? 'FF7F1D1D' : 'FF854D0E' } };
         }
       }
-      var sc = row.getCell(LAST);
+      var sc = row.getCell(SC);
       if (r.lunas) { sc.fill = fill('FFDCFCE7'); sc.font = { size: 10, bold: true, color: { argb: 'FF166534' } }; }
       else if (r.st === 'KURANG') { sc.fill = fill('FFFFE0B2'); sc.font = { size: 10, bold: true, color: { argb: 'FF9A3412' } }; }
       else if (r.st === 'TITIP') { sc.fill = fill('FFE0E7FF'); sc.font = { size: 10, bold: true, color: { argb: 'FF1E3A8A' } }; }
     });
 
     /* baris total */
-    var tr = ws.addRow([null, 'TOTAL (' + rows.length.toLocaleString('id-ID') + ' faktur)', '', '', '', '', '', totF, '', '', '']);
+    var tr = ws.addRow([null, 'TOTAL (' + rows.length.toLocaleString('id-ID') + ' faktur)', '', '', '', '', '', totF, '', '', totS, '']);
     ws.mergeCells(tr.number, C0, tr.number, 7);
     tr.height = 22;
     for (var c2 = C0; c2 <= LAST; c2++) {
       var tc = tr.getCell(c2); tc.font = { bold: true, size: 10 }; tc.fill = fill('FFE3F2FD');
       tc.border = { top: thin(BK), bottom: { style: 'double', color: { argb: BK } }, left: thin(BK), right: thin(BK) };
       tc.alignment = { horizontal: c2 === C0 ? 'left' : 'right', vertical: 'middle' };
-      if (c2 === 9) tc.numFmt = '#,##0';
+      if (c2 === 8 || c2 === 12) tc.numFmt = '#,##0';
     }
     ws.views = [{ state: 'frozen', ySplit: HR }];
     ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
-      printArea: 'A1:K' + tr.number, printTitlesRow: HR + ':' + HR, margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.55, header: 0.25, footer: 0.25 } };
+      printArea: 'A1:M' + tr.number, printTitlesRow: HR + ':' + HR, margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.55, header: 0.25, footer: 0.25 } };
     ws.headerFooter.oddFooter = '&L&8' + judul + ' — dicetak ' + cetak + '&R&8Halaman &P dari &N';
 
     var buf = await wb.xlsx.writeBuffer();
