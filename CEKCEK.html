@@ -84,6 +84,11 @@ main>.cards,main>.toolbar,main>.filters{flex-shrink:0}
 .tablewrap{flex:1 1 auto;min-height:0;max-height:none}
 .panel .foot{flex-shrink:0}
 @media(max-width:900px){main{height:auto;min-height:100vh}.panel{min-height:60vh}.tablewrap{max-height:65vh}}
+
+.dt.kand{font-size:12.5px}.dt.kand th,.dt.kand th:nth-child(n){background:#eaf0f8;color:#334155;white-space:nowrap}.dt.kand td:first-child{width:auto;color:inherit}.dt.kand td{white-space:nowrap}
+.dt.kand td.al{white-space:normal}.kd-ok{background:#dcfce7;color:#166534;border-radius:5px;padding:2px 6px;font-weight:800}.kd-neg{color:#b91c1c;font-weight:700}
+.dt.pjs th{background:#bfdbfe;color:#1e3a8a}.dt.pjs td:first-child{width:34%}
+.modalbox{max-width:860px}
 </style></head>
 <body>
 <main>
@@ -358,10 +363,18 @@ function detail(r){
  const mk=k=>k?`<span class="chip c-${k}">${k==='ok'?'✓ Sama':k==='bad'?'✗ Beda':'– Tidak ada data'}</span>`:'';
  const R=(a,b,c1,k)=>`<tr><td>${a}</td><td><b>${esc(b)}</b></td><td><b>${esc(c1)}</b></td><td>${mk(k)}</td></tr>`;
  let body='';
- if(r.candidates){body='<p><b>Kandidat Uang Masuk yang perlu dikonfirmasi:</b></p><table class="dt"><thead><tr><th>Faktur UM</th><th>Toko</th><th>Alamat</th><th>Sales</th><th>Nominal</th></tr></thead><tbody>'+r.candidates.map(x=>`<tr><td>${esc(x.fk)}</td><td>${esc(x.customer)}</td><td>${esc(x.alamat)}</td><td>${esc(x.sales)}</td><td>${rup(x.total)}</td></tr>`).join('')+'</tbody></table>'}
- else if(r._umOnly){body='<table class="dt"><thead><tr><th>Item</th><th>Data Penjualan</th><th>Data Uang Masuk</th><th>Hasil</th></tr></thead><tbody>'+R('Customer / Toko','—',u.customer,'bad')+R('Alamat','—',u.alamat,'na')+R('Sales','—',u.sales,'na')+R('No. Faktur','—',u.fk,'na')+R('Bagian UM','—',secLabel(u),'na')+R('Nominal','—',rup(u.total),'na')+'</tbody></table>'}
- else {body='<table class="dt"><thead><tr><th>Item</th><th>Data Penjualan (PJ)</th><th>Data Uang Masuk (UM)</th><th>Hasil</th></tr></thead><tbody>'+R('Customer / Toko',r.customer,u?u.customer:'—',c.toko)+R('Alamat',r.alamat||'—',u?u.alamat||'—':'—',c.alamat)+R('Sales',r.sales||'—',u?u.sales||'—':'—',c.sales)+R('Produk FITRI → Minyak',rup(r.fitri),u?rup(u.mny):'—',c.produk)+R('Selain FITRI → Rupa-rupa',rup(r.lain),u?rup(u.rpa):'—',c.produk)+R('Pembayaran',isTempo(r)?'Tempo':'Cash',u?secLabel(u):'—',c.bayar)+R('Nominal',rup(r.total),u?rup(u.total):'—',c.nominal)+R('No. Faktur',r.fk,u?u.fk:'—',c.fk)+'</tbody></table>'}
- $('details').className='';$('details').innerHTML=korHtml(r)+body+`<p class="muted">Tanggal PJ: ${r._umOnly?'—':fmtD(r.tgl)} · Tanggal UM: ${u?fmtD(u.tgl):'—'}<br>Sales PJ: ${esc(r.sales||'—')} · Sales UM: ${esc(u?.sales||'—')}<br>Cara cocok: ${esc(r.method||'—')}<br><b>${esc(r.note||'')}</b></p>`;$('modal').classList.add('show');
+ if(r.candidates){
+  const pjT='<table class="dt pjs"><thead><tr><th colspan="2">DATA PENJUALAN (PJ) FAKTUR INI</th></tr></thead><tbody>'
+   +`<tr><td>Tgl Faktur</td><td><b>${fmtD(r.tgl)}</b></td></tr><tr><td>No. Faktur</td><td><b>${esc(r.fk)}</b></td></tr>`
+   +`<tr><td>Customer</td><td><b>${esc(r.customer||'—')}</b></td></tr><tr><td>Alamat</td><td><b>${esc(r.alamat||'—')}</b></td></tr><tr><td>Sales</td><td><b>${esc(r.sales||'—')}</b></td></tr>`
+   +`<tr><td>Pembayaran</td><td><b>${isTempo(r)?'Tempo':'Cash'}</b></td></tr>`
+   +`<tr><td>Produk FITRI / Selain FITRI</td><td><b>${rup(r.fitri)} / ${rup(r.lain)}</b></td></tr><tr><td>Nominal Penjualan</td><td><b>${rup(r.total)}</b></td></tr></tbody></table>`;
+  const kT='<p style="margin:14px 0 6px"><b>Kandidat Uang Masuk yang perlu dikonfirmasi:</b></p><table class="dt kand"><thead><tr><th>Tgl UM</th><th>Faktur UM</th><th>Toko</th><th>Alamat</th><th>Sales</th><th>Bagian</th><th class="num">Nominal UM</th><th class="num">Selisih PJ − UM</th></tr></thead><tbody>'
+   +r.candidates.map(x=>{const d=r.total-x.total;return `<tr><td>${fmtD(x.tgl)}</td><td>${esc(x.fk)}</td><td>${esc(x.customer)}</td><td class="al">${esc(x.alamat)}</td><td>${esc(x.sales)}</td><td>${secLabel(x)}</td><td class="num">${rup(x.total)}</td><td class="num">${Math.abs(d)<1?'<span class="kd-ok">✓ Nominal sama</span>':`<span class="kd-neg">${rup(d)}</span>`}</td></tr>`}).join('')+'</tbody></table>';
+  body=pjT+kT}
+ else if(r._umOnly){body='<table class="dt"><thead><tr><th>Item</th><th>Data Penjualan</th><th>Data Uang Masuk</th><th>Hasil</th></tr></thead><tbody>'+R('Tanggal','—',fmtD(u.tgl),'')+R('Customer / Toko','—',u.customer,'bad')+R('Alamat','—',u.alamat,'na')+R('Sales','—',u.sales,'na')+R('No. Faktur','—',u.fk,'na')+R('Bagian UM','—',secLabel(u),'na')+R('Nominal','—',rup(u.total),'na')+'</tbody></table>'}
+ else {body='<table class="dt"><thead><tr><th>Item</th><th>Data Penjualan (PJ)</th><th>Data Uang Masuk (UM)</th><th>Hasil</th></tr></thead><tbody>'+R('Tanggal',fmtD(r.tgl),u?fmtD(u.tgl):'—','')+R('Customer / Toko',r.customer,u?u.customer:'—',c.toko)+R('Alamat',r.alamat||'—',u?u.alamat||'—':'—',c.alamat)+R('Sales',r.sales||'—',u?u.sales||'—':'—',c.sales)+R('Produk FITRI → Minyak',rup(r.fitri),u?rup(u.mny):'—',c.produk)+R('Selain FITRI → Rupa-rupa',rup(r.lain),u?rup(u.rpa):'—',c.produk)+R('Pembayaran',isTempo(r)?'Tempo':'Cash',u?secLabel(u):'—',c.bayar)+R('Nominal',rup(r.total),u?rup(u.total):'—',c.nominal)+R('No. Faktur',r.fk,u?u.fk:'—',c.fk)+'</tbody></table>'}
+ $('details').className='';$('details').innerHTML=korHtml(r)+body+(r.candidates?`<p class="muted"><b>${esc(r.note||'')}</b></p>`:'')+(r.candidates?'':`<p class="muted">Tanggal PJ: ${r._umOnly?'—':fmtD(r.tgl)} · Tanggal UM: ${u?fmtD(u.tgl):'—'}<br>Sales PJ: ${esc(r.sales||'—')} · Sales UM: ${esc(u?.sales||'—')}<br>Cara cocok: ${esc(r.method||'—')}<br><b>${esc(r.note||'')}</b></p>`);$('modal').classList.add('show');
 }
 async function load(){
  $('reload').disabled=true;
