@@ -655,15 +655,21 @@ async function exportXls() {
     });
 
     /* baris total */
-    var tr = ws.addRow([null, 'TOTAL (' + rows.length.toLocaleString('id-ID') + ' faktur)', '', '', '', '', '', totF, '', '', totS, '']);
+    var r1 = HR + 1, r2 = HR + rows.length;   /* baris data pertama & terakhir */
+    var tr = ws.addRow([null, '', '', '', '', '', '', '', '', '', '', '', '']);
     ws.mergeCells(tr.number, C0, tr.number, 7);
     tr.height = 22;
     for (var c2 = C0; c2 <= LAST; c2++) {
       var tc = tr.getCell(c2); tc.font = { bold: true, size: 10 }; tc.fill = fill('FFE3F2FD');
       tc.border = { top: thin(BK), bottom: { style: 'double', color: { argb: BK } }, left: thin(BK), right: thin(BK) };
-      tc.alignment = { horizontal: c2 === C0 ? 'left' : 'right', vertical: 'middle' };
-      if (c2 === 8 || c2 === 12) tc.numFmt = '#,##0';
+      tc.alignment = { horizontal: c2 === C0 ? 'right' : 'right', vertical: 'middle' };
     }
+    /* rumus: SUBTOTAL(109/103) ikut berubah bila baris disaring (filter) di Excel */
+    tr.getCell(C0).value = { formula: '"TOTAL ("&TEXT(SUBTOTAL(103,F' + r1 + ':F' + r2 + '),"#,##0")&" faktur)"', result: 'TOTAL (' + rows.length.toLocaleString('id-ID') + ' faktur)' };
+    tr.getCell(8).value = { formula: 'SUBTOTAL(109,H' + r1 + ':H' + r2 + ')', result: totF };   /* Total Faktur */
+    tr.getCell(12).value = { formula: 'SUBTOTAL(109,L' + r1 + ':L' + r2 + ')', result: totS };  /* Sisa */
+    tr.getCell(8).numFmt = '#,##0'; tr.getCell(12).numFmt = '#,##0';
+    ws.autoFilter = { from: { row: HR, column: C0 }, to: { row: r2, column: LAST } };
     ws.views = [{ state: 'frozen', ySplit: HR }];
     ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
       printArea: 'A1:M' + tr.number, printTitlesRow: HR + ':' + HR, margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.55, header: 0.25, footer: 0.25 } };
