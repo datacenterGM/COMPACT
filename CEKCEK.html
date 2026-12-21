@@ -75,6 +75,15 @@ tbody tr:hover td{background:#fffbe6!important}
 .korbtn.active{background:#facc15!important;box-shadow:0 0 0 2px #ca8a04}
 .korbox{border:3px solid #f59e0b;background:#fef08a;border-radius:10px;padding:10px 12px;margin:0 0 12px;color:#422006}
 .korbox h3{margin:0 0 6px;font-size:14px}.korbox ul{margin:6px 0 6px 18px;padding:0}.korbox small{display:block;margin-top:6px;color:#713f12}
+
+/* ===== Tabel mengisi sisa tinggi layar: footer menempel di dasar, tidak menggantung ===== */
+html,body{height:100%}
+main{display:flex;flex-direction:column;height:100vh;margin:0 auto;padding-bottom:10px}
+main>.cards,main>.toolbar,main>.filters{flex-shrink:0}
+.panel{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.tablewrap{flex:1 1 auto;min-height:0;max-height:none}
+.panel .foot{flex-shrink:0}
+@media(max-width:900px){main{height:auto;min-height:100vh}.panel{min-height:60vh}.tablewrap{max-height:65vh}}
 </style></head>
 <body>
 <main>
