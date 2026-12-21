@@ -350,11 +350,13 @@ function judge(p,u){
  const abaikan=checks.nominal==='ok'?['produk','sales'].filter(k=>checks[k]==='bad'):[];
  abaikan.forEach(k=>checks[k]='info');
  // Uang kurang tetapi UM berketerangan TITIP = cicilan, bukan masalah. Tanpa keterangan = tetap masalah.
- const titip=diff>=1&&norm(u.ket).includes('TITIP');
+ // Juga titip bila kolom Total Bayar UM terisi penuh (=tagihan) tetapi uang yang benar-benar masuk (Minyak + Rupa-rupa) lebih kecil dari faktur.
+ const terima=u.mny+u.rpa,sisa=(diff>=1)?diff:(hasSplit&&terima<p.total-1?p.total-terima:0);
+ const titip=sisa>=1&&norm(u.ket).includes('TITIP');
  if(titip){checks.nominal='info';['produk','sales'].forEach(k=>{if(checks[k]==='bad')checks[k]='info'})}
  const bad=Object.keys(checks).filter(k=>checks[k]==='bad');
  const status=titip&&!bad.length?'TITIP':!bad.length?'OK':!fk?'NOMOR':checks.nominal==='bad'?'BEDA':'LAIN';
- return {status,u,method:fk?'Nomor faktur sama':'Toko / alamat / sales mirip (nomor faktur berbeda)',diff,checks,note:status==='TITIP'?'Titip (cicilan). Sisa '+rup(diff)+', tidak dianggap masalah.':status==='OK'?(abaikan.length?'Nominal sesuai. Beda ditoleransi (perbaikan tidak mendesak): '+abaikan.map(k=>k==='produk'?'kolom Minyak/Rupa-rupa':'sales').join(', ')+'.':'Identitas dan nominal sesuai.'):'Perlu periksa: '+bad.map(k=>NAMES[k]).join(', ')+'.'};
+ return {status,u,method:fk?'Nomor faktur sama':'Toko / alamat / sales mirip (nomor faktur berbeda)',diff,checks,note:status==='TITIP'?'Titip (cicilan). Sisa '+rup(sisa)+', tidak dianggap masalah.':status==='OK'?(abaikan.length?'Nominal sesuai. Beda ditoleransi (perbaikan tidak mendesak): '+abaikan.map(k=>k==='produk'?'kolom Minyak/Rupa-rupa':'sales').join(', ')+'.':'Identitas dan nominal sesuai.'):'Perlu periksa: '+bad.map(k=>NAMES[k]).join(', ')+'.'};
 }
 function classify(p,umRows,used,cands){
  const want=isTempo(p)?['PIUTANG']:['CASH','DROPPING'];
