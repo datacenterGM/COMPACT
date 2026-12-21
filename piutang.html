@@ -676,9 +676,11 @@ async function exportXls() {
     ws.headerFooter.oddFooter = '&L&8' + judul + ' — dicetak ' + cetak + '&R&8Halaman &P dari &N';
 
     var buf = await wb.xlsx.writeBuffer();
-    var fl = [selTxt('ptSales'), selTxt('ptKat'), selTxt('ptSt'), selTxt('ptAge')].filter(Boolean);
-    var fname = ['Piutang', bulan.replace(/\s+/g, '-')].concat(fl)
-      .concat([now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + String(now.getDate()).padStart(2, '0')]).join('_').replace(/[^\w\-.]+/g, '-').replace(/-+/g, '-') + '.xlsx';
+    /* nama file: PIUTANG_<jenis umur>_<status>_<sales>_<produk>_<jumlah faktur>_<tanggal-jam>.xlsx */
+    var umurNama = { '0': 'BELUM JATUH TEMPO', '1': 'SUDAH JATUH TEMPO', '2': 'KRITIS OD 30 HARI KEATAS', '3': 'TERLAMBAT OD KURANG 30 HARI' }[$('ptAge').value] || 'SEMUA UMUR';
+    var tglJam = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + '-' + pad2(now.getHours()) + pad2(now.getMinutes());
+    var bagian = ['PIUTANG', umurNama, selTxt('ptSt'), selTxt('ptSales') && 'Sales ' + selTxt('ptSales'), selTxt('ptKat') && 'Produk ' + selTxt('ptKat'), rows.length + ' faktur', tglJam];
+    var fname = bagian.filter(Boolean).map(function (x) { return String(x).trim().replace(/[^\w\s.-]+/g, '').replace(/\s+/g, '-'); }).join('_') + '.xlsx';
     var url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
     var a = document.createElement('a'); a.href = url; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
