@@ -187,7 +187,17 @@ function prepUM(x,i){
  x._at=toks(x.alamat);x._as=new Set(x._at);
  x._secTypes=new Set([...x.sections].map(s=>secType(s)));
 }
-function buildUMIndex(ums){const byFk=new Map(),tok=new Map();for(const u of ums){let a=byFk.get(u._fk);if(!a)byFk.set(u._fk,a=[]);a.push(u);for(const t of u._cs){let l=tok.get(t);if(!l)tok.set(t,l=[]);l.push(u)}}return {byFk,tok}}
+/* Indeks token nama toko UM -> daftar indeks UM. Dipakai agar tiap faktur PJ hanya dibandingkan dengan UM yang
+   berbagi minimal satu kata nama toko (sebelumnya SETIAP faktur dibandingkan dengan SEMUA UM = puluhan juta perbandingan → halaman membeku). */
+function buildUMIndex(ums){const tok=new Map();for(const u of ums){for(const t of u._cs){let l=tok.get(t);if(!l)tok.set(t,l=[]);l.push(u._i)}}return {tok,cnt:new Int32Array(ums.length),touched:[]}}
+function candidatesFor(p,ums,idx){
+ const ax=p._ct;if(!ax.length)return [];
+ const {tok,cnt,touched}=idx;touched.length=0;
+ for(const t of ax){const l=tok.get(t);if(!l)continue;for(let k=0;k<l.length;k++){const i=l[k];if(cnt[i]===0)touched.push(i);cnt[i]++}}
+ const out=[],la=ax.length;
+ for(const i of touched){const lb=ums[i]._ct.length;if(lb&&2*cnt[i]/(la+lb)>=.66-1e-9)out.push(i);cnt[i]=0}
+ return out.sort((a,b)=>a-b);
+}
 function tokSim(ax,bs,bl){if(!ax.length||!bl)return 0;let inter=0;for(const t of ax)if(bs.has(t))inter++;return inter/Math.max(ax.length,bl)}
 function nameSimilarity(a,b){
  let x=norm(a),y=norm(b);
@@ -216,9 +226,9 @@ function identityScore(p,u){
  const days=(p.tgl&&u.tgl)?Math.abs((new Date(p.tgl)-new Date(u.tgl))/86400000):999;
  return {toko,alamat,sales,fk,amount,days,score:toko*4+(alamat===null?0:alamat*2.5)+(sales===null?0:sales*2.5)+fk*.7+amount*.6+(days<=7?.2:0)};
 }
-function classify(p,umRows,used){
+function classify(p,umRows,used,cands){
  const want=isTempo(p)?['PIUTANG']:['CASH','DROPPING'];
- const ranked=umRows.filter(u=>!used.has(u._i)&&[...u._secTypes].some(t=>want.includes(t)))
+ const ranked=cands.map(i=>umRows[i]).filter(u=>!used.has(u._i)&&[...u._secTypes].some(t=>want.includes(t)))
   .map(u=>({u,meta:identityScore(p,u)})).filter(x=>x.meta)
   .sort((a,b)=>b.meta.score-a.meta.score);
  if(!ranked.length)return {status:isTempo(p)?'TEMPO':'BELUM',checks:null,note:isTempo(p)?'Belum ditemukan pembayaran pada bagian Piutang Tempo.':'Belum ditemukan pasangan Uang Masuk dengan identitas yang cukup kuat.'};
@@ -235,11 +245,16 @@ function classify(p,umRows,used){
  const status=!bad.length?'OK':!meta.fk?'NOMOR':checks.nominal==='bad'?'BEDA':'LAIN';
  return {status,u,method:meta.fk?'Identitas + nomor faktur':'Identitas toko / alamat / sales (nomor faktur berbeda)',diff,checks,note:status==='OK'?'Identitas dan nominal sesuai.':'Perlu periksa: '+bad.join(', ')+'.'};
 }
-function buildRows(pjRaw,umRaw){
+async function buildRows(pjRaw,umRaw){
  let pjs=aggregatePJ(pjRaw),ums=aggregateUM(umRaw);rawPJ=pjs.length;rawUM=ums.length;
  // Proses faktur yang punya identitas paling lengkap lebih dahulu agar pasangan tidak dipakai berulang.
  const used=new Set();
- rows=pjs.map(p=>{let c=classify(p,ums,used);return {...p,...c,_umOnly:false}});
+ const idx=buildUMIndex(ums);rows=[];
+ for(let i=0;i<pjs.length;i++){
+  const p=pjs[i];p._ct=norm(p.customer).split(' ').filter(Boolean);
+  const c=classify(p,ums,used,candidatesFor(p,ums,idx));rows.push({...p,...c,_umOnly:false});
+  if(i%400===399){$('table').innerHTML='<div class="empty">Memproses '+(i+1).toLocaleString('id-ID')+' / '+pjs.length.toLocaleString('id-ID')+' faktur…</div>';await new Promise(r=>setTimeout(r,0))}
+ }
  // Tampilkan juga setiap UM yang belum dipakai pasangan Penjualan.
  ums.filter(u=>!used.has(u._i)).forEach(u=>rows.push({fk:u.fk,customer:u.customer,alamat:u.alamat,sales:u.sales,tgl:u.tgl,total:0,fitri:0,lain:0,payTypes:[],u,status:'UM_ONLY',_umOnly:true,checks:null,note:'Ada catatan Uang Masuk tetapi belum ditemukan pasangan Penjualan.'}));
  rows.sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||'')||a.customer.localeCompare(b.customer));
@@ -291,7 +306,7 @@ async function load(){
   let [p,u]=await Promise.all([readPJ(),readUM()]);
   await new Promise(r=>setTimeout(r,30));
   limit=PAGE;
-  buildRows(p,u);
+  await buildRows(p,u);
   let months=[...new Set(rows.map(r=>(r.tgl||'').slice(0,7)).filter(Boolean))].sort().reverse();
   let old=$('month').value;
   $('month').innerHTML='<option value="">Bulan Penjualan: Semua</option>'+months.map(m=>`<option value="${m}">${monthLabel(m)}</option>`).join('');
