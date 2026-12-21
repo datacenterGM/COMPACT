@@ -825,6 +825,11 @@ function applyLineEdits() {
     (ent.lines || []).forEach(l => {
       const r = pool.get(l.k), q0 = r ? Number(r.Jumlah) : 0, d = q0 - Number(l.q1);
       if (!r || !(d > 1e-9) || !(Number(l.q1) >= 0)) return;
+      /* Bila data Excel SUDAH memuat baris pengurangan yang sama, edit manual tidak ditambahkan lagi (hindari potong ganda). Sama dengan PJ.html. */
+      const occN = Number(String(l.k).split('|').pop()) || 1, expT = -(Number(r.Total) || 0) * d / q0;
+      const nNeg = (byFk.get(fk) || []).filter(n => !n._edit && Number(n.Jumlah) < 0 && normProd(n.Produk) === normProd(r.Produk) &&
+        Math.abs(Number(n.Jumlah) + d) < 1e-9 && Math.abs((Number(n.Total) || 0) - expT) < 1).length;
+      if (occN <= nNeg) return;
       extra.push(Object.assign({}, r, { Jumlah: -d, Total: -(Number(r.Total) || 0) * d / q0, _edit: true, _noPair: Number(l.q1) > 1e-9 }));
     });
   });
