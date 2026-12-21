@@ -331,7 +331,7 @@ function judge(p,u){
  abaikan.forEach(k=>checks[k]='info');
  const bad=Object.keys(checks).filter(k=>checks[k]==='bad');
  const status=!bad.length?'OK':!fk?'NOMOR':checks.nominal==='bad'?'BEDA':'LAIN';
- return {status,u,method:fk?'Nomor faktur sama':'Toko / alamat / sales mirip (nomor faktur berbeda)',diff,checks,note:status==='OK'?(abaikan.length?'Nominal sesuai. Beda diabaikan: '+abaikan.map(k=>k==='produk'?'kolom Minyak/Rupa-rupa':'sales').join(', ')+'.':'Identitas dan nominal sesuai.'):'Perlu periksa: '+bad.map(k=>NAMES[k]).join(', ')+'.'};
+ return {status,u,method:fk?'Nomor faktur sama':'Toko / alamat / sales mirip (nomor faktur berbeda)',diff,checks,note:status==='OK'?(abaikan.length?'Nominal sesuai. Beda ditoleransi (perbaikan tidak mendesak): '+abaikan.map(k=>k==='produk'?'kolom Minyak/Rupa-rupa':'sales').join(', ')+'.':'Identitas dan nominal sesuai.'):'Perlu periksa: '+bad.map(k=>NAMES[k]).join(', ')+'.'};
 }
 function classify(p,umRows,used,cands){
  const want=isTempo(p)?['PIUTANG']:['CASH','DROPPING'];
@@ -405,7 +405,7 @@ function verdict(r){
 }
 function detail(r){
  const u=r.u||null,c=r.checks||{};$('mtitle').textContent=(r._umOnly?'Uang Masuk tanpa Penjualan — ':'Detail pemeriksaan — ')+(r.fk||'');
- const mk=k=>k?`<span class="chip c-${k}">${k==='ok'?'✓ Sama':k==='info'?'Beda, tidak masalah':k==='bad'?'✗ Beda':'– Tidak ada data'}</span>`:'';
+ const mk=k=>k?`<span class="chip c-${k}">${k==='ok'?'✓ Sama':k==='info'?'Beda · ditoleransi':k==='bad'?'✗ Beda':'– Tidak ada data'}</span>`:'';
  const R=(a,b,c1,k)=>`<tr><td>${a}</td><td><b>${esc(b)}</b></td><td><b>${esc(c1)}</b></td><td>${mk(k)}</td></tr>`;
  let body='';
  if(r.candidates){
@@ -452,6 +452,6 @@ $('reload').onclick=load;$('pay').onchange=rerender;$('search').oninput=()=>{cle
 $('table').onclick=e=>{if(e.target.closest('#more')){limit+=PAGE;render();return}const tr=e.target.closest('tbody tr');if(tr&&tr.dataset.id!==undefined)detail(rows[+tr.dataset.id])};
 $('filters').onclick=e=>{let b=e.target.closest('button[data-filter]');if(b){active=b.dataset.filter;limit=PAGE;render()}};
 $('close').onclick=()=>$('modal').classList.remove('show');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('show')};
-$('export').onclick=()=>{if(!rows.length)return alert('Belum ada data');let data=filtered().map(r=>{const u=r.u,c=r.checks||{};return {'Status':LBL[r.status]||r.status,'Tgl Faktur':r._umOnly?'':fmtD(r.tgl),'Tgl UM':u?fmtD(u.tgl):'','No Faktur PJ':r._umOnly?'':r.fk,'No Faktur UM':u?.fk||'','Customer':r.customer,'Alamat':r.alamat,'Sales PJ':r.sales,'Sales UM':u?.sales||'','Pembayaran PJ':r._umOnly?'':isTempo(r)?'Tempo':'Cash','Bagian UM':u?secLabel(u):'','PJ Produk FITRI':r.fitri||0,'PJ Selain FITRI':r.lain||0,'Nominal PJ':r._umOnly?'':r.total,'UM Minyak':u?.mny||0,'UM Rupa-rupa':u?.rpa||0,'Uang Masuk UM':u?.total||0,'Selisih':u&&!r._umOnly?r.total-u.total:'','Cek Faktur':c.fk||'','Cek Toko':c.toko||'','Cek Alamat':c.alamat||'','Cek Sales':c.sales==='info'?'beda (diabaikan)':c.sales||'','Cek Produk':c.produk==='info'?'beda (diabaikan)':c.produk||'','Cek Bayar':c.bayar||'','Cek Nominal':c.nominal||'','Dasar Cocok':r.method||'','Keterangan':r.note||'','Koreksi di PJ':korText(r)}});let ws=XLSX.utils.json_to_sheet(data);let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'CEKCEK');XLSX.writeFile(wb,'Hasil_CEKCEK.xlsx')};
+$('export').onclick=()=>{if(!rows.length)return alert('Belum ada data');let data=filtered().map(r=>{const u=r.u,c=r.checks||{};return {'Status':LBL[r.status]||r.status,'Tgl Faktur':r._umOnly?'':fmtD(r.tgl),'Tgl UM':u?fmtD(u.tgl):'','No Faktur PJ':r._umOnly?'':r.fk,'No Faktur UM':u?.fk||'','Customer':r.customer,'Alamat':r.alamat,'Sales PJ':r.sales,'Sales UM':u?.sales||'','Pembayaran PJ':r._umOnly?'':isTempo(r)?'Tempo':'Cash','Bagian UM':u?secLabel(u):'','PJ Produk FITRI':r.fitri||0,'PJ Selain FITRI':r.lain||0,'Nominal PJ':r._umOnly?'':r.total,'UM Minyak':u?.mny||0,'UM Rupa-rupa':u?.rpa||0,'Uang Masuk UM':u?.total||0,'Selisih':u&&!r._umOnly?r.total-u.total:'','Cek Faktur':c.fk||'','Cek Toko':c.toko||'','Cek Alamat':c.alamat||'','Cek Sales':c.sales==='info'?'beda (ditoleransi)':c.sales||'','Cek Produk':c.produk==='info'?'beda (ditoleransi)':c.produk||'','Cek Bayar':c.bayar||'','Cek Nominal':c.nominal||'','Dasar Cocok':r.method||'','Keterangan':r.note||'','Koreksi di PJ':korText(r)}});let ws=XLSX.utils.json_to_sheet(data);let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'CEKCEK');XLSX.writeFile(wb,'Hasil_CEKCEK.xlsx')};
 load();
 </script></body></html>
