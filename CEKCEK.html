@@ -66,6 +66,17 @@ tbody tr:hover td{background:#fffbe6!important}
 .mspanel label{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:6px;font-size:13px;cursor:pointer;white-space:nowrap}
 .mspanel label:hover{background:#f1f5f9}.mspanel label.all{border-bottom:1px solid var(--line);font-weight:700;border-radius:6px 6px 0 0;margin-bottom:3px}
 .toolbar .mspanel input{min-width:0;flex:none;width:16px;height:16px;margin:0;padding:0;accent-color:var(--blue)}
+
+/* ===== Tanda koreksi dari PJ (CEKCEK memakai Excel mentah; koreksi ini hanya DITANDAI, tidak mengubah angka) ===== */
+tr.kor td{background:#fff3a8!important}
+tr.kor td:nth-child(2){box-shadow:inset 6px 0 #f59e0b}
+.kors{display:flex;flex-direction:column;gap:3px;margin-top:5px;align-items:flex-start}
+.kb{display:inline-block;padding:3px 8px;border-radius:5px;font-size:11px;font-weight:800;letter-spacing:.02em;color:#fff;box-shadow:0 0 0 2px #fff,0 0 0 3px currentColor;border:0;white-space:nowrap}
+.kb.b{background:#dc2626;color:#fff}.kb.y{background:#7c3aed;color:#fff}.kb.e{background:#db2777;color:#fff}
+.korbtn{background:#fde047!important;border-color:#ca8a04!important;color:#713f12!important;font-weight:800!important}
+.korbtn.active{background:#facc15!important;box-shadow:0 0 0 2px #ca8a04}
+.korbox{border:3px solid #f59e0b;background:#fef08a;border-radius:10px;padding:10px 12px;margin:0 0 12px;color:#422006}
+.korbox h3{margin:0 0 6px;font-size:14px}.korbox ul{margin:6px 0 6px 18px;padding:0}.korbox small{display:block;margin-top:6px;color:#713f12}
 </style></head>
 <body>
 <main>
@@ -92,6 +103,7 @@ tbody tr:hover td{background:#fffbe6!important}
  <button data-filter="NOMOR">Nomor faktur beda <b id="nNOMOR">0</b></button>
  <button data-filter="BELUM">Belum ada di UM <b id="nBELUM">0</b></button>
  <button data-filter="TEMPO">Tempo belum masuk <b id="nTEMPO">0</b></button>
+ <button data-filter="KOR" class="korbtn">⚠ Dikoreksi di PJ <b id="nKOR">0</b></button>
  <button data-filter="UM_ONLY">Uang masuk tanpa penjualan <b id="nUM_ONLY">0</b></button>
 </div>
 <div class="panel"><div class="tablewrap" id="table"><div class="empty">Klik “Muat Ulang Data” untuk membaca data PJ dan UM.</div></div><div class="foot"><span id="rowInfo">Belum ada data</span><span id="sumInfo"></span></div></div>
@@ -173,6 +185,29 @@ async function readUM(){
  const v=await idbRead('um-fixv1','um-data','latest');if(!v?.records?.length)throw Error('Data UM belum tersedia. Buka UM.html, tunggu data tersimpan/sinkron, lalu coba lagi.');
  return v;
 }
+let KOR={batal:{},pay:{},edit:{}};
+async function readKor(){
+ let names=null;try{if(indexedDB.databases)names=(await indexedDB.databases()).map(d=>d.name)}catch(e){}
+ const rd=async(db,st)=>{try{if(names&&!names.includes(db))return {};const v=await idbRead(db,st,'latest');return (v&&v.items)||{}}catch(e){return {}}};
+ const [batal,pay,edit]=await Promise.all([rd('pjbatal-v1','pjbatal-data'),rd('pjbayar-v1','pjbayar-data'),rd('pjedit-v1','pjedit-data')]);
+ KOR={batal,pay,edit};
+}
+function korOf(fk){
+ const k=String(fk||'').trim().toUpperCase(),b=KOR.batal[k],y=KOR.pay[k],e=KOR.edit[k];
+ const ee=e&&Array.isArray(e.lines)&&e.lines.length?e:null;
+ return (b||y||ee)?{b:b||null,y:y||null,e:ee}:null;
+}
+const korBadges=r=>{const k=r.kor;if(!k)return '';let h='<div class="kors">';
+ if(k.b)h+=`<span class="kb b" title="${esc(k.b.note||'')}">⛔ DIBATALKAN DI PJ${k.b.manual?' (manual)':''}</span>`;
+ if(k.y)h+=`<span class="kb y">🔁 ${esc(String(k.y.orig||'?').toUpperCase())} → ${esc(String(k.y.to||'').toUpperCase())} (manual di PJ)</span>`;
+ if(k.e)h+=`<span class="kb e" title="${esc(k.e.note||'')}">✂ ITEM DIEDIT DI PJ</span>`;
+ return h+'</div>'};
+const korText=r=>{const k=r.kor;if(!k)return '';const a=[];if(k.b)a.push('Dibatalkan di PJ'+(k.b.manual?' (manual)':''));if(k.y)a.push('Pembayaran diubah manual: '+(k.y.orig||'?')+' → '+k.y.to);if(k.e)a.push('Item diedit di PJ');return a.join('; ')};
+function korHtml(r){const k=r.kor;if(!k)return '';let li='';
+ if(k.b)li+='<li><b>Faktur dibatalkan di PJ</b>'+(k.b.manual?' (manual)':'')+(k.b.note?': '+esc(k.b.note):'')+'. PJvsUM <u>tidak menghitung</u> faktur ini, sedangkan CEKCEK masih menghitungnya.</li>';
+ if(k.y)li+='<li><b>Jenis pembayaran diubah manual di PJ</b>: '+esc(k.y.orig||'?')+' → <b>'+esc(k.y.to)+'</b>. PJvsUM memakai <b>'+esc(k.y.to)+'</b>, CEKCEK memakai data Excel (<b>'+(isTempo(r)?'Tempo':'Cash')+'</b>).</li>';
+ if(k.e)li+='<li><b>Item faktur dikurangi/dibatalkan manual di PJ</b>'+(k.e.note?': '+esc(k.e.note):'')+':<br>'+k.e.lines.map(l=>esc(l.p||'')+' jumlah '+esc(l.q0)+' → '+esc(l.q1)).join('<br>')+'<br>PJvsUM memakai jumlah setelah diedit, CEKCEK memakai jumlah asli di Excel.</li>';
+ return '<div class="korbox"><h3>⚠ Faktur ini punya koreksi di PJ</h3><ul>'+li+'</ul><small>Angka CEKCEK memakai data Excel mentah, tanpa koreksi ini. Bila hasilnya berbeda dengan PJvsUM, kemungkinan besar karena koreksi di atas.</small></div>'}
 function aggregatePJ(list){
  const map=new Map();
  for(const r of list){
@@ -273,7 +308,7 @@ async function buildRows(pjRaw,umRaw){
  const idx=buildUMIndex(ums);rows=[];
  for(let i=0;i<pjs.length;i++){
   const p=pjs[i];p._ct=norm(p.customer).split(' ').filter(Boolean);
-  const c=classify(p,ums,used,candidatesFor(p,ums,idx));rows.push({...p,...c,_umOnly:false});
+  const c=classify(p,ums,used,candidatesFor(p,ums,idx));rows.push({...p,...c,_umOnly:false,kor:korOf(p.fk)});
   if(i%400===399){$('table').innerHTML='<div class="empty">Memproses '+(i+1).toLocaleString('id-ID')+' / '+pjs.length.toLocaleString('id-ID')+' faktur…</div>';await new Promise(r=>setTimeout(r,0))}
  }
  // Tampilkan juga setiap UM yang belum dipakai pasangan Penjualan.
@@ -282,7 +317,8 @@ async function buildRows(pjRaw,umRaw){
  rows.forEach((r,i)=>{r._id=i;r._q=norm([r.fk,r.customer,r.alamat,r.sales,r.u?.fk].join(' '))});
 }
 function baseList(){let ms=MS.month.sel,pm=MS.pm.sel,pay=$('pay').value,q=norm($('search').value);return rows.filter(r=>(!ms.size||ms.has((r.tgl||'').slice(0,7)))&&(!pm.size||!r.u||!isMon((r.u.tgl||'').slice(0,7))||pm.has((r.u.tgl||'').slice(0,7)))&&(!pay||(r._umOnly?(pay==='TEMPO'?([...r.u._secTypes].includes('PIUTANG')):(![...r.u._secTypes].includes('PIUTANG'))):(pay==='CASH'?!isTempo(r):isTempo(r))))&&(!q||r._q.includes(q)))}
-function filtered(){return baseList().filter(r=>active==='ALL'||r.status===active)}
+const inAct=r=>active==='ALL'||(active==='KOR'?!!r.kor:r.status===active);
+function filtered(){return baseList().filter(inAct)}
 const LBL={OK:'COCOK',NOMOR:'NOMOR BEDA',BEDA:'NOMINAL BEDA',LAIN:'PERLU DIPERIKSA',BELUM:'BELUM ADA UM',TEMPO:'TEMPO BELUM MASUK',UM_ONLY:'UM TANPA PENJUALAN'};
 const CLS={OK:'ok',NOMOR:'warn',BEDA:'warn',LAIN:'warn',BELUM:'bad',TEMPO:'info',UM_ONLY:'bad'};
 const CK=[['fk','Faktur'],['toko','Toko'],['alamat','Alamat'],['sales','Sales'],['produk','Produk'],['bayar','Bayar'],['nominal','Nominal']];
@@ -290,8 +326,8 @@ const ico=k=>k==='ok'?'✓':k==='bad'?'✗':'–';
 const chips=r=>r.checks?'<div class="chips">'+CK.map(([k,l])=>`<span class="chip c-${r.checks[k]}">${ico(r.checks[k])} ${l}</span>`).join('')+'</div>':'<span class="muted">Tidak ada pasangan</span>';
 const secLabel=u=>[...u._secTypes].map(t=>({PIUTANG:'Piutang Tempo',DROPPING:'Cash Dropping',CASH:'Cash'})[t]).join(' + ');
 function render(){
- const base=baseList(),list=base.filter(r=>active==='ALL'||r.status===active),counts={ALL:0,OK:0,NOMOR:0,BEDA:0,LAIN:0,BELUM:0,TEMPO:0,UM_ONLY:0};
- base.forEach(r=>{counts.ALL++;counts[r.status]=(counts[r.status]||0)+1});
+ const base=baseList(),list=base.filter(inAct),counts={KOR:0,ALL:0,OK:0,NOMOR:0,BEDA:0,LAIN:0,BELUM:0,TEMPO:0,UM_ONLY:0};
+ base.forEach(r=>{counts.ALL++;counts[r.status]=(counts[r.status]||0)+1;if(r.kor)counts.KOR++});
  Object.keys(counts).forEach(k=>{let el=$('n'+k);if(el)el.textContent=counts[k]||0});
  const per=periodLabel(),sum=a=>a.reduce((v,r)=>v+(r._umOnly?0:r.total||0),0);
  $('kPJ').textContent=base.filter(r=>!r._umOnly).length.toLocaleString('id-ID');$('kPJsub').textContent='Penjualan: '+msShort(MS.month);
@@ -304,7 +340,7 @@ function render(){
  const shown=list.length>limit?list.slice(0,limit):list;
  for(const r of shown){const u=r.u,d=r.total-(u?.total||0),identity=`<b>${esc(r.customer||'—')}</b><small>${esc(r.alamat||'Alamat tidak tersedia')} · Sales: ${esc(r.sales||'—')}</small>`;
   const conclusion=r._umOnly?'Pembayaran belum ditemukan di Penjualan':r.candidates?'Kandidat ganda — buka detail untuk konfirmasi':r.note||'—';
-  h+=`<tr class="s-${r.status}" data-id="${r._id}"><td><span class="tag ${CLS[r.status]||'info'}">${LBL[r.status]||r.status}</span></td><td class="cust">${identity}</td><td>${r._umOnly?'—':`<b>${esc(r.fk)}</b>`}</td><td>${u?esc(u.fk):'—'}</td><td>${u?secLabel(u):'—'}</td><td class="num">${r._umOnly?'—':rup(r.total)}</td><td class="num">${u?rup(u.total):'—'}</td><td class="num ${u&&Math.abs(d)>=1?'neg':''}">${u?(Math.abs(d)<1?'Rp 0':rup(d)):'—'}</td><td>${esc(conclusion)}</td></tr>`;
+  h+=`<tr class="s-${r.status}${r.kor?' kor':''}" data-id="${r._id}"><td><span class="tag ${CLS[r.status]||'info'}">${LBL[r.status]||r.status}</span>${korBadges(r)}</td><td class="cust">${identity}</td><td>${r._umOnly?'—':`<b>${esc(r.fk)}</b>`}</td><td>${u?esc(u.fk):'—'}</td><td>${u?secLabel(u):'—'}</td><td class="num">${r._umOnly?'—':rup(r.total)}</td><td class="num">${u?rup(u.total):'—'}</td><td class="num ${u&&Math.abs(d)>=1?'neg':''}">${u?(Math.abs(d)<1?'Rp 0':rup(d)):'—'}</td><td>${esc(conclusion)}</td></tr>`;
  }
  h+='</tbody></table>';if(shown.length<list.length)h+=`<div class="empty"><button class="primary" id="more">Tampilkan ${Math.min(PAGE,list.length-shown.length).toLocaleString('id-ID')} lagi (${(list.length-shown.length).toLocaleString('id-ID')} tersisa)</button></div>`;$('table').innerHTML=h;
  $('rowInfo').textContent=`${per} · menampilkan ${shown.length.toLocaleString('id-ID')} dari ${list.length.toLocaleString('id-ID')} baris`;$('sumInfo').textContent='Total Penjualan pada daftar: '+rup(sum(list));
@@ -318,13 +354,13 @@ function detail(r){
  if(r.candidates){body='<p><b>Kandidat Uang Masuk yang perlu dikonfirmasi:</b></p><table class="dt"><thead><tr><th>Faktur UM</th><th>Toko</th><th>Alamat</th><th>Sales</th><th>Nominal</th></tr></thead><tbody>'+r.candidates.map(x=>`<tr><td>${esc(x.fk)}</td><td>${esc(x.customer)}</td><td>${esc(x.alamat)}</td><td>${esc(x.sales)}</td><td>${rup(x.total)}</td></tr>`).join('')+'</tbody></table>'}
  else if(r._umOnly){body='<table class="dt"><thead><tr><th>Item</th><th>Data Penjualan</th><th>Data Uang Masuk</th><th>Hasil</th></tr></thead><tbody>'+R('Customer / Toko','—',u.customer,'bad')+R('Alamat','—',u.alamat,'na')+R('Sales','—',u.sales,'na')+R('No. Faktur','—',u.fk,'na')+R('Bagian UM','—',secLabel(u),'na')+R('Nominal','—',rup(u.total),'na')+'</tbody></table>'}
  else {body='<table class="dt"><thead><tr><th>Item</th><th>Data Penjualan (PJ)</th><th>Data Uang Masuk (UM)</th><th>Hasil</th></tr></thead><tbody>'+R('Customer / Toko',r.customer,u?u.customer:'—',c.toko)+R('Alamat',r.alamat||'—',u?u.alamat||'—':'—',c.alamat)+R('Sales',r.sales||'—',u?u.sales||'—':'—',c.sales)+R('Produk FITRI → Minyak',rup(r.fitri),u?rup(u.mny):'—',c.produk)+R('Selain FITRI → Rupa-rupa',rup(r.lain),u?rup(u.rpa):'—',c.produk)+R('Pembayaran',isTempo(r)?'Tempo':'Cash',u?secLabel(u):'—',c.bayar)+R('Nominal',rup(r.total),u?rup(u.total):'—',c.nominal)+R('No. Faktur',r.fk,u?u.fk:'—',c.fk)+'</tbody></table>'}
- $('details').className='';$('details').innerHTML=body+`<p class="muted">Tanggal PJ: ${r._umOnly?'—':fmtD(r.tgl)} · Tanggal UM: ${u?fmtD(u.tgl):'—'}<br>Sales PJ: ${esc(r.sales||'—')} · Sales UM: ${esc(u?.sales||'—')}<br>Cara cocok: ${esc(r.method||'—')}<br><b>${esc(r.note||'')}</b></p>`;$('modal').classList.add('show');
+ $('details').className='';$('details').innerHTML=korHtml(r)+body+`<p class="muted">Tanggal PJ: ${r._umOnly?'—':fmtD(r.tgl)} · Tanggal UM: ${u?fmtD(u.tgl):'—'}<br>Sales PJ: ${esc(r.sales||'—')} · Sales UM: ${esc(u?.sales||'—')}<br>Cara cocok: ${esc(r.method||'—')}<br><b>${esc(r.note||'')}</b></p>`;$('modal').classList.add('show');
 }
 async function load(){
  $('reload').disabled=true;
  try{
   await new Promise(r=>setTimeout(r,30));
-  let [p,u]=await Promise.all([readPJ(),readUM()]);
+  let [p,u]=await Promise.all([readPJ(),readUM(),readKor()]);
   await new Promise(r=>setTimeout(r,30));
   limit=PAGE;
   await buildRows(p,u);
@@ -351,6 +387,6 @@ $('reload').onclick=load;$('pay').onchange=rerender;$('search').oninput=()=>{cle
 $('table').onclick=e=>{if(e.target.closest('#more')){limit+=PAGE;render();return}const tr=e.target.closest('tbody tr');if(tr&&tr.dataset.id!==undefined)detail(rows[+tr.dataset.id])};
 $('filters').onclick=e=>{let b=e.target.closest('button[data-filter]');if(b){active=b.dataset.filter;limit=PAGE;render()}};
 $('close').onclick=()=>$('modal').classList.remove('show');$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').classList.remove('show')};
-$('export').onclick=()=>{if(!rows.length)return alert('Belum ada data');let data=filtered().map(r=>{const u=r.u,c=r.checks||{};return {'Status':LBL[r.status]||r.status,'Tanggal':fmtD(r.tgl),'No Faktur PJ':r._umOnly?'':r.fk,'No Faktur UM':u?.fk||'','Customer':r.customer,'Alamat':r.alamat,'Sales PJ':r.sales,'Sales UM':u?.sales||'','Pembayaran PJ':r._umOnly?'':isTempo(r)?'Tempo':'Cash','Bagian UM':u?secLabel(u):'','PJ Produk FITRI':r.fitri||0,'PJ Selain FITRI':r.lain||0,'Nominal PJ':r._umOnly?'':r.total,'UM Minyak':u?.mny||0,'UM Rupa-rupa':u?.rpa||0,'Uang Masuk UM':u?.total||0,'Selisih':u&&!r._umOnly?r.total-u.total:'','Cek Faktur':c.fk||'','Cek Toko':c.toko||'','Cek Alamat':c.alamat||'','Cek Sales':c.sales||'','Cek Produk':c.produk||'','Cek Bayar':c.bayar||'','Cek Nominal':c.nominal||'','Dasar Cocok':r.method||'','Keterangan':r.note||''}});let ws=XLSX.utils.json_to_sheet(data);let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'CEKCEK');XLSX.writeFile(wb,'Hasil_CEKCEK.xlsx')};
+$('export').onclick=()=>{if(!rows.length)return alert('Belum ada data');let data=filtered().map(r=>{const u=r.u,c=r.checks||{};return {'Status':LBL[r.status]||r.status,'Tanggal':fmtD(r.tgl),'No Faktur PJ':r._umOnly?'':r.fk,'No Faktur UM':u?.fk||'','Customer':r.customer,'Alamat':r.alamat,'Sales PJ':r.sales,'Sales UM':u?.sales||'','Pembayaran PJ':r._umOnly?'':isTempo(r)?'Tempo':'Cash','Bagian UM':u?secLabel(u):'','PJ Produk FITRI':r.fitri||0,'PJ Selain FITRI':r.lain||0,'Nominal PJ':r._umOnly?'':r.total,'UM Minyak':u?.mny||0,'UM Rupa-rupa':u?.rpa||0,'Uang Masuk UM':u?.total||0,'Selisih':u&&!r._umOnly?r.total-u.total:'','Cek Faktur':c.fk||'','Cek Toko':c.toko||'','Cek Alamat':c.alamat||'','Cek Sales':c.sales||'','Cek Produk':c.produk||'','Cek Bayar':c.bayar||'','Cek Nominal':c.nominal||'','Dasar Cocok':r.method||'','Keterangan':r.note||'','Koreksi di PJ':korText(r)}});let ws=XLSX.utils.json_to_sheet(data);let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'CEKCEK');XLSX.writeFile(wb,'Hasil_CEKCEK.xlsx')};
 load();
 </script></body></html>
