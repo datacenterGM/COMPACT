@@ -5342,14 +5342,28 @@ function toggleMenu(e) {
     // Pemeriksaan: tiap faktur + total harian. Hasil: { rows: Map(txn -> [{lv,msg}]), list: [{lv,x,msg}] }
     // Pembayaran faktur yang sama di hari-hari SEBELUMNYA (cicilan/TITIP), hanya bila tagihannya sama
     let lvPrior = new WeakMap();
+    let lvLater = new WeakMap();   // pembayaran faktur yang sama (toko sama) di tanggal SESUDAHNYA
     function lvBuildPrior(keys) {
       const paidBy = {};
       lvPrior = new WeakMap();
+      lvLater = new WeakMap();
+      const later = {}, fid = x => String(x.faktur).trim() + '|' + String(x.toko || '').trim().toUpperCase();
+      keys.slice().reverse().forEach(k => lvSorted(k).slice().reverse().forEach(d => {
+        const tx = d.txns || [], tgl = String(d.tgl).replace('-', '/');
+        tx.forEach(x => lvLater.set(x, later[fid(x)] || []));
+        tx.forEach(x => { const p = lvPaid(x); if (String(x.faktur).trim() && p > 0) later[fid(x)] = [{ tgl, p }].concat(later[fid(x)] || []); });
+      }));
       keys.forEach(k => lvSorted(k).forEach(d => {
         const tx = d.txns || [], id = x => String(x.faktur).trim() + '|' + Math.round(Number(x.tagihan) || 0);
         tx.forEach(x => lvPrior.set(x, paidBy[id(x)] || 0));
         tx.forEach(x => { if (String(x.faktur).trim()) paidBy[id(x)] = (paidBy[id(x)] || 0) + lvPaid(x); });
       }));
+    }
+    function lvSusulan(x, sisa) {
+      const l = lvLater.get(x) || [];
+      if (!l.length) return '';
+      const total = l.reduce((a, y) => a + y.p, 0);
+      return ` ${total >= sisa - 1 ? 'Sisa sudah dibayar' : 'Sesudahnya baru dibayar sebagian'}: ` + l.map(y => `${y.tgl} ${lvRp(y.p)}`).join(', ') + '.';
     }
     function lvAnalyze(d) {
       const rows = new Map(), list = [], tx = d.txns || [], seen = {};
@@ -5367,8 +5381,8 @@ function toggleMenu(e) {
         if (/MATERAI/i.test(ket) && !/^LUNAS \(potong materai \d+\)$/i.test(ket)) add(x, 'warn', `Format Ket materai belum standar ("${ket}") — tulis: LUNAS (potong materai 10000)`);
         if (dijelaskan) { /* selisih sudah dijelaskan di Ket */ }
         else if (f.lunas && tag > 0 && sisa > 1 && alasan) add(x, 'warn', `Ket "LUNAS (${alasan.trim()})" tapi angka di alasan tidak sama dengan sisa ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}).`);
-        else if (f.lunas && tag > 0 && sisa > 1 && sisa <= 1000) add(x, 'warn', `Ket "LUNAS" selisih ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}) — kemungkinan pembulatan.`);
-        else if (f.lunas && tag > 0 && sisa > 1000) add(x, 'err', `Ket "LUNAS" tapi nominal kurang — sisa ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}). Mungkin seharusnya TITIP.`);
+        else if (f.lunas && tag > 0 && sisa > 1 && sisa <= 1000) add(x, 'warn', `Ket "LUNAS" selisih ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}) — kemungkinan pembulatan.${lvSusulan(x, sisa)}`);
+        else if (f.lunas && tag > 0 && sisa > 1000) add(x, 'err', `Ket "LUNAS" tapi nominal kurang — sisa ${lvRp(sisa)} (tagihan ${lvRp(tag)}, masuk ${lvRp(paid + lalu)}). Mungkin seharusnya TITIP.${lvSusulan(x, sisa)}`);
         if (tag > 0 && sisa < -1) add(x, 'err', `Pembayaran melebihi tagihan ${lvRp(-sisa)}`);
         if (f.titip && !f.lunas && tag > 0 && sisa <= 1 && paid > 0) add(x, 'warn', 'Ket TITIP tapi nominal sudah penuh — seharusnya LUNAS?');
         if (f.titip && paid <= 0) add(x, 'warn', 'Ket TITIP tapi tidak ada nominal pembayaran');
@@ -5444,7 +5458,7 @@ function toggleMenu(e) {
       if (!key || !store[key]) { out.innerHTML = '<div class="empty">Belum ada data bulan. Upload Excel laporan harian dulu.</div>'; ds.innerHTML = ''; return; }
       await ensureMonthLoaded(key);
       // Muat juga bulan sebelumnya agar cicilan lintas bulan ikut terhitung
-      const bulan = monthKeys().slice().sort(), i = bulan.indexOf(key), dipakai = i > 0 ? [bulan[i - 1], key] : [key];
+      const bulan = monthKeys().slice().sort(), i = bulan.indexOf(key), dipakai = bulan.slice(Math.max(0, i - 1), i + 2);
       for (const k of dipakai) await ensureMonthLoaded(k);
       lvBuildPrior(dipakai);
       const days = lvSorted(key);
@@ -5512,13 +5526,13 @@ function toggleMenu(e) {
       if (n === 'anom') anRender();
     }
     // ===== Sub tab: Keterangan Anomali (semua kartu keterangan dalam satu bulan) =====
-    const anMsg = m => String(m).replace(/\s*—\s*kemungkinan pembulatan\.?\s*$/i, '').replace(/selisih kecil/i, 'selisih');
+    const anMsg = m => String(m).replace(/\s*—\s*kemungkinan pembulatan/i, '').replace(/selisih kecil/i, 'selisih');
     let anLv = 'all';
     function anSetLv(v) { anLv = v; anRender(); }
     async function anData() {
       const key = document.getElementById('lvMonth').value;
       if (!key || !store[key]) return null;
-      const bulan = monthKeys().slice().sort(), i = bulan.indexOf(key), dipakai = i > 0 ? [bulan[i - 1], key] : [key];
+      const bulan = monthKeys().slice().sort(), i = bulan.indexOf(key), dipakai = bulan.slice(Math.max(0, i - 1), i + 2);
       for (const k of dipakai) await ensureMonthLoaded(k);
       lvBuildPrior(dipakai);
       const days = lvSorted(key).map(d => ({ d, label: lvDayInfo(key, d).label, list: lvAnalyze(d).list }));
