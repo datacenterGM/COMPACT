@@ -252,6 +252,8 @@
     tr.linked td { background: rgba(59,130,246,.18); }          /* faktur ini ada di KEDUA tabel (penjualan & uang masuk) */
     tr.linked:hover td { background: rgba(59,130,246,.28); }
     /* faktur cocok tapi nama toko di Uang Masuk beda dengan Penjualan = kemungkinan salah ketik di UM */
+    tr.nol-bayar td { background: #fef9c3 !important; }          /* Minyak & Rupa sama-sama 0 */
+    html[data-theme="dark"] tr.nol-bayar td { background: rgba(250,204,21,.18) !important; }
     tr.mismatch td { background: rgba(244,114,182,.30) !important; }
     tr.mismatch:hover td { background: rgba(244,114,182,.42) !important; }
     tr.total-row td {
@@ -1429,7 +1431,7 @@
           src += r.rCash || 0; srt += r.rTf || 0;
           if (i >= limUM) return '';
           const sec = r.section === 'PIUTANG' ? 'Piutang' : (r.section === 'DROPPING' ? 'Dropping' : (r.section || '—'));
-          return `<tr data-fk="${esc(String(r.faktur || '').trim().toUpperCase())}" data-toko="${esc(r.toko || '')}" data-sec="${esc(r.section || '')}" data-tgl="${esc(r.tgl || '')}" data-mk="${esc(r.mk || monthKeyFromDate(r.tgl) || '')}" data-tag="${Number(r.tagihan) || 0}" title="Klik untuk buka di UM → Rincian Harian">
+          return `<tr${(r.mCash != null || r.mTf != null || r.rCash != null || r.rTf != null) && !((Number(r.mCash) || 0) + (Number(r.mTf) || 0)) && !((Number(r.rCash) || 0) + (Number(r.rTf) || 0)) ? ' class="nol-bayar"' : ''} data-fk="${esc(String(r.faktur || '').trim().toUpperCase())}" data-toko="${esc(r.toko || '')}" data-sec="${esc(r.section || '')}" data-tgl="${esc(r.tgl || '')}" data-mk="${esc(r.mk || monthKeyFromDate(r.tgl) || '')}" data-tag="${Number(r.tagihan) || 0}" title="Klik untuk buka di UM → Rincian Harian">
             <td class="center" data-label="Tgl">${esc(r.tgl)}</td>
             <td class="center" data-label="Tgl Faktur">${esc(r.tglFaktur) || '—'}</td>
             <td class="center" data-label="No. Faktur">${esc(r.faktur) || '—'}</td>
