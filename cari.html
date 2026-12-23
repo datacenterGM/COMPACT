@@ -1222,8 +1222,14 @@
       const up = x => String(x || '').trim().toUpperCase();
       const fp = new Set(expPJ.map(x => up(x.fk))), fu = new Set(expUM.map(x => up(x.fk)).filter(Boolean));
       pj.forEach(t => t.classList.toggle('linked', !!fk(t) && fu.has(fk(t))));
+      /* faktur yang akhirnya lunas: ada baris berket LUNAS, atau bayarnya menutup sisa tagihan (dicek di SEMUA data UM, tidak terpengaruh filter bulan) */
+      const paidOff = new Set(umRows.filter(r => {
+        const bayar = (Number(r.mCash) || 0) + (Number(r.mTf) || 0) + (Number(r.rCash) || 0) + (Number(r.rTf) || 0);
+        return String(r.ket || '').toUpperCase().includes('LUNAS') || (Number(r.tagihan) > 0 && bayar >= Number(r.tagihan));
+      }).map(r => up(r.faktur)).filter(Boolean));
       um.forEach(t => {
-        const isLinked = !!fk(t) && fp.has(fk(t)) && !t.querySelector('.badge-titip'); /* TITIP = belum lunas, tidak diberi latar biru */
+        const masihTitip = !!t.querySelector('.badge-titip') && !paidOff.has(fk(t)); /* TITIP yang belum dilunasi tidak diberi latar biru */
+        const isLinked = !!fk(t) && fp.has(fk(t)) && !masihTitip;
         /* nama toko UM beda dengan nama customer di Penjualan (faktur sama) -> merah muda. Dropping dikecualikan (memang boleh beda). */
         const pjName = pjNameByFk.get(fk(t));
         const bad = isLinked && pjName != null && t.dataset.sec !== 'DROPPING' && !sameStore(t.dataset.toko, pjName);
