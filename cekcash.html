@@ -315,6 +315,19 @@ body { padding: 0 !important; overflow: hidden; }
   #tab-cekcash #ccBody > table.cc-tbl .cr-kat { font-size: .62rem; }
   #tab-cekcash #ccBody > table.cc-tbl .cr-ket { font-size: .64rem; }
 }
+#tab-cekcash .cc-msw { position: relative; }
+#tab-cekcash .cc-msbtn { height: 26px; min-width: 130px; max-width: 200px; border: 1px solid var(--cr-line); border-radius: 6px; background: var(--cr-in); color: var(--cr-text); font: inherit; font-size: .76rem; padding: 0 22px 0 7px; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: relative; }
+#tab-cekcash .cc-msbtn::after { content: ''; position: absolute; right: 9px; top: 50%; width: 5px; height: 5px; border-right: 2px solid var(--cr-mute); border-bottom: 2px solid var(--cr-mute); transform: translateY(-70%) rotate(45deg); }
+#tab-cekcash .cc-mspanel { position: absolute; top: 100%; left: 0; margin-top: 3px; min-width: 100%; width: max-content; max-height: 320px; overflow: auto; background: var(--cr-in); border: 1px solid var(--cr-line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.22); z-index: 60; padding: 4px; }
+#tab-cekcash .cc-mspanel[hidden] { display: none; }
+#tab-cekcash .cc-mspanel label { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; font-size: .8rem; color: var(--cr-text); letter-spacing: 0; cursor: pointer; white-space: nowrap; }
+#tab-cekcash .cc-mspanel label.all { border-bottom: 1px solid var(--cr-line); font-weight: 600; }
+#tab-cekcash .cc-mspanel input { width: 15px; height: 15px; margin: 0; padding: 0; cursor: pointer; accent-color: var(--cr-pri); }
+@media (max-width: 700px) {
+  #tab-cekcash .cr-bar .cc-msw { flex: 1 1 calc(50% - 4px); }
+  #tab-cekcash .cc-msbtn { height: 40px; font-size: 16px; width: 100%; max-width: none; min-width: 0; }
+  #tab-cekcash .cc-mspanel label { padding: 11px 10px; font-size: .95rem; }
+}
 </style>
 
 <div class="tab-content active" id="tab-cekcash">
@@ -324,9 +337,10 @@ body { padding: 0 !important; overflow: hidden; }
       <label class="cr-f cr-grow">CARI CUSTOMER / KODE / SALES / FAKTUR
         <span class="cr-inwrap"><input type="text" id="ccQ" autocomplete="off" placeholder="Ketik untuk menyaring faktur Cash"><button type="button" id="ccQx" title="Hapus kata kunci">✕</button></span>
       </label>
-      <label class="cr-f">BULAN FAKTUR
-        <select id="ccMon"><option value="">Semua Bulan</option></select>
-      </label>
+      <div class="cr-f cc-msw">BULAN FAKTUR
+        <button type="button" class="cc-msbtn" id="ccMonBtn" aria-haspopup="true" aria-expanded="false">Semua Bulan</button>
+        <div class="cc-mspanel" id="ccMon" hidden></div>
+      </div>
       <label class="cr-f">TANGGAL FAKTUR
         <input type="date" id="ccTgl" title="Pilih satu tanggal faktur; kosongkan untuk semua tanggal">
       </label>
@@ -666,17 +680,40 @@ async function ccLoadAll() {
     var arr = Array.from(m.entries()).sort(function (a, b) { return a[1].localeCompare(b[1], 'id'); });
     s.innerHTML = '<option value="">Semua Sales</option>' + arr.map(function (e) { return '<option value="' + pe(e[0]) + '">' + pe(e[1]) + '</option>'; }).join('');
     s.value = m.has(cs) ? cs : '';
-    var mo = $('ccMon'), cm = mo.value, ks = Array.from(new Set(recs.map(function (r) { return r.mk; }).filter(Boolean))).sort().reverse();
-    mo.innerHTML = '<option value="">Semua Bulan</option>' + ks.map(function (k) { return '<option value="' + k + '">' + monLabel(k) + '</option>'; }).join('');
-    if (!monTouched && ks.length) mo.value = ks[0];             /* pertama kali dibuka: langsung tampilkan bulan terbaru */
-    else mo.value = ks.indexOf(cm) >= 0 ? cm : '';
+    MONKS = Array.from(new Set(recs.map(function (r) { return r.mk; }).filter(Boolean))).sort().reverse();
+    $('ccMon').innerHTML = '<label class="all"><input type="checkbox" data-last6="1"> 6 Bulan Terakhir</label>' +
+      '<label class="all"><input type="checkbox" data-all="1"> Semua Bulan</label>' +
+      MONKS.map(function (k) { return '<label><input type="checkbox" value="' + k + '"> ' + monLabel(k) + '</label>'; }).join('');
+    if (!monTouched && MONKS.length) MON = [MONKS[0]];             /* pertama kali dibuka: langsung tampilkan bulan terbaru */
+    else MON = MON.filter(function (k) { return MONKS.indexOf(k) >= 0; });
+    syncMon();
   }
 
+  var MON = [], MONKS = [];   /* bulan yang dicentang (kosong = semua bulan) & daftar bulan yang ada */
+  function monText() {   /* bulan berurutan diringkas: "Juli 2026 - Desember 2026" */
+    if (!MON.length) return 'Semua Bulan';
+    var g = [];
+    MON.slice().sort().forEach(function (k) {
+      var p = k.split('-'), n = +p[0] * 12 + +p[1], x = g[g.length - 1];
+      if (x && n === x.n + 1) { x.n = n; x.b = k; } else g.push({ a: k, b: k, n: n });
+    });
+    return g.map(function (x) { return x.a === x.b ? monLabel(x.a) : monLabel(x.a) + ' - ' + monLabel(x.b); }).join(', ');
+  }
+  function isLast6() { var l = MONKS.slice(0, 6); return MON.length > 0 && MON.length === l.length && MON.every(function (k) { return l.indexOf(k) >= 0; }); }
+  function syncMon() {
+    Array.prototype.forEach.call($('ccMon').querySelectorAll('input'), function (c) {
+      c.checked = c.getAttribute('data-all') ? !MON.length : c.getAttribute('data-last6') ? isLast6() : MON.indexOf(c.value) >= 0;
+    });
+    $('ccMonBtn').textContent = isLast6() ? '6 Bulan Terakhir' : MON.length > 2 ? MON.length + ' bulan dipilih' : monText();
+    $('ccMonBtn').title = monText();
+  }
+  function openMon(on) { $('ccMon').hidden = !on; $('ccMonBtn').setAttribute('aria-expanded', on ? 'true' : 'false'); }
+
   function filtered(noSt) {
-    var q = $('ccQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ccSales').value, mo = $('ccMon').value, kt = $('ccKat').value, st = noSt ? '' : $('ccSt').value, tg = $('ccTgl').value;
+    var q = $('ccQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ccSales').value, kt = $('ccKat').value, st = noSt ? '' : $('ccSt').value, tg = $('ccTgl').value;
     return recs.filter(function (r) {
       if (sl && r.sales.toUpperCase() !== sl) return false;
-      if (mo && r.mk !== mo) return false;
+      if (MON.length && MON.indexOf(r.mk) < 0) return false;
       if (tg && r.dk !== tg) return false;                       /* tanggal faktur tunggal (YYYY-MM-DD) */
       if (kt && r.kat !== kt) return false;
       if (st === 'MASALAH') { if (r.st === 'COCOK' || r.st === 'DICEK') return false; } else if (st === 'UBAH') { if (!r.ubah) return false; } else if (st === 'COCOK') { if (r.st !== 'COCOK' && r.st !== 'DICEK') return false; } else if (st && r.st !== st) return false;
@@ -711,8 +748,8 @@ async function ccLoadAll() {
       el.style.display = i && !on && el.querySelector('b').textContent === '0' ? 'none' : '';
     });
     $('ccQx').style.display = $('ccQ').value ? 'block' : 'none';
-    var mv = $('ccMon').value;
-    $('ccTitle').textContent = 'CEK PENJUALAN CASH vs UANG MASUK' + (mv ? ' — ' + monLabel(mv).toUpperCase() : '') + ($('ccTgl').value ? ' — TGL ' + dmy($('ccTgl').value) : '');
+    var mv = MON.length ? monText() : '';
+    $('ccTitle').textContent = 'CEK PENJUALAN CASH vs UANG MASUK' + (mv ? ' — ' + mv.toUpperCase() : '') + ($('ccTgl').value ? ' — TGL ' + dmy($('ccTgl').value) : '');
     $('ccCnt').textContent = 'per ' + ds + '  ·  ' + rows.length + ' faktur';   /* tanggal posisi data di baris judul, sebelah jumlah faktur */
     if (!rows.length && !(pjSnap && pjSnap.snap)) { bar.innerHTML = '<div class="cr-empty">' + (snapErr ? 'Gagal mengambil data dari PJvsUM: ' + pe(snapErr) : 'Mengambil data dari PJvsUM…') + '</div>'; $('ccFoot').innerHTML = ''; return; }
     if (!loaded && !rows.length) { bar.innerHTML = '<div class="cr-empty">Menghitung…</div>'; $('ccFoot').innerHTML = ''; return; }
@@ -850,8 +887,8 @@ async function ccLoadAll() {
       if (r.lunasOk || r.st === 'DICEK') dcs.push(r); else if (r.st === 'COCOK') cocokDiff += r.total - r.paid; else bad.push(r);
     });
     bad.sort(function (a, b) { return Math.abs(b.total - b.paid) - Math.abs(a.total - a.paid); });
-    var sum = bad.reduce(function (a, r) { return a + (r.total - r.paid); }, 0), dcSum = dcs.reduce(function (a, r) { return a + (r.total - r.paid); }, 0), mv = $('ccMon').value;
-    var h = '<div class="pt-mh"><h3>Rincian Selisih' + (mv ? ' — ' + pe(monLabel(mv)) : '') + '</h3><button type="button" id="ccMx" title="Tutup">✕</button></div>';
+    var sum = bad.reduce(function (a, r) { return a + (r.total - r.paid); }, 0), dcSum = dcs.reduce(function (a, r) { return a + (r.total - r.paid); }, 0), mv = MON.length ? monText() : '';
+    var h = '<div class="pt-mh"><h3>Rincian Selisih' + (mv ? ' — ' + pe(mv) : '') + '</h3><button type="button" id="ccMx" title="Tutup">✕</button></div>';
     h += '<div class="pt-ms"><div class="pt-am"><div><span>Total Faktur</span><b>' + rp(tF) + '</b></div><div><span>Total Uang Masuk</span><b>' + rp(tU) + '</b></div>' +
       '<div class="rd"><span>Selisih (Faktur − Uang Masuk)</span><b>' + rp(tF - tU) + '</b></div>' +
       (dcs.length ? '<div><span>Dianggap normal (lunas) · ' + dcs.length + ' faktur</span><b>' + rp(dcSum) + '</b></div>' : '') +
@@ -936,7 +973,7 @@ async function ccLoadAll() {
       await loadExcelJS();
       var ExcelJS = window.ExcelJS, wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Cek Cash');
       var now = new Date(), printed = pad2(now.getDate()) + '/' + pad2(now.getMonth() + 1) + '/' + now.getFullYear() + ' pukul ' + pad2(now.getHours()) + '.' + pad2(now.getMinutes());
-      var mv = $('ccMon').value, periode = mv ? monLabel(mv) : 'Semua Bulan';
+      var periode = monText();
       var fl = []; if (selText('ccSales')) fl.push('Sales ' + selText('ccSales')); if (selText('ccKat')) fl.push('Produk ' + selText('ccKat')); if (selText('ccSt')) fl.push('Status: ' + selText('ccSt')); if ($('ccTgl').value) fl.push('Tanggal faktur ' + dmy($('ccTgl').value)); if ($('ccQ').value.trim()) fl.push('Cari "' + $('ccQ').value.trim() + '"');
       /* angka ringkasan: sama persis dengan yang tampil di layar */
       var S = { COCOK: [0, 0, 0], KURANG: [0, 0, 0], LEBIH: [0, 0, 0], BELUM: [0, 0, 0], TANPA: [0, 0, 0], DICEK: [0, 0, 0], CEK: [0, 0, 0] }, tF = 0, tU = 0, nF = 0, dcDiff = 0, lnDiff = 0, lnN = 0;
@@ -1028,18 +1065,27 @@ async function ccLoadAll() {
   }
   $('ccSum').addEventListener('click', pickCard); $('ccSum').addEventListener('keydown', pickCard);
   ['ccSales', 'ccKat', 'ccSt'].forEach(function (id) { $(id).addEventListener('change', function () { lim = LIM; render(); }); });
-  $('ccMon').addEventListener('change', function () {
-    monTouched = true; lim = LIM;
-    var t = $('ccTgl').value, m = $('ccMon').value;
-    if (t && m && t.slice(0, 7) !== m) $('ccTgl').value = '';    /* tanggal di luar bulan yang dipilih -> kosongkan */
+  $('ccMonBtn').addEventListener('click', function (e) { e.stopPropagation(); openMon($('ccMon').hidden); });
+  $('ccMon').addEventListener('click', function (e) { e.stopPropagation(); });
+  $('ccMon').addEventListener('change', function (e) {
+    var c = e.target;
+    if (c.getAttribute('data-all')) MON = [];
+    else if (c.getAttribute('data-last6')) MON = c.checked ? MONKS.slice(0, 6) : [];
+    else { var i = MON.indexOf(c.value); if (c.checked && i < 0) MON.push(c.value); else if (!c.checked && i >= 0) MON.splice(i, 1); }
+    monTouched = true; lim = LIM; syncMon();
+    var t = $('ccTgl').value;
+    if (t && MON.length && MON.indexOf(t.slice(0, 7)) < 0) $('ccTgl').value = '';    /* tanggal di luar bulan yang dipilih -> kosongkan */
     render();
   });
+  document.addEventListener('click', function () { openMon(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') openMon(false); });
   $('ccTgl').addEventListener('change', function () {
     lim = LIM;
     var t = this.value;
     if (t) {                                                     /* pilih tanggal -> bulan ikut menyesuaikan, supaya tidak kosong */
-      var mo = $('ccMon'), ym = t.slice(0, 7); monTouched = true;
-      mo.value = Array.prototype.some.call(mo.options, function (o) { return o.value === ym; }) ? ym : '';
+      var ym = t.slice(0, 7); monTouched = true;
+      MON = MONKS.indexOf(ym) >= 0 ? [ym] : [];
+      syncMon();
     }
     render();
   });
