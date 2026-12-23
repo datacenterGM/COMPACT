@@ -263,7 +263,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   var dash = document.querySelector('.dash');
   var btn = document.getElementById('btnDashToggle');
   if (!dash || !btn) return;
-  var show = false; // default tersembunyi; tampil hanya setelah tombol Ringkasan diklik
+  var show = true; // default terbuka; tombol Ringkasan untuk menyembunyikan
   var stat = document.getElementById('stat'), topBar = document.querySelector('.top'), row = document.getElementById('kpiRow');
   function apply() {
     /* kartu keterangan data ikut tampil/sembunyi bersama kartu ringkasan (ada di dalam .dash) */

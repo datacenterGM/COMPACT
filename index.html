@@ -153,7 +153,7 @@
     function check() {
       if (Date.now() - last < IDLE_MENIT * 60000) return;
       try { sessionStorage.removeItem('landing_seen'); } catch (e) {}
-      location.replace('landing.html' + location.hash);   // hash dibawa supaya setelah Masuk kembali ke tab yang sama
+      location.replace('landing.html');   // tanpa hash: setelah Masuk selalu mulai dari tab PIUTANG
     }
     setInterval(check, 15000);
   })();
@@ -374,7 +374,7 @@
     if (PAGES[k] && k !== current) show(k);
   });
   var start = location.hash.slice(1).toLowerCase();
-  show(PAGES[start] ? start : 'pj', location.search);   // tab pertama = PJ (CARI tampak "kosong" sebelum diketik)
+  show(PAGES[start] ? start : 'piutang', location.search);   // tab pertama = PIUTANG (AR), inti aplikasi
 
   /* Muat tab PIUTANG diam-diam di latar belakang (setelah tab pertama selesai), supaya saat diklik sudah siap */
   var preTry = 0;
