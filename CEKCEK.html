@@ -250,16 +250,17 @@ function aggregateUM(v){
  const map=new Map();
  for(const r of v.records){
   let fk=String(r.no_faktur||'').trim();if(!fk)continue;
-  // UM juga dipisahkan menurut toko, alamat, sales, dan jenis bagiannya.
+  // Cicilan satu faktur digabung: nomor faktur sama + nama toko sama/mirip. Ejaan alamat boleh beda (P.KARANGANYAR = PASAR KARANGANYAR).
   const sec=r.section||'CASH';
-  let key=[fkey(fk),norm(r.nama_toko),norm(r.alamat)].join('|');
-  let x=map.get(key);
-  if(!x){x={fk,customer:r.nama_toko||'',alamat:r.alamat||'',sales:r.sales||'',total:0,tagihan:0,tgl:udate(r.tanggal_laporan_str),section:sec,sections:new Set(),mny:0,rpa:0,ket:'',ketTgl:''};map.set(key,x)}
+  const k=fkey(fk);let grup=map.get(k);if(!grup)map.set(k,grup=[]);
+  let x=grup.find(g=>norm(g.customer)===norm(r.nama_toko)||nameSimilarity(g.customer,r.nama_toko)>=.66);
+  if(!x){x={fk,customer:r.nama_toko||'',alamat:r.alamat||'',sales:r.sales||'',total:0,tagihan:0,tgl:udate(r.tanggal_laporan_str),section:sec,sections:new Set(),mny:0,rpa:0,ket:'',ketTgl:''};grup.push(x)}
+  if(String(r.alamat||'').length>x.alamat.length)x.alamat=r.alamat;
   x.sections.add(sec);x.total+=num(r.total_bayar);x.tagihan+=num(r.tagihan);
   x.mny+=num(r.minyak_cash)+num(r.minyak_tf);x.rpa+=num(r.rupa_cash)+num(r.rupa_tf);
   const d=udate(r.tanggal_laporan_str);if(d>x.tgl)x.tgl=d;if(d>=x.ketTgl){x.ketTgl=d;x.ket=String(r.status||'')}
  }
- const out=[...map.values()];out.forEach(prepUM);return out;
+ const out=[...map.values()].flat();out.forEach(prepUM);return out;
 }
 function toks(v){const n=norm(v);return n?n.split(' '):[]}
 function prepUM(x,i){
