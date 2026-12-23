@@ -1359,7 +1359,7 @@ function openDetail(e) {
   const um = e.umRecs ? e.umRecs.slice() : (e.um ? [{ tgl: e.um.tgl, no: e.um.no, toko: e.um.toko, alamat: e.um.alamat || '', sales: e.um.sales || '', mny: e.um.mny, rpa: e.um.rpa, bayar: e.um.tot, tag: e.um.tag || 0, mv: '' }] : []);
   const tokoBeda = r => !!(r.toko && cekNorm(r.toko) && cekSimN(cekNorm(e.cust), cekCore(e.cust), cekNorm(r.toko), cekCore(r.toko)) === 0);
   um.forEach(r => { r.beda = tokoBeda(r); r.noBeda = !!r.no && r.no !== e.k && !r.mv; });
-  const paid = um.reduce((a, x) => a + x.bayar, 0), sM = um.reduce((a, x) => a + (x.mny || 0), 0), sR = um.reduce((a, x) => a + (x.rpa || 0), 0), sT = um.reduce((a, x) => a + (x.tag || 0), 0);
+  const paid = um.reduce((a, x) => a + x.bayar, 0), sM = um.reduce((a, x) => a + (x.mny || 0), 0), sR = um.reduce((a, x) => a + (x.rpa || 0), 0);
   const diff = paid - e.tot;
   const status = e.ketAsli || e.ket || CASH_KET[fl] || '';
 
@@ -1373,8 +1373,8 @@ function openDetail(e) {
   });
   um.forEach(r => { if (r.ka) A.push(['i', 'Pembayaran <b>' + pe(r.tgl) + '</b> (' + R(r.bayar) + ') sudah <b>dikoreksi di UM</b>: nomor lama ' + pe(r.ka) + ' → ' + pe(r.no) + (r.kn ? '. Catatan: ' + pe(r.kn) : '') + '.']); });
   const byAmt = new Map();
-  um.forEach(r => { if (r.bayar > 0 && !r.beda) { const k = Math.round(r.bayar); (byAmt.get(k) || byAmt.set(k, []).get(k)).push(r); } });
-  byAmt.forEach((l, k) => { if (l.length > 1) A.push(['w', 'Ada <b>' + l.length + ' pembayaran dengan nominal sama (' + R(k) + ')</b> pada tanggal ' + l.map(x => pe(x.tgl)).join(' dan ') + '. Kemungkinan input ganda, atau salah satunya pembayaran faktur lain.']); });
+  um.forEach(r => { if (r.bayar > 0 && !r.beda) { const k = Math.round(r.bayar) + '|' + Math.round(r.tag || 0); (byAmt.get(k) || byAmt.set(k, []).get(k)).push(r); } });
+  byAmt.forEach((l, k) => { if (l.length > 1) A.push(['w', 'Ada <b>' + l.length + ' pembayaran dengan nominal dan tagihan sama (' + R(l[0].bayar) + ')</b> pada tanggal ' + l.map(x => pe(x.tgl)).join(' dan ') + '. Kemungkinan input ganda, atau salah satunya pembayaran faktur lain.']); });
   const okPaid = um.filter(r => !r.beda).reduce((a, x) => a + x.bayar, 0);
   if (um.some(r => r.beda)) {
     if (Math.abs(okPaid - e.tot) < 1) A.push(['o', '<b>Kesimpulan:</b> tanpa pembayaran atas nama toko lain, total UM ' + R(okPaid) + ' = total faktur. Faktur ini sebenarnya <b>lunas</b>; yang salah hanya nomor faktur di UM.']);
@@ -1383,8 +1383,7 @@ function openDetail(e) {
   if (Math.abs(diff) >= 1 && !um.some(r => r.beda)) {
     if (diff > 0 && sR > 0 && Math.abs(sM - e.tot) < 1) A.push(['w', 'Pembayaran <b>Minyak saja = ' + R(sM) + '</b> sudah sama dengan total faktur; <b>Rupa-rupa ' + R(sR) + '</b> ikut terjumlah sehingga tampil kelebihan. Kemungkinan itu pembayaran faktur lain yang nomornya tertulis sama di UM.']);
     else if (diff > 0) A.push(['w', 'Total pembayaran lebih besar <b>' + R(diff) + '</b> dari faktur.']);
-    else if (paid > 0) A.push(['w', 'Pembayaran masih kurang <b>' + R(-diff) + '</b> dari faktur.']);
-    else A.push(['w', 'Belum ada pembayaran tercatat di Uang Masuk untuk faktur ini.']);
+    else if (!um.length) A.push(['w', 'Belum ada pembayaran tercatat di Uang Masuk untuk faktur ini.']);
   }
   if (diff >= 1 && e.k && cekUM && !um.some(r => r.beda)) {
     try {
@@ -1396,14 +1395,9 @@ function openDetail(e) {
       });
     } catch (err) {}
   }
-  if (fl === 'nol') A.push(['w', (e.ketUM ? 'Keterangan di UM: <b>' + pe(e.ketUM) + '</b>. ' : '') + 'Uang masuk di UM hanya <b>' + R(paid) + '</b> dari total faktur <b>' + R(e.tot) + '</b> (sisa <b>' + R(e.tot - paid) + '</b>). Cocokkan dengan nota / laporan UM asli: nominalnya belum diisi, atau keterangannya salah.', e.no]);
   if (e.idn && e.idn.msgs) e.idn.msgs.forEach(m => A.push(['w', m + ' Cocokkan dengan nota asli.']));
   if (e.tokoBeda) A.push(['w', 'Ada <b>' + e.tokoBeda.n + '</b> pembayaran Piutang di UM senilai <b>' + R(e.tokoBeda.sum) + '</b> yang nama tokonya <b>' + e.tokoBeda.toko.map(pe).join(', ') + '</b>, tidak mirip customer faktur <b>' + pe(e.cust) + '</b>. Nominal ini ikut terhitung sebagai terbayar untuk faktur ini. Cocokkan dengan nota asli.']);
-  if (sT > 0 && Math.abs(sT - paid) >= 1) {   // nilai Tagihan yang ditulis di UM tidak sama dengan uang masuk (Minyak + Rupa-rupa)
-    const dT = sT - paid;
-    A.push(['w', 'Nilai <b>Tagihan di UM</b> (' + R(sT) + ') berbeda dengan <b>Uang Masuk</b> (' + R(paid) + '): ' + (dT > 0 ? 'tagihan lebih besar <b>' + R(dT) + '</b> dari yang masuk (kemungkinan titip / belum dibayar penuh)' : 'uang masuk melebihi tagihan sebesar <b>' + R(-dT) + '</b>') + '. Cocokkan dengan nota / laporan UM asli: salah satu angka di UM kemungkinan salah ketik.']);
-  }
-  if (!A.length) A.push(['o', 'Tidak ada perbedaan: pembayaran di UM sama dengan total faktur; toko, alamat dan sales cocok (yang terisi di UM).']);
+  if (!A.length && Math.abs(diff) < 1) A.push(['o', 'Tidak ada perbedaan: pembayaran di UM sama dengan total faktur; toko, alamat dan sales cocok (yang terisi di UM).']);
 
   const SV = d => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
   const ICO = {
@@ -1441,6 +1435,18 @@ function openDetail(e) {
     return h;
   })();
 
+  /* ---- ringkasan: faktur - pembayaran = sisa ---- */
+  const baris = (l, v, gaya) => '<div style="display:flex;justify-content:space-between;gap:16px;padding:2px 0;' + (gaya || '') + '"><span>' + l + '</span><span>' + v + '</span></div>';
+  const kurang = diff <= -1, lebih = diff >= 1;
+  const tulisLunas = /^\s*LUNAS/i.test(e.ketUM || '') || /'LUNAS'/.test(status);
+  const ringkas = '<div style="max-width:360px;margin-bottom:10px;font-variant-numeric:tabular-nums">' +
+    '<div style="font-size:18px;font-weight:700;margin-bottom:6px;color:' + (kurang || lebih ? '#dc2626' : '#16a34a') + '">' + (kurang ? 'Masih kurang ' + R(-diff) : lebih ? 'Kelebihan ' + R(diff) : 'Pembayaran pas') + '</div>' +
+    baris('Faktur', R(e.tot)) +
+    um.map(r => baris('Bayar ' + pe(r.tgl), '− ' + R(r.bayar))).join('') +
+    baris(lebih ? 'Kelebihan' : 'Sisa', R(Math.abs(diff)), 'border-top:1px solid currentColor;margin-top:4px;font-weight:700') +
+    (kurang && tulisLunas ? '<div style="margin-top:8px">⚠ Di UM tertulis <b>LUNAS</b>, padahal belum lunas. Cek nota asli, lalu perbaiki data UM.</div>' : '') +
+    '</div>';
+
   let rvInfo = '';
   if (e.reviewed) rvInfo = '<div class="hint ok">✔ Sudah dicek &amp; lunas pada <b>' + pe(new Date(rv.at).toLocaleString('id-ID')) + '</b>. Faktur ini tidak lagi muncul di filter "Perlu dicek".</div>';
   else if (e.stale) rvInfo = '<div class="hint warn">⚠ Pernah ditandai dicek (' + pe(new Date(rv.at).toLocaleString('id-ID')) + '), tetapi data pembayaran/status berubah sejak itu. Periksa lagi, lalu tandai ulang.</div>';
@@ -1465,11 +1471,9 @@ function openDetail(e) {
         '<table class="mt pj"><thead><tr><th>Barang</th><th>Jumlah</th><th>Harga</th><th>Total</th></tr></thead><tbody>' + itemRows + '</tbody><tfoot><tr><td colspan="3"><b>Total faktur</b></td><td style="text-align:right"><b>' + fmt(e.tot) + '</b></td></tr></tfoot></table></div></div>' +
       '<div class="fsec um"><div class="sh"><i>2</i>DATA UANG MASUK (UM)</div><div class="sbox">' +
         '<table class="mt um"><thead><tr><th>Tanggal</th><th>No. faktur di UM</th><th>Toko di UM</th><th>Alamat di UM</th><th>Sales</th><th>Tagihan</th><th>Minyak</th><th>Rupa-rupa</th><th>Total</th><th>Keterangan</th></tr></thead><tbody>' + umRows + '</tbody>' +
-        (um.length > 1 ? '<tfoot><tr><td colspan="5"><b>Jumlah</b></td><td style="text-align:right"><b>' + (sT ? fmt(sT) : '') + '</b></td><td style="text-align:right"><b>' + (sM ? fmt(sM) : '') + '</b></td><td style="text-align:right"><b>' + (sR ? fmt(sR) : '') + '</b></td><td style="text-align:right"><b>' + fmt(paid) + '</b></td><td></td></tr></tfoot>' : '') + '</table></div></div>' +
+        (um.length > 1 ? '<tfoot><tr><td colspan="5"><b>Jumlah</b></td><td style="text-align:right"><b>' + '' + '</b></td><td style="text-align:right"><b>' + (sM ? fmt(sM) : '') + '</b></td><td style="text-align:right"><b>' + (sR ? fmt(sR) : '') + '</b></td><td style="text-align:right"><b>' + fmt(paid) + '</b></td><td></td></tr></tfoot>' : '') + '</table></div></div>' +
       '<div class="fsec an"><div class="sh"><i>3</i>PERBEDAAN / ANOMALI</div><div class="sbox">' +
-        '<div class="chips"><div class="chip"><span>Nilai Faktur</span><b>' + R(e.tot) + '</b></div><div class="chip"><span>Nilai Tagihan UM</span><b>' + (sT > 0 ? R(sT) : '—') + '</b></div><div class="chip"><span>Nilai Uang Masuk</span><b>' + R(paid) + '</b></div>' +
-        '<div class="chip ' + (Math.abs(diff) < 1 ? 'good' : 'bad') + '"><span>Selisih</span><b>' + (Math.abs(diff) < 1 ? 'Rp 0' : (diff > 0 ? '+' : '−') + R(Math.abs(diff))) + '</b></div>' +
-          '<div class="stsys"><span class="stlbl">Status sistem</span><b class="stval">' + statusHtml + '</b></div></div>' + rvInfo +
+        ringkas + rvInfo +
         alertHtml + '</div></div>' +
       '<label for="mNote">Catatan <span style="color:#dc2626">*</span> <span style="font-weight:400">(wajib diisi untuk ✓ Sudah dicek &amp; Lunas — mis. hasil cek nota asli)</span></label><textarea id="mNote" placeholder="Contoh: Cek nota asli — lunas. No. faktur 26/10 di UM salah ketik, seharusnya …">' + pe(rv && rv.note ? rv.note : '') + '</textarea>' +
     '</div>' +
