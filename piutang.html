@@ -388,7 +388,7 @@ async function loadAll(force) {
   /* Normal: cukup BACA hasil yang diterbitkan PJvsUM (cepat). "Muat ulang data" / snapshot belum ada: minta mesin PJvsUM menghitung ulang. */
   if (!force) {
     var rec = await idbGetSnap();
-    if (rec && rec.snap && Array.isArray(rec.snap.rows)) { S.snap = rec.snap; S.snapAt = rec.at || 0; return; }
+    if (rec && rec.snap && Array.isArray(rec.snap.rows) && rec.snap.rows.length) {   /* hasil kosong tidak dipakai: data mungkin baru saja datang dari cloud */ S.snap = rec.snap; S.snapAt = rec.at || 0; return; }
   }
   var f = await getHub(), w = f.contentWindow;
   if (!hubFresh) await w.reloadAll();            /* data PJ / UM mungkin berubah sejak dimuat */
@@ -710,6 +710,14 @@ async function exportXls() {
 }
 
 var busy = false, again = false, againForce = false;
+/* Perangkat / jendela baru: data masih diambil dari cloud oleh aplikasi. Selama masih kosong, coba hitung lagi otomatis. */
+var cobaKosong = 0, tKosong;
+function tungguData() {
+  clearTimeout(tKosong);
+  if (S.recs && S.recs.length) { cobaKosong = 0; return; }
+  if (cobaKosong >= 18) return;   /* sekitar 3 menit, lalu berhenti */
+  tKosong = setTimeout(function () { cobaKosong++; refresh(true); }, 10000);
+}
 async function refresh(force) {
   force = force === true;
   if (busy) { again = true; againForce = againForce || force; return; }
@@ -724,6 +732,7 @@ async function refresh(force) {
       sn.last ? 'laporan UM terakhir ' + dmy(String(sn.last).slice(0, 10)) : '',
       'dihitung PJvsUM ' + ((S.snapAt && new Date(S.snapAt).toDateString() !== t.toDateString()) ? dmy(new Date(S.snapAt).toISOString().slice(0, 10)) + ' ' : '') + String(new Date(S.snapAt || t).getHours()).padStart(2, '0') + ':' + String(new Date(S.snapAt || t).getMinutes()).padStart(2, '0')
     ]);
+    tungguData();
   } catch (e) {
     console.error(e);
     setStat('Gagal memuat');

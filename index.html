@@ -384,6 +384,20 @@
     /* CARI = halaman "home": hanya di sini backup.js otomatis mengambil data baru dari cloud, jadi tetap dimuat diam-diam */
     if (!frames.cari) make('cari');
     if (!frames.piutang) setTimeout(function () { if (!frames.piutang) make('piutang'); }, 4000);
+    /* PJ & UM juga dibuka diam-diam: data baru masuk setelah halaman ini dimuat (perangkat / jendela baru) */
+    setTimeout(function () { muatLatar(['pj', 'um']); }, 1000);
+  }
+  /* muat satu per satu, lalu hitung ulang PIUTANG (sekali lagi 20 detik kemudian, untuk data yang datangnya menyusul) */
+  function muatLatar(antre) {
+    if (!antre.length) { setTimeout(hitungPiutang, 3000); setTimeout(hitungPiutang, 20000); return; }
+    var key = antre.shift(), f = frames[key] || make(key), n = 0;
+    (function tunggu() {
+      if (!f.__done && ++n < 120) { setTimeout(tunggu, 500); return; }
+      muatLatar(antre);
+    })();
+  }
+  function hitungPiutang() {
+    try { frames.piutang.contentWindow.refresh(true); } catch (e) {}
   }
   setTimeout(preload, 2000);
 })();
