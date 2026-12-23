@@ -182,9 +182,15 @@
     @media (min-width: 701px) {
       table.grid.grid-um { min-width: 830px; }
       table.grid.grid-um th, table.grid.grid-um td { padding: 6px 4px; }
-      table.grid.grid-pj { min-width: 814px; }
-      table.grid.grid-pj th:nth-child(-n+3), table.grid.grid-pj td:nth-child(-n+3) { padding-left: 4px; padding-right: 4px; }
+      /* huruf kedua tabel diperkecil */
+      table.grid.grid-pj td, table.grid.grid-um td { font-size: 0.7rem; }
+      table.grid.grid-pj th, table.grid.grid-um th { font-size: 0.64rem; }
+      table.grid.grid-pj .pbadge, table.grid.grid-pj .badge, table.grid.grid-um .pbadge, table.grid.grid-um .badge { font-size: 0.64rem; }
+      table.grid.grid-pj { min-width: 782px; }
+      table.grid.grid-pj th:nth-child(-n+4), table.grid.grid-pj td:nth-child(-n+4), table.grid.grid-pj th:nth-child(7), table.grid.grid-pj td:nth-child(7) { padding-left: 4px; padding-right: 4px; }
       table.grid.grid-pj td.fk { white-space: nowrap; overflow-wrap: normal; }
+      table.grid.grid-pj .pbadge { padding-left: 5px; padding-right: 5px; white-space: nowrap; }
+      table.grid.grid-pj td.fk a.go { margin-left: 3px; }
     }
     table.grid.grid-um td.center .badge { white-space: nowrap; }
     /* Bar pencarian satu baris (layar lebar): kolom cari pendek + tombol Cari, lalu filter; status & Excel di kanan */
@@ -485,8 +491,8 @@
         <div class="table-wrap">
           <table class="grid grid-pj">
             <colgroup>
-              <col style="width:64px"><col style="width:148px"><col style="width:84px"><col style="width:82px">
-              <col style="width:150px"><col style="width:140px"><col style="width:62px"><col style="width:84px">
+              <col style="width:64px"><col style="width:140px"><col style="width:76px"><col style="width:78px">
+              <col><col><col style="width:50px"><col style="width:84px">
             </colgroup>
             <thead>
               <tr>
