@@ -180,13 +180,16 @@
     .msel.big .msel-pop { left: 0; right: auto; top: 36px; }
     /* Uang Masuk: kolom lebar tetap, bila layar sempit tabel digeser ke kanan */
     @media (min-width: 701px) {
-      table.grid.grid-um { min-width: 830px; }
+      table.grid.grid-um { min-width: 672px; }
       table.grid.grid-um th, table.grid.grid-um td { padding: 6px 4px; }
+      table.grid.grid-pj th, table.grid.grid-pj td { padding-left: 4px; padding-right: 4px; }
+      table.grid.grid-um .pbadge, table.grid.grid-um .badge { padding-left: 4px; padding-right: 4px; }
+      table.grid tr.total-row td { font-size: 0.64rem; }
       /* huruf kedua tabel diperkecil */
       table.grid.grid-pj td, table.grid.grid-um td { font-size: 0.7rem; }
       table.grid.grid-pj th, table.grid.grid-um th { font-size: 0.64rem; }
       table.grid.grid-pj .pbadge, table.grid.grid-pj .badge, table.grid.grid-um .pbadge, table.grid.grid-um .badge { font-size: 0.64rem; }
-      table.grid.grid-pj { min-width: 782px; }
+      table.grid.grid-pj { min-width: 630px; }
       table.grid.grid-pj th:nth-child(-n+4), table.grid.grid-pj td:nth-child(-n+4), table.grid.grid-pj th:nth-child(7), table.grid.grid-pj td:nth-child(7) { padding-left: 4px; padding-right: 4px; }
       table.grid.grid-pj td.fk { white-space: nowrap; overflow-wrap: normal; }
       table.grid.grid-pj .pbadge { padding-left: 5px; padding-right: 5px; white-space: nowrap; }
@@ -491,8 +494,7 @@
         <div class="table-wrap">
           <table class="grid grid-pj">
             <colgroup>
-              <col style="width:64px"><col style="width:140px"><col style="width:76px"><col style="width:78px">
-              <col><col><col style="width:50px"><col style="width:84px">
+              <col style="width:56px"><col style="width:124px"><col style="width:60px"><col style="width:72px"><col><col><col style="width:40px"><col style="width:66px">
             </colgroup>
             <thead>
               <tr>
@@ -520,8 +522,7 @@
         <div class="table-wrap">
           <table class="grid grid-um">
             <colgroup>
-              <col style="width:44px"><col style="width:76px"><col style="width:114px"><col style="width:74px"><col style="width:64px"><col style="width:125px">
-              <col style="width:115px"><col style="width:74px"><col style="width:74px"><col style="width:70px">
+              <col style="width:42px"><col style="width:66px"><col style="width:106px"><col style="width:64px"><col style="width:48px"><col><col><col style="width:58px"><col style="width:56px"><col style="width:46px">
             </colgroup>
             <thead>
               <tr>
