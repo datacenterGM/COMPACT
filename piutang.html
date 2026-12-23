@@ -617,14 +617,16 @@ async function exportXls() {
     var BK = 'FF000000';
 
     /* baris 3: judul */
-    ws.mergeCells(3, C0, 3, LAST);
-    var t = ws.getCell(3, C0); t.value = judul; t.font = { bold: true, size: 12 }; t.alignment = { horizontal: 'left', vertical: 'middle' };
+    ws.mergeCells(3, C0, 3, 9);   /* judul B..I, nama sales J..M */
+    var t = ws.getCell(3, C0); t.value = judul; t.font = { bold: true, size: 12 }; t.alignment = { horizontal: 'left', vertical: 'middle', shrinkToFit: true };
+    ws.mergeCells(3, 10, 3, LAST);
+    var s3 = ws.getCell(3, 10); s3.value = selTxt('ptSales') ? 'SALES ' + selTxt('ptSales').toUpperCase() : 'SEMUA SALES';
+    s3.font = { bold: true, size: 12 }; s3.alignment = { horizontal: 'right', vertical: 'middle', shrinkToFit: true };
     ws.getRow(3).height = 24;
 
     /* baris 4: keterangan di kiri, "disave tgl" di kanan */
     var umur = { '0': 'DATA BELUM JATUH TEMPO', '1': 'DATA SUDAH JATUH TEMPO', '2': 'DATA OD ≥ 30 hari', '3': 'DATA LEWAT JATUH TEMPO, OD < 30 hari' }[$('ptAge').value] || 'SEMUA DATA';
     var ket = [umur];
-    if (selTxt('ptSales')) ket.push('Sales: ' + selTxt('ptSales'));
     if (selTxt('ptKat')) ket.push('Produk: ' + selTxt('ptKat'));
     if (MON.length) ket.push('Bulan: ' + bulan);
     if (q) ket.push('Cari: "' + q + '"');
