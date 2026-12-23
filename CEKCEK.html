@@ -183,13 +183,25 @@ function getField(r,names){
  }
  return '';
 }
+/* Hasil baca dari halaman PJ (sama dengan yang dipakai CARI & CEK CASH): sudah bebas dobel antar file */
+async function readPJCache(){
+ try{
+  if(indexedDB.databases&&!(await indexedDB.databases()).some(d=>d.name==='pj-parse-v1'))return {};
+  const v=await idbRead('pj-parse-v1','c','parsed');return (v&&v.ver==='p1'&&v.files)||{};
+ }catch(e){return {}}
+}
+const lsSet=k=>{try{return new Set(JSON.parse(localStorage.getItem(k)||'[]'))}catch(e){return new Set()}};
 async function readPJ(){
  const saved=await idbRead('pj-v1','pj-data','latest');if(!saved?.files?.length)throw Error('Data PJ belum tersimpan. Buka PJ.html dan pastikan file penjualan sudah di-upload.');
  if(!window.XLSX)throw Error('Library pembaca Excel belum termuat. Periksa koneksi internet lalu muat ulang.');
  let out=[];
- for(const file of saved.files){await new Promise(r=>setTimeout(r,0));if(!file.buf)continue;let wb=XLSX.read(file.buf,{type:'array',cellDates:true});let ws=wb.Sheets[wb.SheetNames[0]];if(!ws)continue;let data=XLSX.utils.sheet_to_json(ws,{defval:'',raw:true});
+ const cache=await readPJCache(),offF=lsSet('pj_disabled_files'),offM=lsSet('pj_disabled_months');
+ for(const file of saved.files){await new Promise(r=>setTimeout(r,0));if(offF.has(file.name))continue;
+  let data=cache[file.name]&&Array.isArray(cache[file.name].rows)?cache[file.name].rows:null;
+  if(!data){if(!file.buf)continue;let wb=XLSX.read(file.buf,{type:'array',cellDates:true});let ws=wb.Sheets[wb.SheetNames[0]];if(!ws)continue;data=XLSX.utils.sheet_to_json(ws,{defval:'',raw:true});}
  for(const r of data){let fk=String(getField(r,['No. Faktur','No Faktur','No.Faktur','No Faktur '])).trim();if(!fk)continue;
  let total=num(getField(r,['Total','Jumlah Total','Total Faktur']));let tgl=dateISO(getField(r,['Tanggal','Tgl','Tanggal Faktur']));
+ if(offM.has(tgl.slice(0,7))){continue}
  out.push({fk,customer:String(getField(r,['Customer','Nama Customer','Toko'])).trim(),alamat:String(getField(r,['Alamat'])).trim(),sales:String(getField(r,['Sales'])).trim(),produk:String(getField(r,['Produk'])).trim(),total,tgl,pay:String(getField(r,['Pembayaran','Bayar'])).trim(),file:file.name});
  }}
  return out;
