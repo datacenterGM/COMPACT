@@ -5549,15 +5549,84 @@ function toggleMenu(e) {
     // ===== Sub tab: Keterangan Anomali (semua kartu keterangan dalam satu bulan) =====
     const anMsg = m => String(m).replace(/\s*—\s*kemungkinan pembulatan/i, '').replace(/selisih kecil/i, 'selisih');
     let anLv = 'all';
-    const anCocok = z => anLv === 'all' || (anLv === 'dobel' ? !!z.dobel : z.lv === anLv);
+    const anCocok = z => anLv === 'all' || (anLv === 'dobel' ? !!z.dobel : anLv === 'pj' ? !!z.pj : z.lv === anLv);
     function anSetLv(v) { anLv = v; anRender(); }
+    // ----- Pemeriksaan terhadap data penjualan (hanya tab Anomali, hanya membaca) -----
+    function anBaca(dbName, st, key) {
+      return new Promise(ok => {
+        let baru = false, req;
+        try { req = indexedDB.open(dbName); } catch (e) { return ok(null); }
+        req.onupgradeneeded = () => { baru = true; };
+        req.onerror = () => ok(null);
+        req.onsuccess = () => {
+          const db = req.result; db.onversionchange = () => db.close();
+          if (baru || !db.objectStoreNames.contains(st)) { db.close(); if (baru) indexedDB.deleteDatabase(dbName); return ok(null); }
+          try {
+            const g = db.transaction(st, 'readonly').objectStore(st).get(key);
+            g.onsuccess = () => { db.close(); ok(g.result || null); };
+            g.onerror = () => { db.close(); ok(null); };
+          } catch (e) { db.close(); ok(null); }
+        };
+      });
+    }
+    const anNo = v => String(v == null ? '' : v).replace(/\s+/g, '').toUpperCase();
+    async function anPJ() {
+      const [pc, bt] = await Promise.all([anBaca('pj-parse-v1', 'c', 'parsed'), anBaca('pjbatal-v1', 'pjbatal-data', 'latest')]);
+      const M = new Map(), batal = {};
+      Object.keys((bt && bt.items) || {}).forEach(k => { batal[anNo(k)] = true; });
+      Object.values((pc && pc.files) || {}).forEach(f => ((f && f.rows) || []).forEach(r => {
+        const k = anNo(r['No. Faktur']); if (!k) return;
+        let e = M.get(k);
+        if (!e) M.set(k, e = { toko: r.Customer || '', tgl: String(r.Tanggal || ''), tot: 0, mny: 0, rpa: 0 });
+        const v = Number(r.Total) || 0; e.tot += v;
+        if (/FITRI/i.test(String(r.Produk || ''))) e.mny += v; else e.rpa += v;
+      }));
+      return { M, batal };
+    }
+    const anIso = t => { const m = /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(String(t || '')); return m ? (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; };
+    const anNama = v => String(v || '').toUpperCase().replace(/\b(TOKO|TK|WARUNG|WR|UD|CV|KIOS)\b/g, '').replace(/[^A-Z0-9]/g, '');
+    // x = baris UM, tglBayar = ISO, lalu = sudah dibayar sebelumnya untuk nomor ini
+    function anCekPJ(x, tglBayar, lalu, PJ) {
+      const out = [], no = anNo(x.faktur), rp = lvRp;
+      if (!no) return ['No. faktur kosong'];
+      if (!/^\d{15}$/.test(no)) out.push(`No. faktur ${no.length} karakter, seharusnya 15 angka`);
+      if (!PJ.M.size) return out;
+      const e = PJ.M.get(no);
+      if (PJ.batal[no]) return out.concat('Faktur sudah dibatalkan di data penjualan');
+      if (!e) {
+        // faktur sebelum Mei 2026 (data penjualan belum rapi) tidak ditandai
+        if (!(/^\d{15}$/.test(no) && no.slice(6, 10) < '2605')) out.push('No. faktur tidak ada di data penjualan');
+        return out;
+      }
+      const a = anNama(x.toko), b = anNama(e.toko);
+      if (a && b && !a.includes(b) && !b.includes(a)) out.push(`Nama toko beda dengan penjualan: ${e.toko}`);
+      const tag = Number(x.tagihan) || 0;
+      if (tag > 0 && Math.abs(tag - e.tot) > 1 && Math.abs(tag - (e.tot - lalu)) > 1) out.push(`Tagihan di UM ${rp(tag)} beda dengan faktur ${rp(e.tot)}`);
+      if (!e.mny && (x.mCash || 0) + (x.mTf || 0) > 0) out.push('Diisi di kolom Minyak, padahal faktur ini Rupa-rupa');
+      if (!e.rpa && (x.rCash || 0) + (x.rTf || 0) > 0) out.push('Diisi di kolom Rupa-rupa, padahal faktur ini Minyak');
+      const f = anIso(e.tgl);
+      if (f && tglBayar && tglBayar < f) out.push(`Tanggal bayar sebelum tanggal faktur (${e.tgl})`);
+      return out;
+    }
+    let anAdaPJ = true;
     async function anData() {
       const key = document.getElementById('lvMonth').value;
       if (!key || !store[key]) return null;
       const bulan = monthKeys().slice().sort(), i = bulan.indexOf(key), dipakai = bulan.slice(0, i + 2);
       for (const k of dipakai) await ensureMonthLoaded(k);
       lvBuildPrior(dipakai);
-      const days = lvSorted(key).map(d => ({ d, label: lvDayInfo(key, d).label, list: lvAnalyze(d).list }));
+      const PJ = await anPJ(); anAdaPJ = PJ.M.size > 0;
+      const sudah = {}, dulu = new WeakMap();
+      dipakai.forEach(k => lvSorted(k).forEach(d => {
+        const tx = d.txns || [];
+        tx.forEach(x => dulu.set(x, sudah[anNo(x.faktur)] || 0));
+        tx.forEach(x => { sudah[anNo(x.faktur)] = (sudah[anNo(x.faktur)] || 0) + lvPaid(x); });
+      }));
+      const days = lvSorted(key).map(d => {
+        const label = lvDayInfo(key, d).label, list = lvAnalyze(d).list;
+        (d.txns || []).forEach(x => anCekPJ(x, anIso(label), dulu.get(x) || 0, PJ).forEach(msg => list.push({ lv: 'warn', x, msg, pj: true })));
+        return { d, label, list };
+      });
       return { key, days, label: (store[key] && store[key].label) || key };
     }
     /* satu baris per faktur per hari; Rp: minus = kurang bayar, plus = lebih bayar */
@@ -5592,7 +5661,7 @@ function toggleMenu(e) {
         ws['!autofilter'] = { ref: 'A3:J' + (rows.length + 3) };
         Object.keys(ws).forEach(k => { if (/^[FGI]\d+$/.test(k) && ws[k].t === 'n') ws[k].z = '#,##0'; });
         const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Anomali');
-        X.writeFile(wb, 'Anomali_UM_' + String(D.label).replace(/[^\w]+/g, '-') + (anLv === 'all' ? '' : anLv === 'err' ? '_SALAH' : anLv === 'dobel' ? '_DOBEL' : '_CEK') + '.xlsx');
+        X.writeFile(wb, 'Anomali_UM_' + String(D.label).replace(/[^\w]+/g, '-') + (anLv === 'all' ? '' : anLv === 'err' ? '_SALAH' : anLv === 'dobel' ? '_DOBEL' : anLv === 'pj' ? '_VS-PENJUALAN' : '_CEK') + '.xlsx');
       } catch (e) { alert('Gagal membuat Excel: ' + (e.message || e)); }
     }
     async function anRender() {
@@ -5603,9 +5672,10 @@ function toggleMenu(e) {
       const shown = bad.map(x => ({ ...x, list: x.list.filter(z => anCocok(z)) })).filter(x => x.list.length);
       const fb = (v, t) => `<button type="button" class="filter-btn${anLv === v ? ' active' : ''}" onclick="anSetLv('${v}')">${t}</button>`;
       let h = `<div class="an-bar"><div class="an-sum"><b>${esc(D.label)}</b> · <b>${bad.length}</b> dari ${D.days.length} hari ber-anomali · ${cnt.err + cnt.warn} catatan (<span class="t-err" style="color:#dc2626;font-weight:700">${cnt.err} SALAH</span>, <span style="color:#d97706;font-weight:700">${cnt.warn} CEK</span>)</div>` +
-        fb('all', 'Semua') + fb('err', 'SALAH') + fb('warn', 'CEK') + fb('dobel', 'DOBEL (' + D.days.reduce((a, x) => a + x.list.filter(z => z.dobel).length, 0) + ')') +
+        fb('all', 'Semua') + fb('err', 'SALAH') + fb('warn', 'CEK') + fb('dobel', 'DOBEL (' + D.days.reduce((a, x) => a + x.list.filter(z => z.dobel).length, 0) + ')') + fb('pj', 'vs Penjualan') +
         `<button type="button" class="btn btn-ghost btn-sm" onclick="anCopy()">📋 Salin teks</button>` +
         `<button type="button" class="btn btn-ghost btn-sm" onclick="anExcel()">📥 Simpan Excel</button></div>`;
+      if (!anAdaPJ) h += '<div class="lv-anom bad">Data penjualan belum terbaca di browser ini, jadi pemeriksaan vs Penjualan belum jalan. Buka tab PJ dulu.</div>';
       if (!bad.length) h += '<div class="lv-anom ok">✓ Tidak ada anomali pada bulan ini.</div>';
       else if (!shown.length) h += '<div class="empty">Tidak ada catatan dengan filter ini.</div>';
       else {
