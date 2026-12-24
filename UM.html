@@ -4712,10 +4712,10 @@ function toggleMenu(e) {
           '<div><label for="kSection">Bagian (Section)</label><select class="kor-in" id="kSection" onchange="korSecChange()">' + KOR_SEC.map(o => '<option value="' + o[0] + '"' + (o[0] === x.section ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>' +
           '<div id="kSecHint" style="grid-column:1/-1;display:none;font-size:0.76rem;color:var(--muted);margin-top:-4px"></div>' +
         '</div>' +
-        '<button type="button" class="btn btn-ghost" style="width:100%;margin:2px 0 10px;font-weight:700;border:1px solid var(--border,#cbd5e1)" onclick="korTukar()">⇄ Tukar Minyak ↔ Rupa-rupa</button>' +
         '<div class="kor-grid">' +
           KOR_AMTL.map(a => '<div><label for="kA_' + a[0] + '">' + a[1] + (a[0] === 'tagihan' ? '' : ' (diterima)') + '</label><input class="kor-in" id="kA_' + a[0] + '" type="number" min="0" step="any" inputmode="decimal" style="text-align:right" value="' + (+x[a[0]] || 0) + '"></div>').join('') +
         '</div>' +
+        '<button type="button" class="btn btn-ghost" style="width:100%;margin:8px 0 10px;font-weight:700;border:1px solid var(--border,#cbd5e1)" onclick="korTukar()">⇄ Tukar Minyak ↔ Rupa-rupa</button>' +
         '<div class="kor-note"><label for="kNote">Catatan perubahan (wajib) — mis. "Salah ketik nomor, seharusnya milik Toko Rejo, dicek nota asli"</label><textarea class="kor-in" id="kNote" rows="2"></textarea></div>' +
         histHtml +
         '<div class="modal-actions kor-modal-actions">' +
