@@ -1318,15 +1318,18 @@ function render() {
       '<td class="' + (ib.alamat ? 'cek' : (blank ? blank.trim() : '')) + '">' + alC + '</td>' +
       '<td class="r' + blank + '">' + mC + '</td><td class="r' + blank + '">' + rC + '</td>' +
       '<td class="r b' + totCls + '">' + tC + '</td>';
+    /* sudah ditandai lunas tetapi nominal beda: selisihnya tetap ditulis di kolom Sisa / Status UM */
+    const ds = dicekSelisih(e) ? e.tot - (e.paid !== undefined ? e.paid : e.um ? e.um.tot : 0) : 0;
+    const dsTd = ds ? '<td class="r beda">' + (ds > 0 ? 'Kurang ' : 'Lebih ') + fmt(Math.abs(ds)) + '</td>' : '';
     if (e.pay === 'TEMPO') {
       const sc = (e.flag === 'cicil' || e.flag === 'nol') ? (e.flag === 'nol' ? ' beda' : ' cicil') : (e.flag === 'tbelum' ? ' tbelum' : '');
       const kc = e.flag === 'cicil' ? 'cicil' : ((e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident') ? 'beda' : (e.flag === 'tbelum' ? 'tbelum' : (e.flag === 'nomor' ? 'nomor' : (e.flag === 'dicek' ? 'dicek' : ''))));
-      h += '<td class="r b' + sc + '">' + (e.sisa >= 1 ? (ALL ? 'Kurang ' : '') + fmt(e.sisa) : '') + '</td>' +
+      h += (dsTd || '<td class="r b' + sc + '">' + (e.sisa >= 1 ? (ALL ? 'Kurang ' : '') + fmt(e.sisa) : '') + '</td>') +
         '<td class="' + kc + '" title="' + pe(e.detail || '') + '">' + pe(selTxt(e) + (e.ket || '') + (e.tokoBeda ? ' ⚠ ada pembayaran dari toko lain' : '')) + '</td>';
     } else {
       const sCls = e.cashBeda && !e.reviewed ? ' class="beda"' : '';
       const kCls = e.flag === 'dicek' ? 'dicek' : ((e.cashBeda || e.flag === 'beda') ? 'beda' : (e.flag === 'nomor' ? 'nomor' : ''));
-      h += '<td class="c' + (sCls ? ' beda' : blank) + '">' + (u ? pe(e.statusUM || '') : '') + '</td>' +
+      h += (dsTd || '<td class="c' + (sCls ? ' beda' : blank) + '">' + (u ? pe(e.statusUM || '') : '') + '</td>') +
         '<td class="' + kCls + '">' + (u ? pe(selTxt(e) + (e.ket || '')) : '') + '</td>';
     }
     h += '</tr>';
