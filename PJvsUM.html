@@ -298,11 +298,11 @@
   .cv-verdict h3 { font-size:1.05rem; color:var(--vc); margin-bottom:.2rem; }
   .cv-verdict p { font-size:.82rem; line-height:1.55; }
   .cv-verdict ul { margin:.4rem 0 0 1.1rem; font-size:.82rem; line-height:1.55; }
-  .cv-kpi { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:.6rem; margin-bottom:.9rem; }
-  .cv-k { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:.6rem .8rem; border-top:3px solid var(--kc,var(--muted)); }
-  .cv-k span { display:block; font-size:.72rem; color:var(--muted); }
-  .cv-k b { display:block; font-size:1.35rem; font-variant-numeric:tabular-nums; margin:.1rem 0; }
-  .cv-k small { display:block; font-size:.72rem; color:var(--muted); line-height:1.35; }
+  .cv-kpi { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:.5rem; margin-bottom:.7rem; }
+  .cv-k { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:.25rem .6rem; border-top:2px solid var(--kc,var(--muted)); }
+  .cv-k span { display:block; font-size:.64rem; color:var(--muted); line-height:1.3; }
+  .cv-k b { display:block; font-size:.95rem; font-weight:400; font-variant-numeric:tabular-nums; line-height:1.25; }
+  .cv-k small { display:block; font-size:.64rem; color:var(--muted); line-height:1.3; }
   .cv-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:.8rem 1rem; margin-bottom:.9rem; }
   .cv-card h4 { font-size:.92rem; margin-bottom:.15rem; }
   .cv-card .sub { font-size:.76rem; color:var(--muted); margin-bottom:.6rem; line-height:1.45; }
@@ -1723,11 +1723,31 @@ function dataCheck() {
     cx.ent.forEach(x => { const t = g[x.st] || g.none; t[0]++; t[1] += x.bayar; });
     const sec = { P: [0, 0], D: [0, 0] };
     cx.raw.forEach(x => { const t = sec[x.sec]; t[0]++; t[1] += x.bayar; });
+    /* nomor yang membuat ketemu + tidak ketemu tidak sama dengan faktur di data UM */
+    const NM = new Map(), U = v => String(v || '').trim().toUpperCase();
+    const nm = no => { const k = U(no); let o = NM.get(k); if (!o) NM.set(k, o = { no: k, raw: new Set(), ok: 0, none: 0, byr: new Map(), lain: new Set() }); return o; };
+    cx.raw.forEach(x => { if (!x.hasNo) return; const o = nm(x.no); o.raw.add(x.no); o.byr.set(x.tgl + '|' + x.bayar + '|' + x.toko, x); });
+    cx.ent.forEach(x => {
+      if (x.st === 'none') { const o = nm(x.no); o.none = 1; o.byr.set(x.tgl + '|' + x.bayar + '|' + x.toko, x); return; }
+      if (!x.fk) return;
+      const o = nm(x.fk); o.ok = 1;
+      const asal = U(x.mv || x.no);
+      if (asal && asal !== o.no) { o.lain.add(asal); nm(asal).lain.add(o.no); o.byr.set(x.tgl + '|' + x.bayar + '|' + x.toko, x); }
+    });
+    const beda = [...NM.values()].map(o => {
+      const n = o.ok + o.none - o.raw.size; if (!n) return null;
+      const lain = [...o.lain].join(', ');
+      const why = o.ok && o.none ? 'Sebagian pembayaran nomor ini ketemu, sebagian tidak, jadi terhitung di dua kelompok'
+        : o.raw.size > 1 ? 'Nomor yang sama ditulis beda huruf besar/kecil di UM'
+        : n < 0 ? 'Tertulis di UM, tetapi ' + (lain ? 'pembayarannya dipasangkan ke nomor ' + lain : 'tidak masuk kelompok mana pun')
+        : 'Dipasangkan ke nomor ini, tetapi di UM tertulis ' + (lain || 'nomor lain');
+      return { no: o.no, n, why, byr: [...o.byr.values()] };
+    }).filter(Boolean);
     d.um = { nRec: cx.raw.length, last: cekUM.last, g, sec, rawSum: sec.P[1] + sec.D[1], entSum: g.tempo[1] + g.cash[1] + g.none[1],
       fakUM: new Set(cx.raw.filter(x => x.hasNo).map(x => x.no)).size,
       fakOk: new Set(cx.ent.filter(x => x.st !== 'none' && x.fk).map(x => x.fk)).size,
       fakNone: new Set(cx.ent.filter(x => x.st === 'none').map(x => x.no)).size,
-      moved: (cekUM.moved || []).length, orph: cx.ent.filter(x => x.st === 'none').sort((a, b) => b.bayar - a.bayar) };
+      moved: (cekUM.moved || []).length, beda, orph: cx.ent.filter(x => x.st === 'none').sort((a, b) => b.bayar - a.bayar) };
   }
   return d;
 }
@@ -1831,6 +1851,12 @@ function renderCheck() {
       '<tr><td>Faktur UM yang ketemu di PJvsUM</td><td class="r"><b style="font-weight:600">' + N(u.fakOk) + '</b></td><td><span class="cv-pill">Ketemu</span></td></tr>' +
       '<tr><td>Faktur UM yang TIDAK ketemu di data PJ</td><td class="r"><b style="font-weight:600">' + N(u.fakNone) + '</b></td><td>' + (u.fakNone ? '<span class="cv-pill warn">Perlu dilihat</span>' : '<span class="cv-pill">Aman</span>') + '</td></tr>' +
       '<tr class="tot"><td>Cek: ' + N(u.fakOk) + ' + ' + N(u.fakNone) + ' = ' + N(u.fakOk + u.fakNone) + '</td><td class="r"></td><td>' + (cocokF ? '<span class="cv-pill">Sama dengan faktur di data UM</span>' : '<span class="cv-pill warn">Selisih ' + N(u.fakUM - u.fakOk - u.fakNone) + '</span>') + '</td></tr></tbody></table>';
+    if (u.beda.length) {
+      h += '<h4 style="margin-top:.9rem">Nomor penyebab selisih</h4><div class="sub">+1 = terhitung lebih, −1 = tidak terhitung. Cocokkan dengan nota asli.</div>';
+      h += '<div class="cv-scroll" style="margin-bottom:.9rem"><table class="cv-t"><thead><tr><th>No. faktur</th><th class="r">Selisih</th><th>Pembayaran di UM</th><th>Sebab</th></tr></thead><tbody>' +
+        u.beda.map(b => '<tr><td>' + pe(b.no) + '</td><td class="r">' + (b.n > 0 ? '+' : '−') + Math.abs(b.n) + '</td><td>' + b.byr.map(x => pe(cekFmtIso(x.tgl)) + ' · ' + pe(x.toko) + ' · ' + R(x.bayar)).join('<br>') + '</td><td class="m">' + pe(b.why) + '</td></tr>').join('') +
+        '</tbody></table></div>';
+    }
     h += '<table class="cv-t"><thead><tr><th>Jenis</th><th class="r">Jumlah</th><th class="r">Nominal</th><th></th></tr></thead><tbody>';
     h += '<tr><td>Dibayarkan ke faktur Tempo</td><td class="r">' + N(u.g.tempo[0]) + '</td><td class="r">' + R(u.g.tempo[1]) + '</td><td></td></tr>';
     h += '<tr><td>Dibayarkan ke faktur Cash</td><td class="r">' + N(u.g.cash[0]) + '</td><td class="r">' + R(u.g.cash[1]) + '</td><td></td></tr>';
