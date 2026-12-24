@@ -494,7 +494,17 @@
     .lv-anom.ok{background:rgba(34,197,94,.12);border-color:#22c55e}
     .lv-anom.bad{background:rgba(239,68,68,.12);border-color:#ef4444}
     .lv-anom ul{margin:6px 0 0 18px}.lv-anom li{margin:2px 0}
-    .an-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
+    .an-wrap{overflow:auto;max-height:70vh;border:1px solid var(--border,#cbd5e1);border-radius:8px}
+.an-tbl{width:100%;border-collapse:collapse;font-size:.78rem}
+.an-tbl th{position:sticky;top:0;background:#1f4e8c;color:#fff;padding:6px 8px;white-space:nowrap;text-align:center}
+.an-tbl td{padding:4px 8px;border-bottom:1px solid var(--border,#e2e8f0);border-right:1px solid var(--border,#e2e8f0);vertical-align:top;white-space:nowrap}
+.an-tbl td.ket{white-space:normal;min-width:260px}
+.an-tbl td.n{text-align:right;font-variant-numeric:tabular-nums}
+.an-tbl td.c{text-align:center}
+.an-tbl tbody tr:nth-child(even){background:rgba(127,127,127,.07)}
+.an-tbl tfoot td{font-weight:700;border-top:2px solid var(--border,#94a3b8)}
+.an-tbl .an-date{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline dotted}
+.an-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
     .an-sum{font-size:.85rem;color:var(--muted);flex:1 1 260px}
     .an-sum b{color:inherit}
     .lv-anom.an-card{max-width:680px;margin:0 auto 12px;background:#fff7f7;border-color:#fecaca;color:#111;font-size:1rem;line-height:1.5;padding:12px 16px}
@@ -5542,6 +5552,41 @@ function toggleMenu(e) {
       const days = lvSorted(key).map(d => ({ d, label: lvDayInfo(key, d).label, list: lvAnalyze(d).list }));
       return { key, days, label: (store[key] && store[key].label) || key };
     }
+    /* satu baris per faktur per hari; Rp: minus = kurang bayar, plus = lebih bayar */
+    function anRows(D) {
+      const rows = [];
+      D.days.forEach(day => {
+        const M = new Map();
+        day.list.filter(z => anLv === 'all' || z.lv === anLv).forEach(z => {
+          let r = M.get(z.x || z);
+          if (!r) {
+            const x = z.x, tag = x ? Number(x.tagihan) || 0 : 0, masuk = x ? lvPaid(x) + (lvPrior.get(x) || 0) : 0, d = tag > 0 ? masuk - tag : 0;
+            M.set(x || z, r = { tgl: day.d.tgl, label: day.label, lv: z.lv, faktur: x ? String(x.faktur) : '', toko: x ? x.toko : '', tag: x ? tag : '', masuk: x ? masuk : '', d: Math.abs(d) > 1 ? d : 0, ket: [] });
+            rows.push(r);
+          }
+          if (z.lv === 'err') r.lv = 'err';
+          r.ket.push(anMsg(z.msg).replace(/\s*\(tagihan [^)]*\)/, ''));
+        });
+      });
+      return rows;
+    }
+    async function anExcel() {
+      const D = await anData(); if (!D) return;
+      const rows = anRows(D); if (!rows.length) { alert('Tidak ada data untuk disimpan.'); return; }
+      try {
+        const X = await ensureXLSX();
+        const aoa = [['KETERANGAN ANOMALI — ' + D.label], [],
+          ['No', 'Tanggal', 'Status', 'No. Faktur', 'Nama Toko', 'Tagihan', 'Masuk', '+/-', 'Rp', 'Keterangan']];
+        rows.forEach((r, i) => aoa.push([i + 1, r.tgl, r.lv === 'err' ? 'SALAH' : 'CEK', r.faktur, r.toko, r.tag, r.masuk, r.d > 0 ? '+' : r.d < 0 ? '-' : '', r.d || '', r.ket.join('; ')]));
+        aoa.push(['', '', '', '', 'TOTAL', '', '', '', rows.reduce((a, r) => a + r.d, 0), '']);
+        const ws = X.utils.aoa_to_sheet(aoa);
+        ws['!cols'] = [5, 12, 8, 18, 28, 13, 13, 5, 11, 70].map(wch => ({ wch }));
+        ws['!autofilter'] = { ref: 'A3:J' + (rows.length + 3) };
+        Object.keys(ws).forEach(k => { if (/^[FGI]\d+$/.test(k) && ws[k].t === 'n') ws[k].z = '#,##0'; });
+        const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Anomali');
+        X.writeFile(wb, 'Anomali_UM_' + String(D.label).replace(/[^\w]+/g, '-') + (anLv === 'all' ? '' : anLv === 'err' ? '_SALAH' : '_CEK') + '.xlsx');
+      } catch (e) { alert('Gagal membuat Excel: ' + (e.message || e)); }
+    }
     async function anRender() {
       const out = document.getElementById('anOut'), D = await anData();
       if (!D) { out.innerHTML = '<div class="empty">Belum ada data.</div>'; return; }
@@ -5551,13 +5596,16 @@ function toggleMenu(e) {
       const fb = (v, t) => `<button type="button" class="filter-btn${anLv === v ? ' active' : ''}" onclick="anSetLv('${v}')">${t}</button>`;
       let h = `<div class="an-bar"><div class="an-sum"><b>${esc(D.label)}</b> · <b>${bad.length}</b> dari ${D.days.length} hari ber-anomali · ${cnt.err + cnt.warn} catatan (<span class="t-err" style="color:#dc2626;font-weight:700">${cnt.err} SALAH</span>, <span style="color:#d97706;font-weight:700">${cnt.warn} CEK</span>)</div>` +
         fb('all', 'Semua') + fb('err', 'SALAH') + fb('warn', 'CEK') +
-        `<button type="button" class="btn btn-ghost btn-sm" onclick="anCopy()">📋 Salin teks</button></div>`;
+        `<button type="button" class="btn btn-ghost btn-sm" onclick="anCopy()">📋 Salin teks</button>` +
+        `<button type="button" class="btn btn-ghost btn-sm" onclick="anExcel()">📥 Simpan Excel</button></div>`;
       if (!bad.length) h += '<div class="lv-anom ok">✓ Tidak ada anomali pada bulan ini.</div>';
       else if (!shown.length) h += '<div class="empty">Tidak ada catatan dengan filter ini.</div>';
-      else h += shown.map(x => {
-        return `<div class="lv-anom bad an-card"><div class="an-head"><b>⚠ <button type="button" class="an-date" title="Buka lembar laporan hari ini" onclick="anOpen('${esc(x.d.tgl)}')">${esc(x.label)}</button> (${x.list.length})</b></div><ul>` +
-          x.list.map(z => `<li><span class="t-${z.lv}">${z.lv === 'err' ? 'SALAH' : 'CEK'}</span> ${z.x ? '<b>' + esc(z.x.faktur) + '</b> · ' + esc(z.x.toko) + ' — ' : ''}${esc(anMsg(z.msg)).replace(' (tagihan', '<br>(tagihan')}</li>`).join('') + '</ul></div>';
-      }).join('');
+      else {
+        const R = anRows(D), f = v => v === '' ? '' : Number(v).toLocaleString('id-ID');
+        h += '<div class="an-wrap"><table class="an-tbl"><thead><tr>' + ['No', 'Tanggal', 'Status', 'No. Faktur', 'Nama Toko', 'Tagihan', 'Masuk', '+/-', 'Rp', 'Keterangan'].map(t => `<th>${t}</th>`).join('') + '</tr></thead><tbody>' +
+          R.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="c"><button type="button" class="an-date" title="Buka lembar laporan hari ini" onclick="anOpen('${esc(r.tgl)}')">${esc(r.tgl)}</button></td><td class="c"><b style="color:${r.lv === 'err' ? '#dc2626' : '#d97706'}">${r.lv === 'err' ? 'SALAH' : 'CEK'}</b></td><td>${esc(r.faktur)}</td><td>${esc(r.toko)}</td><td class="n">${f(r.tag)}</td><td class="n">${f(r.masuk)}</td><td class="c">${r.d > 0 ? '+' : r.d < 0 ? '-' : ''}</td><td class="n">${r.d ? f(r.d) : ''}</td><td class="ket">${r.ket.map(k => esc(k)).join('<br>')}</td></tr>`).join('') +
+          `</tbody><tfoot><tr><td colspan="8">TOTAL (${R.length} baris)</td><td class="n">${f(R.reduce((a, r) => a + r.d, 0))}</td><td></td></tr></tfoot></table></div>`;
+      }
       out.innerHTML = h;
     }
     function anOpen(tgl) {
