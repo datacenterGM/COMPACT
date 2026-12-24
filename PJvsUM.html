@@ -1123,6 +1123,13 @@ function buildFakturRows(pay, rows, byPay) {
 /* Tanda dicek hanya berlaku selama angka faktur / pembayaran / status masih sama seperti saat ditandai. Kalau data berubah → muncul lagi di "Perlu dicek". */
 /* ditandai lunas, tetapi pembayaran di UM tidak sama dengan total faktur */
 function dicekSelisih(e) { return e.flag === 'dicek' && Math.abs((e.paid !== undefined ? e.paid : e.um ? e.um.tot : 0) - e.tot) >= 1; }
+/* isi kolom Sisa / Status UM di Excel, sama dengan yang tampil di layar */
+function xlsSelisih(e) {
+  if (!dicekSelisih(e)) return '';
+  const d = e.tot - (e.paid !== undefined ? e.paid : e.um ? e.um.tot : 0);
+  return (d > 0 ? 'Kurang ' : 'Lebih ') + Math.abs(d).toLocaleString('id-ID');
+}
+function xlsStatus(e) { return xlsSelisih(e) || e.statusUM || (e.pay === 'TEMPO' && e.sisa >= 1 ? 'Kurang ' + e.sisa.toLocaleString('id-ID') : ''); }
 function isNoBeda(e) { return e.flag !== 'dicek' && (!!e.noBeda || e.flag === 'nomor' || e.flagBase === 'nomor'); }
 function needCek(e) { return e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident' || isNoBeda(e); }
 function revSig(e) { return [Math.round(e.tot), Math.round(e.paid !== undefined ? e.paid : (e.um ? e.um.tot : 0)), e.flag || ''].join('|'); }
@@ -2252,8 +2259,8 @@ function buildSubWorkbook(ExcelJS, c) {
     else vals.push('', '', '', e.flag === 'belum' ? 'BELUM ADA' : e.flag === 'laporan' ? 'BELUM ADA LAPORAN UM' : '', '', '', '', '');
     if (c.isTmp) {
       const ket = e.ket ? e.ket + ((e.pays && e.pays.length && (e.flag === 'cicil' || e.pays.length > 1)) ? ' → ' + e.detail : '') : '';
-      vals.push(e.sisa >= 1 ? e.sisa : '', ket);
-    } else vals.push(u ? (e.statusUM || '') : '', u ? (e.ket || '') : '');
+      vals.push(xlsSelisih(e) || (e.sisa >= 1 ? e.sisa : ''), ket);
+    } else vals.push(u ? xlsStatus(e) : '', u ? (e.ket || '') : '');
     const row = ws.addRow(vals);
     for (let ci = 1; ci <= N; ci++) {
       if (ci === SP) continue;
@@ -2349,8 +2356,8 @@ function buildUMWorkbook(ExcelJS, c) {
     let vals;
     if (c.isTmp) {
       const ket = e.ket ? e.ket + ((e.pays && e.pays.length && (e.flag === 'cicil' || e.pays.length > 1)) ? ' → ' + e.detail : '') : '';
-      vals = [i + 1, u.tgl, umTglFak(u), u.no, u.toko, u.alamat || '', u.mny || '', u.rpa || '', u.tot, e.sisa >= 1 ? e.sisa : '', ket, ''];
-    } else vals = [i + 1, u.tgl, umTglFak(u), u.no, u.toko, u.alamat || '', u.mny || '', u.rpa || '', u.tot, e.statusUM || '', e.ket || '', ''];
+      vals = [i + 1, u.tgl, umTglFak(u), u.no, u.toko, u.alamat || '', u.mny || '', u.rpa || '', u.tot, xlsSelisih(e) || (e.sisa >= 1 ? e.sisa : ''), ket, ''];
+    } else vals = [i + 1, u.tgl, umTglFak(u), u.no, u.toko, u.alamat || '', u.mny || '', u.rpa || '', u.tot, xlsStatus(e), e.ket || '', ''];
     const row = ws.addRow(vals);
     const iKet = N - 1, iSt = N - 2;
     for (let ci = 1; ci <= N; ci++) {
@@ -2400,7 +2407,6 @@ function buildUMWorkbook(ExcelJS, c) {
   const ymd = v => v ? v.split('-').reverse().join('/') : '';
   btn.addEventListener('click', async () => {
     const list = curList;
-    if ($('fPay').value === 'ALL') { alert('Untuk simpan Excel, pilih dulu Penjualan Cash atau Penjualan Tempo (format kolomnya berbeda).'); return; }
     if (!list.length) { alert('Tidak ada data untuk disimpan.'); return; }
     const old = btn.textContent; btn.disabled = true; btn.textContent = '⏳ Menyiapkan...';
     try {
@@ -2427,7 +2433,6 @@ function buildUMWorkbook(ExcelJS, c) {
   const btnUM = $('bXlsxUM');
   btnUM.addEventListener('click', async () => {
     const list = curList;
-    if ($('fPay').value === 'ALL') { alert('Untuk simpan Excel UM, pilih dulu Penjualan Cash atau Penjualan Tempo (format kolomnya berbeda).'); return; }
     if (!list.filter(e => e.um).length) { alert('Tidak ada data Uang Masuk untuk disimpan.'); return; }
     const old = btnUM.textContent; btnUM.disabled = true; btnUM.textContent = '⏳ Menyiapkan...';
     try {
