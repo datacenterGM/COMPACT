@@ -340,6 +340,13 @@
   .cv-chip.on { background:var(--pj); color:#fff; border-color:var(--pj); }
   .cv-scroll { max-height:420px; overflow:auto; border:1px solid var(--border); border-radius:8px; }
   .cv-scroll th { position:sticky; top:0; background:var(--card); z-index:1; }
+  /* font tabel utama diperkecil */
+  .wrap table { font-size:.72rem; }
+  .wrap thead th { padding:.25rem .4rem; }
+  .wrap thead tr.g1 th { font-size:.75rem; }
+  .wrap tbody td:not(.gap) { padding:.16rem .4rem; }
+  .wrap tfoot td { font-size:.69rem; }
+  .wrap .ptag { font-size:.56rem; }
 </style>
 <script>
   (function () {
@@ -1439,12 +1446,14 @@ function openDetail(e) {
   const baris = (l, v, gaya) => '<div style="display:flex;justify-content:space-between;gap:16px;padding:2px 0;' + (gaya || '') + '"><span>' + l + '</span><span>' + v + '</span></div>';
   const kurang = diff <= -1, lebih = diff >= 1;
   const tulisLunas = /^\s*LUNAS/i.test(e.ketUM || '') || /'LUNAS'/.test(status);
-  const ringkas = '<div style="max-width:360px;margin-bottom:10px;font-variant-numeric:tabular-nums">' +
+  const ringkas = '<div style="display:flex;flex-wrap:wrap;align-items:center;column-gap:56px;row-gap:8px;margin-bottom:10px">' +
+    '<div style="flex:0 1 360px;font-variant-numeric:tabular-nums">' +
     '<div style="font-size:18px;font-weight:700;margin-bottom:6px;color:' + (kurang || lebih ? '#dc2626' : '#16a34a') + '">' + (kurang ? 'Masih kurang ' + R(-diff) : lebih ? 'Kelebihan ' + R(diff) : 'Pembayaran pas') + '</div>' +
     baris('Faktur', R(e.tot)) +
     um.map(r => baris('Bayar ' + pe(r.tgl), '− ' + R(r.bayar))).join('') +
     baris(lebih ? 'Kelebihan' : 'Sisa', R(Math.abs(diff)), 'border-top:1px solid currentColor;margin-top:4px;font-weight:700') +
-    (kurang && tulisLunas ? '<div style="margin-top:8px">⚠ Di UM tertulis <b>LUNAS</b>, padahal belum lunas. Cek nota asli, lalu perbaiki data UM.</div>' : '') +
+    '</div>' +
+    (kurang && tulisLunas ? '<div style="flex:1 1 240px;font-size:14px;font-weight:700;line-height:2">Di UM tertulis LUNAS,<br>perhitungan aplikasi <i>Belum Lunas</i>. <span style="white-space:nowrap;margin-left:12px">Cek Ulang</span></div>' : '') +
     '</div>';
 
   let rvInfo = '';
