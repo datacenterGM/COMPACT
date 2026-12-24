@@ -1773,6 +1773,15 @@ function checkVerdict(d) {
   return iss;
 }
 /* klik kartu -> tabel datanya */
+function gotoCari(no) {
+  no = String(no || '').trim(); if (!no) return;
+  closeDetail();
+  try { localStorage.setItem('cari_goto', JSON.stringify({ q: no, ts: Date.now() })); } catch (e) {}
+  let host = window;
+  try { if (window.parent && window.parent !== window) host = window.parent; } catch (e) {}
+  if (host === window) { window.open('cari.html?q=' + encodeURIComponent(no), '_blank'); return; }
+  try { host.location.hash = '#cari'; } catch (e) { window.open('cari.html?q=' + encodeURIComponent(no), '_blank'); }
+}
 function cvBuka(d, kartu) {
   const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID'), N = v => Number(v).toLocaleString('id-ID');
   let judul, head, rows = [];
@@ -1804,9 +1813,10 @@ function cvBuka(d, kartu) {
   const isi = () => {
     const q = normSearch($('cvCari').value), f = q ? rows.filter(r => normSearch(r.join(' ')).includes(q)) : rows;
     $('cvJml').textContent = N(f.length) + ' baris' + (f.length > 500 ? ', ditampilkan 500 teratas. Pakai pencarian untuk yang lain.' : '');
-    $('cvIsi').innerHTML = f.slice(0, 500).map(r => '<tr>' + r.map(v => '<td>' + pe(v == null ? '' : v) + '</td>').join('') + '</tr>').join('');
+    $('cvIsi').innerHTML = f.slice(0, 500).map(r => '<tr data-no="' + pe(r[1]) + '" title="Klik untuk buka di CARI" style="cursor:pointer">' + r.map(v => '<td>' + pe(v == null ? '' : v) + '</td>').join('') + '</tr>').join('');
   };
   $('cvCari').addEventListener('input', isi);
+  $('cvIsi').onclick = ev => { const tr = ev.target.closest('tr[data-no]'); if (tr) gotoCari(tr.dataset.no); };
   isi();
   $('mdl').classList.add('show');
 }

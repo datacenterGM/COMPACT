@@ -1549,6 +1549,19 @@
       };
     } catch (e) {}
 
+    /* dibuka dari Cek Kelengkapan (PJvsUM): isi nomor faktur & cari, dengan filter dikosongkan */
+    let cariSiap = false;
+    function terimaGoto() {
+      let o = null;
+      try { o = JSON.parse(localStorage.getItem('cari_goto') || 'null'); localStorage.removeItem('cari_goto'); } catch (e) {}
+      if (!o || !o.q || Date.now() - o.ts > 60000) return;
+      pjMonthSel.clear(); umMonthSel.clear();
+      renderUMMonths([...umMonthsSet].sort().reverse()); pjMulti.render([...pjMonthsSet].sort().reverse());
+      document.getElementById('qToko').value = o.q;
+      resetFilters();   // juga menjalankan pencarian
+    }
+    window.addEventListener('storage', e => { if (e.key === 'cari_goto' && e.newValue && cariSiap) terimaGoto(); });
+
     /* ========== INIT ========== */
     (async function init() {
       setLoading(true);
@@ -1562,6 +1575,7 @@
         if (b && pjMonthsSet.has(b)) { pjMonthSel.add(b); pjMulti.render([...pjMonthsSet].sort().reverse()); }
         doSearch();
       }
+      cariSiap = true; terimaGoto();
       if (!pjRows.length && !umRows.length) {
         toast('Belum ada data. Buka halaman PJ / UM dan upload Excel dulu.', 'err');
       } else {
