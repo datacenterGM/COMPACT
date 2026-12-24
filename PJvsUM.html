@@ -352,19 +352,6 @@
   .bar select#fStat { font-weight:700; width:21rem; max-width:21rem; flex:0 0 auto; }
   #fStat option { font-weight:400; }
   @media (max-width:768px) { .bar select#fStat { width:100%; max-width:100%; } }
-  /* sub tab Titip */
-  #ttView { display:none; flex:1 1 auto; min-height:0; flex-direction:column; background:var(--card); }
-  body.intitip #ttView { display:flex; }
-  body.intitip .sum, body.intitip .bar, body.intitip .wrap, body.intitip .pg { display:none; }
-  .tt-top { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; padding:.35rem .6rem; font-size:.76rem; }
-  .tt-top input, .tt-top select { padding:.15rem .4rem; border:1px solid var(--border); border-radius:6px; background:var(--input); color:var(--text); }
-  .tt-wrap { flex:1; min-height:0; overflow:auto; }
-  .tt-wrap table { font-size:.7rem; }
-  .tt-wrap thead tr.g3 th { top:46px; }
-  .tt-wrap thead th { height:20px; padding:.1rem .35rem; }
-  .tt-wrap thead tr.g1 th { height:26px; }
-  .tt-wrap tbody tr { cursor:pointer; }
-  .tt-wrap td.telat { color:#dc2626; font-weight:700; }
 </style>
 <script>
   (function () {
@@ -378,7 +365,7 @@
 <body>
 
 <div class="sum" id="sumBox">
-  <div class="sumh"><span></span><span><button type="button" class="btn btn-g" id="ttBtn">🤝 Titip</button> <button type="button" class="btn btn-g" id="chkBtn" title="Periksa apakah ada data penjualan / uang masuk yang tidak ikut terhitung">🔎 Cek kelengkapan data<span class="dot" id="vtDot"></span></button> <button type="button" class="btn btn-g" id="sumTgl">▲ Sembunyikan</button></span></div>
+  <div class="sumh"><span></span><span><button type="button" class="btn btn-g" id="chkBtn" title="Periksa apakah ada data penjualan / uang masuk yang tidak ikut terhitung">🔎 Cek kelengkapan data<span class="dot" id="vtDot"></span></button> <button type="button" class="btn btn-g" id="sumTgl">▲ Sembunyikan</button></span></div>
   <div class="info" id="info">Memuat data…</div>
 </div>
 <div class="bar">
@@ -428,7 +415,6 @@
 <div class="wrap" id="wrap"><div class="msg">Memuat data…</div></div>
 <div class="pg" id="pg"></div>
 <div id="chkView"></div>
-<div id="ttView"></div>
 <div class="ov" id="mdl"><div class="md" id="mdBox"></div></div>
 <div id="toast"></div>
 
@@ -1233,7 +1219,6 @@ function prodName() {
   return pn + ' - ' + (prod === 'MINYAK' ? 'Minyak Fitri' : 'Rupa-Rupa');
 }
 function render() {
-  if (curView === 'tt') { const w = $('ttIsi'), y = w ? w.scrollTop : 0; renderTitip(); if ($('ttIsi')) $('ttIsi').scrollTop = y; }
   const wrap = $('wrap'), pg = $('pg'), info = $('info');
   if (!loaded) return;
   if (!allData.length) {
@@ -1782,59 +1767,9 @@ function dataCheck() {
   return d;
 }
 let curView = 'pj';
-/* ===== Sub tab Titip: riwayat bayar ke samping ===== */
-let ttList = [];
-/* JT = tgl faktur + 13 hari; kalau jatuh hari Minggu dimajukan ke Sabtu */
-function tglJT(tk) {
-  const t = new Date(tk + 'T00:00:00Z'); if (isNaN(t)) return '';
-  t.setUTCDate(t.getUTCDate() + 13); if (t.getUTCDay() === 0) t.setUTCDate(t.getUTCDate() - 1);
-  return t.toISOString().slice(0, 10);
-}
-function renderTitip() {
-  const box = $('ttView');
-  if (!loaded || !cekUM) { box.innerHTML = '<div class="msg">Data belum terbaca.</div>'; return; }
-  const all = buildFakturRows('TEMPO', allData.filter(isTempo), false).filter(e => e.flag === 'cicil')
-    .sort((a, b) => a.tk.localeCompare(b.tk));
-  const sales = [...new Set(all.map(e => String(e.sales || '')))].sort();
-  const q0 = $('ttQ') ? $('ttQ').value : '', s0 = $('ttS') ? $('ttS').value : '';
-  box.innerHTML = '<div class="tt-top"><button type="button" class="btn btn-g" id="ttBack">← Daftar Faktur</button><input type="search" id="ttQ" placeholder="Cari toko / nomor"><select id="ttS"><option value="">Semua Sales</option>' +
-    sales.map(x => '<option>' + pe(x) + '</option>').join('') + '</select><span id="ttSum"></span></div><div class="tt-wrap" id="ttIsi"></div>';
-  $('ttQ').value = q0; $('ttS').value = sales.includes(s0) ? s0 : '';
-  const isi = () => {
-    const q = normSearch($('ttQ').value), sl = $('ttS').value, now = new Date();
-    const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-    ttList = all.filter(e => (!sl || String(e.sales || '') === sl) && (!q || normSearch(e.cust + ' ' + e.no).includes(q)));
-    let tot = 0, byr = 0;
-    const th = (t, x) => '<th class="pj"' + (x || '') + '>' + t + '</th>';
-    let h = '<table><thead><tr class="g1"><th class="pj" colspan="9">DATA PENJUALAN</th><th class="um" colspan="11">DATA UANG MASUK</th></tr><tr class="g2">' +
-      ['Tgl Faktur', 'Tgl JT', 'OD', 'Sales', 'No. Faktur', 'K Produk', 'Total Faktur', 'Customer', 'Alamat'].map(t => th(t, ' rowspan="2"')).join('') +
-      '<th class="um" colspan="9">Pembayaran</th><th class="um" rowspan="2">Status</th><th class="um" rowspan="2">Ket</th></tr><tr class="g3">' +
-      [1, 2, 3].map(n => '<th class="um">Tgl Bayar ' + n + '</th><th class="um">Nominal</th><th class="um">Sisa</th>').join('') + '</tr></thead><tbody>';
-    ttList.forEach((e, i) => {
-      tot += e.tot; byr += e.paid;
-      const jt = tglJT(e.tk);
-      let sisa = e.tot;
-      const P = e.pays.map(x => { sisa -= x.bayar; return { tgl: x.tgl, bayar: x.bayar, sisa }; });
-      const T = P.length > 3 ? [P[0], P[1], P[P.length - 1]] : P;
-      const ket = [e.idn && e.idn.any && !e.reviewed ? e.idn.teks.join(', ') : '', e.tokoBeda ? 'Ada bayar dari toko lain' : '', P.length > 3 ? (P.length - 3) + ' pembayaran lain (klik baris)' : ''].filter(Boolean).join(' · ');
-      h += '<tr data-t="' + i + '"><td class="c">' + pe(e.Tanggal) + '</td><td class="c' + (jt && jt < today ? ' telat' : '') + '">' + cekFmtIso(jt) + '</td><td class="c">' + odOf(e) + '</td><td>' + pe(e.sales) + '</td><td>' + pe(e.no) + '</td><td>' + pe(pendekProduk(e.produk)) + '</td><td class="r b">' + fmt(e.tot) + '</td><td>' + pe(e.cust) + '</td><td>' + pe(e.alamat) + '</td>' +
-        [0, 1, 2].map(n => T[n] ? '<td class="c">' + cekFmtIso(T[n].tgl) + '</td><td class="r">' + fmt(T[n].bayar) + '</td><td class="r b">' + fmt(T[n].sisa) + '</td>' : '<td></td><td></td><td></td>').join('') +
-        '<td class="c">Titip ' + P.length + '×</td><td>' + pe(ket) + '</td></tr>';
-    });
-    $('ttIsi').innerHTML = h + '</tbody></table>';
-    $('ttSum').innerHTML = '<b>' + ttList.length + '</b> faktur · Total <b>' + fmt(tot) + '</b> · Dibayar <b>' + fmt(byr) + '</b> · Sisa <b>' + fmt(tot - byr) + '</b>';
-  };
-  $('ttQ').addEventListener('input', isi); $('ttS').addEventListener('change', isi);
-  $('ttBack').addEventListener('click', () => setView('pj'));
-  $('ttIsi').addEventListener('click', ev => { const tr = ev.target.closest('tr[data-t]'); if (tr) openDetail(ttList[+tr.dataset.t]); });
-  isi();
-}
-$('ttBtn').addEventListener('click', () => setView('tt'));
 function setView(v) {
   curView = v;
   document.body.classList.toggle('inchk', v === 'chk');
-  document.body.classList.toggle('intitip', v === 'tt');
-  if (v === 'tt') renderTitip();
   if (v === 'chk') renderCheck();
 }
 function checkVerdict(d) {
