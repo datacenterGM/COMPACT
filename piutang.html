@@ -204,6 +204,14 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   #dtAct button{height:44px}
   #dtOv{padding:10px}
 }
+/* kartu status berkedip selama data diambil */
+.kpi-row>.st.muat,.st.muat{animation:kedip 1s ease-in-out infinite;border-color:#f59e0b}
+.kpi-row>.st.muat:before{background:#f59e0b}
+@keyframes kedip{0%,100%{background:var(--card);box-shadow:0 0 0 0 rgba(245,158,11,0)}50%{background:#fde68a;box-shadow:0 0 0 4px rgba(245,158,11,.45)}}
+.st.muat:has(b) b{font-size:.86rem}
+@keyframes kedip-teks{50%{color:#111827}}
+.st.muat b,.st.muat small{animation:kedip-teks 1s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.st.muat,.st.muat b,.st.muat small{animation:none}}
 </style>
 </head>
 <body>
@@ -218,7 +226,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
     <div class="kpi red"><div class="kl">Piutang Kritis · OD ≥ 30 hari</div><div class="kv">—</div><div class="ks">Prioritas penagihan</div></div>
     <div class="kpi teal"><div class="kl">Data Lunas</div><div class="kv">—</div><div class="ks">Sudah dibayar penuh</div></div>
   </div>
-  <div class="st" id="stat"><b>Memuat data…</b></div>
+  <div class="st muat" id="stat"><b>Memuat data…</b></div>
   </div>
 </section>
 <div class="bar">
@@ -284,6 +292,7 @@ var $ = function (id) { return document.getElementById(id); };
 /* isi kartu keterangan data: baris utama (tebal) + baris keterangan kecil */
 function setStat(a, b) {
   var st = $('stat'); st.textContent = '';
+  st.classList.toggle('muat', /^(Mengambil|Memuat|Menunggu)/.test(a));
   var x = document.createElement('b'); x.textContent = a; st.appendChild(x);
   [].concat(b || []).forEach(function (t) { if (!t) return; var y = document.createElement('small'); y.textContent = t; st.appendChild(y); });
 }
@@ -732,6 +741,7 @@ async function refresh(force) {
       sn.last ? 'laporan UM terakhir ' + dmy(String(sn.last).slice(0, 10)) : '',
       'dihitung PJvsUM ' + ((S.snapAt && new Date(S.snapAt).toDateString() !== t.toDateString()) ? dmy(new Date(S.snapAt).toISOString().slice(0, 10)) + ' ' : '') + String(new Date(S.snapAt || t).getHours()).padStart(2, '0') + ':' + String(new Date(S.snapAt || t).getMinutes()).padStart(2, '0')
     ]);
+    if (!S.recs.length && cobaKosong < 18) $('stat').classList.add('muat');   /* data belum ada, masih dicoba lagi */
     tungguData();
   } catch (e) {
     console.error(e);
