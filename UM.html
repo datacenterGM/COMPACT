@@ -5553,8 +5553,7 @@ function toggleMenu(e) {
         document.getElementById(pane[k]).style.display = k === n ? '' : 'none';
         document.getElementById(btn[k]).classList.toggle('active', k === n);
       });
-      // Keterangan Anomali selalu satu bulan penuh, jadi pilihan tanggal disembunyikan
-      document.getElementById('lvDateCtl').style.display = n === 'anom' ? 'none' : 'contents';
+      document.getElementById('lvDateCtl').style.display = 'contents';   // Keterangan Anomali juga mengikuti pilihan tanggal
       if (n === 'cek') cuRender();
       if (n === 'anom') anRender();
     }
@@ -5645,7 +5644,9 @@ function toggleMenu(e) {
         (d.txns || []).forEach(x => anCekPJ(x, anIso(label), dulu.get(x) || 0, PJ, tagHari(x)).forEach(msg => list.push({ lv: 'warn', x, msg, pj: true })));
         return { d, label, list };
       });
-      return { key, days, label: (store[key] && store[key].label) || key };
+      const pick = document.getElementById('lvDate').value, satu = pick && pick !== 'all' && days.find(x => x.d.tgl === pick);
+      const bln = (store[key] && store[key].label) || key;
+      return { key, days: satu ? [satu] : days, label: satu ? satu.label : bln };
     }
     /* satu baris per faktur per hari; Rp: minus = kurang bayar, plus = lebih bayar */
     function anRows(D) {
@@ -5704,7 +5705,7 @@ function toggleMenu(e) {
         `<button type="button" class="btn btn-ghost btn-sm" onclick="anCopy()">📋 Salin teks</button>` +
         `<button type="button" class="btn btn-ghost btn-sm" onclick="anExcel()">📥 Simpan Excel</button></div>`;
       if (!anAdaPJ) h += '<div class="lv-anom bad">Data penjualan belum terbaca di browser ini, jadi pemeriksaan vs Penjualan belum jalan. Buka tab PJ dulu.</div>';
-      if (!bad.length) h += '<div class="lv-anom ok">✓ Tidak ada anomali pada bulan ini.</div>';
+      if (!bad.length) h += '<div class="lv-anom ok">✓ Tidak ada anomali pada pilihan tanggal ini.</div>';
       else if (!shown.length) h += '<div class="empty">Tidak ada catatan dengan filter ini.</div>';
       else {
         const R = anRows(D), f = v => v === '' ? '' : Number(v).toLocaleString('id-ID');
