@@ -222,6 +222,17 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 #ptBody .kat{padding:1px 3px}
 #ptBody td.kt{width:190px;min-width:190px;max-width:190px}
 }
+/* kartu ringkasan ditipiskan */
+.kpi[data-age]{padding:4px 10px 4px 14px}
+.kpi[data-age] .kv{margin:1px 0}
+.kpi-row>.st{padding:3px 10px 3px 14px;line-height:1.2}
+.kpi-row>.st.lama{border-color:#dc2626}.kpi-row>.st.lama:before{background:#dc2626}
+.st.lama b+small{color:#dc2626;font-weight:700}
+.dash{gap:6px;margin-bottom:6px}
+@media(min-width:769px){
+#ptBody table.nb2 td.kt{width:220px;min-width:220px;max-width:220px}
+#ptBody table.nb1 td.kt{width:340px;min-width:340px;max-width:340px}
+}
 </style>
 </head>
 <body>
@@ -302,6 +313,7 @@ var $ = function (id) { return document.getElementById(id); };
 /* isi kartu keterangan data: baris utama (tebal) + baris keterangan kecil */
 function setStat(a, b) {
   var st = $('stat'); st.textContent = '';
+  st.classList.remove('lama');
   st.classList.toggle('muat', /^(Mengambil|Memuat|Menunggu)/.test(a));
   var x = document.createElement('b'); x.textContent = a; st.appendChild(x);
   [].concat(b || []).forEach(function (t) { if (!t) return; var y = document.createElement('small'); y.textContent = t; st.appendChild(y); });
@@ -533,6 +545,17 @@ function renderDashboard() {
   $('dashScope').textContent = (rows.length === S.recs.length ? 'Seluruh data' : 'Mengikuti filter') + ' · klik kartu untuk melihat datanya';
 }
 
+function ketRingkas(k) {
+  return String(k || '').split(' → ')[0]
+    .replace(/^BEDA (?=KET UM|(\d+× )?TITIP|TERCATAT|KELEBIHAN)/, '')
+    .replace(/^KET UM 'LUNAS' TAPI NOMINAL KURANG — sisa Rp /, 'UM tulis LUNAS, kurang ')
+    .replace(/^KET UM 'LUNAS' TAPI TIDAK ADA NOMINAL/, 'UM tulis LUNAS, tanpa nominal')
+    .replace(/^(\d+×) TITIP/, 'Titip $1').replace(/^TITIP/, 'Titip')
+    .replace(/DATA UANG MASUK TIDAK DITEMUKAN DI APLIKASI/, 'Belum ada data UM')
+    .replace(/ — sisa Rp /, ' · sisa ')
+    .replace(/data berubah sejak dicek/, 'cek ulang');
+}
+
 function render() {
   var rows = S.view = filtered(), T = [0, 0, 0], tot = 0, totF = 0, totP = 0, bar = $('ptBody'), keep = bar.scrollTop;
   rows.forEach(function (r) { T[r.b] += r.sisa; tot += r.sisa; totF += r.awal; totP += r.paid; });
@@ -543,9 +566,10 @@ function render() {
   $('ptQx').style.display = $('ptQ').value ? 'block' : 'none';
   $('ptCnt').textContent = rows.length + ' faktur' + (hasL ? ' (termasuk lunas)' : '');
   if (!rows.length) { bar.innerHTML = '<div class="empty">' + (!S.snap.nSales ? 'Data penjualan belum ada. Buka tab <b>PJ</b> dan upload file Excel penjualan, lalu klik <b>⟳ Muat ulang data</b>.' : !S.snap.hasUM ? 'Data Uang Masuk belum terbaca. Buka tab <b>UM</b> dan upload Excel Uang Masuk, lalu klik <b>⟳ Muat ulang data</b>.' : 'Tidak ada piutang Tempo yang cocok.') + '</div>'; $('ptFoot').innerHTML = ''; return; }
-  var h = '<table><thead><tr class="grp"><th class="pj" colspan="9">DATA PENJUALAN</th><th class="um" colspan="11">DATA UANG MASUK</th><th class="pj" rowspan="3">Kd Customer</th></tr><tr><th class="pj" rowspan="2">Tgl Faktur</th><th class="pj" rowspan="2">Tgl JT</th><th class="pj" rowspan="2" title="Hari sejak tanggal faktur (sama dengan PJvsUM)">OD</th><th class="pj" rowspan="2">Sales</th><th class="pj" rowspan="2">No. Faktur</th><th class="pj" rowspan="2">K Produk</th><th class="pj" rowspan="2">Total Faktur</th><th class="pj" rowspan="2">Customer</th><th class="pj" rowspan="2">Alamat</th>' +
-    '<th class="um" colspan="9">Pembayaran</th><th class="um" rowspan="2">Status</th><th class="um" rowspan="2">Ket</th></tr>' +
-    '<tr><th class="um">Tgl Bayar 1</th><th class="um">Nominal</th><th class="um">Sisa</th><th class="um">Tgl Bayar 2</th><th class="um">Nominal</th><th class="um">Sisa</th><th class="um">Tgl Bayar 3</th><th class="um">Nominal</th><th class="um">Sisa</th></tr></thead><tbody>';
+  var nb = rows.some(function (r) { return r.p3; }) ? 3 : rows.some(function (r) { return r.p2; }) ? 2 : 1;
+  var h = '<table class="nb' + nb + '"><thead><tr class="grp"><th class="pj" colspan="9">DATA PENJUALAN</th><th class="um" colspan="' + (3 * nb + 2) + '">DATA UANG MASUK</th><th class="pj" rowspan="3">Kd Customer</th></tr><tr><th class="pj" rowspan="2">Tgl Faktur</th><th class="pj" rowspan="2">Tgl JT</th><th class="pj" rowspan="2" title="Hari sejak tanggal faktur (sama dengan PJvsUM)">OD</th><th class="pj" rowspan="2">Sales</th><th class="pj" rowspan="2">No. Faktur</th><th class="pj" rowspan="2">K Produk</th><th class="pj" rowspan="2">Total Faktur</th><th class="pj" rowspan="2">Customer</th><th class="pj" rowspan="2">Alamat</th>' +
+    '<th class="um" colspan="' + (3 * nb) + '">Pembayaran</th><th class="um" rowspan="2">Status</th><th class="um" rowspan="2">Ket</th></tr>' +
+    '<tr>' + [1, 2, 3].slice(0, nb).map(function (i) { return '<th class="um">Tgl Bayar ' + i + '</th><th class="um">Nominal</th><th class="um">Sisa</th>'; }).join('') + '</tr></thead><tbody>';
   rows.slice(0, lim).forEach(function (r, ri) {
     var j = jtCls(r), od = r.od;
     var t3 = r.np > 3 ? ' title="' + r.np + ' kali bayar; bayar ke-3 dst dijumlah, tanggal = pembayaran terakhir, Sisa = sisa sekarang"' : '';
@@ -553,13 +577,13 @@ function render() {
       '<td>' + pe(r.sales) + '</td><td class="c">' + pe(r.no) + '</td>' +
       '<td class="c kp"><span class="kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + r.kat + '</span></td>' +
       '<td class="r">' + rp(r.awal) + '</td><td class="cu" title="' + pe(r.cust) + '">' + pe(r.cust) + '</td><td class="al" title="' + pe(r.alamat) + '">' + pe(r.alamat) + '</td>' +
-      [r.p1, r.p2, r.p3].map(function (q, i) { var t = i === 2 ? t3 : '';
+      [r.p1, r.p2, r.p3].slice(0, nb).map(function (q, i) { var t = i === 2 ? t3 : '';
         return '<td class="c"' + t + '>' + (q ? pe(dmy(q.tgl).replace(/\/\d{2}(\d{2})$/, '/$1')) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.bayar) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.s) : '') + '</td>'; }).join('') +
       '<td class="c"><span class="ket ' + stCls(r) + '">' + r.st + '</span></td>' +
-      '<td class="kt" title="' + pe(r.ket + (r.detail ? ' | Pembayaran: ' + r.detail : '')) + '">' + pe(r.ket) + '</td><td class="c">' + pe(r.kd) + '</td></tr>';
+      '<td class="kt" title="' + pe(r.ket + (r.detail ? ' | Pembayaran: ' + r.detail : '')) + '">' + pe(ketRingkas(r.ket)) + '</td><td class="c">' + pe(r.kd) + '</td></tr>';
   });
   var more = rows.length > lim ? '<button type="button" class="more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button>' : '';
-  if (more) h += '<tr><td colspan="21" class="c">' + more + '</td></tr>';
+  if (more) h += '<tr><td colspan="' + (12 + 3 * nb) + '" class="c">' + more + '</td></tr>';
   h += '</tbody></table>';
   var cs = '';
   rows.slice(0, lim).forEach(function (r, ri) {
@@ -568,7 +592,7 @@ function render() {
       '<div class="r2">' + pe(r.no) + ' · ' + pe(r.tgl) + (r.sales ? ' · ' + pe(r.sales) : '') + '</div>' +
       '<div class="r3"><div><span class="lb">Total Faktur</span><span class="am">' + rp(r.awal) + '</span></div><div class="sisa"><span class="lb">Sisa</span><span class="am">' + rp(r.sisa) + '</span></div></div>' +
       '<div class="r4"><span class="od ' + oc + '">OD ' + pe(r.od) + ' hr</span><span class="r2" style="margin:0">JT ' + pe(r.tempo) + '</span><span class="kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + pe(r.kat) + '</span></div>' +
-      (r.ket ? '<div class="kt3">' + pe(r.ket) + '</div>' : '') + '</div>';
+      (r.ket ? '<div class="kt3">' + pe(ketRingkas(r.ket)) + '</div>' : '') + '</div>';
   });
   if (more) cs += '<div class="mw">' + more + '</div>';
   var tbl = '<div class="tbl">' + h + '</div><div class="cards">' + cs + '</div>';
@@ -737,6 +761,13 @@ function tungguData() {
   if (cobaKosong >= 18) return;   /* sekitar 3 menit, lalu berhenti */
   tKosong = setTimeout(function () { cobaKosong++; refresh(true); }, 10000);
 }
+/* jumlah hari kerja (selain Minggu) antara laporan UM terakhir dan hari ini, tidak termasuk keduanya */
+function umLama(last, kini) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(last)) return 0;
+  var p = last.split('-'), d = new Date(+p[0], p[1] - 1, +p[2]), akhir = new Date(kini.getFullYear(), kini.getMonth(), kini.getDate()), n = 0;
+  for (d.setDate(d.getDate() + 1); d < akhir; d.setDate(d.getDate() + 1)) if (d.getDay() !== 0) n++;
+  return n;
+}
 async function refresh(force) {
   force = force === true;
   if (busy) { again = true; againForce = againForce || force; return; }
@@ -746,11 +777,13 @@ async function refresh(force) {
     await loadAll(force);
     compute(); fillSelects(); lim = LIM; render();
     var t = new Date(), sn = S.snap;
-    setStat(S.recs.length.toLocaleString('id-ID') + ' faktur Tempo', [
-      'sumber: PJvsUM',
-      sn.last ? 'laporan UM terakhir ' + dmy(String(sn.last).slice(0, 10)) : '',
-      'dihitung PJvsUM ' + ((S.snapAt && new Date(S.snapAt).toDateString() !== t.toDateString()) ? dmy(new Date(S.snapAt).toISOString().slice(0, 10)) + ' ' : '') + String(new Date(S.snapAt || t).getHours()).padStart(2, '0') + ':' + String(new Date(S.snapAt || t).getMinutes()).padStart(2, '0')
+    var last = String(sn.last || '').slice(0, 10), hitung = new Date(S.snapAt || t), lama = umLama(last, t);
+    setStat(last ? 'Data UM s/d ' + dmy(last) : 'Data UM belum ada', [
+      lama ? '⚠ Belum diperbarui ' + lama + ' hari kerja' : (last ? '✓ Terbaru' : ''),
+      'dihitung ' + (hitung.toDateString() !== t.toDateString() ? hitung.toLocaleDateString('id-ID') + ' ' : '') + String(hitung.getHours()).padStart(2, '0') + ':' + String(hitung.getMinutes()).padStart(2, '0'),
+      S.recs.length.toLocaleString('id-ID') + ' faktur Tempo'
     ]);
+    $('stat').classList.toggle('lama', !!lama);
     if (!S.recs.length && cobaKosong < 18) $('stat').classList.add('muat');   /* data belum ada, masih dicoba lagi */
     tungguData();
   } catch (e) {
