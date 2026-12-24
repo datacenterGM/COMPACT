@@ -389,6 +389,7 @@
     <option value="NOMORUM">Nomor faktur di UM salah ketik</option>
     <option value="CICIL">Titip / 2× titip (Tempo)</option>
     <option value="PIUTANG">Semua piutang (Belum ada uang masuk + Titip + Kurang bayar)</option>
+    <option value="DOBEL">⚠ Pembayaran UM dobel</option>
     <option value="DICEKOK">Sudah dicek &amp; lunas</option>
     <option value="DICEKSELISIH">Sudah dicek &amp; dinyatakan lunas, masih ada selisih</option>
     <option value="TOKOBEDA">Pembayaran dari toko beda (Tempo)</option>
@@ -1118,6 +1119,8 @@ function buildFakturRows(pay, rows, byPay) {
     }
   });
   out.forEach(applyReview);
+  /* ditempel setelah applyReview supaya tanda "sudah dicek" yang lama tidak berubah */
+  out.forEach(e => { e.dobel = cekDobel(e); if (e.dobel) e.ket = '⚠ UM DOBEL (' + e.dobel.lagi.map(x => cekFmtIso(x.tgl)).join(', ') + ') ' + (e.ket || ''); });
   return byPay ? out.filter(e => e.inPer) : out;
 }
 /* Tanda dicek hanya berlaku selama angka faktur / pembayaran / status masih sama seperti saat ditandai. Kalau data berubah → muncul lagi di "Perlu dicek". */
@@ -1127,6 +1130,17 @@ function dicekSelisih(e) { return e.flag === 'dicek' && Math.abs((e.paid !== und
 function xlsAngka(e) {
   const d = dicekSelisih(e) ? (e.paid !== undefined ? e.paid : e.um ? e.um.tot : 0) - e.tot : (e.sisa >= 1 ? -e.sisa : 0);
   return d ? [d > 0 ? '+' : '-', d] : ['', ''];
+}
+/* Pembayaran dobel: masih ada uang masuk untuk nomor faktur ini padahal pembayaran sebelumnya sudah menutup total faktur */
+function cekDobel(e) {
+  if (!cekUM || !e.k || !(e.tot > 0)) return null;
+  const p = cekUM.piut.get(e.k);
+  const L = (p ? p.pays.map(x => ({ tgl: x.tgl, bayar: x.bayar, toko: x.toko || p.toko || '' })) : [])
+    .concat((cekUM.dropRecs.get(e.k) || []).map(x => ({ tgl: x.tgl, bayar: x.bayar, toko: x.toko || '' })))
+    .filter(x => x.bayar > 0).sort((a, b) => String(a.tgl).localeCompare(String(b.tgl)));
+  let sum = 0; const lagi = [];
+  L.forEach(x => { if (sum >= e.tot - 1 || x.bayar >= 2 * e.tot - 1) lagi.push(x); sum += x.bayar; });
+  return lagi.length ? { semua: L, lagi } : null;
 }
 function isNoBeda(e) { return e.flag !== 'dicek' && (!!e.noBeda || e.flag === 'nomor' || e.flagBase === 'nomor'); }
 function needCek(e) { return e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident' || isNoBeda(e); }
@@ -1183,6 +1197,7 @@ function computeList() {
   else if (stat === 'CICIL') list = list.filter(e => e.flag === 'cicil');
   else if (stat === 'PIUTANG') list = list.filter(e => ['belum', 'laporan', 'tbelum', 'cicil', 'nol'].indexOf(e.flag) >= 0);
   else if (stat === 'DICEKOK') list = list.filter(e => e.flag === 'dicek' && !dicekSelisih(e));
+  else if (stat === 'DOBEL') list = list.filter(e => e.dobel);
   else if (stat === 'DICEKSELISIH') list = list.filter(dicekSelisih);
   else if (stat === 'SELISIH') list = list.filter(e => Math.abs(realDiff(e)) > 1);
   else if (stat === 'TOKOBEDA') list = list.filter(e => !!e.tokoBeda);
@@ -1390,6 +1405,7 @@ function openDetail(e) {
   /* ---- anomali / perbedaan ---- */
   const goUM = (no => ' <button type="button" class="btn golink" data-act="goum" data-no="' + pe(no) + '" title="Buka tab UM dan cari nomor ini">🔎 Buka di UM &amp; cari ' + pe(no) + ' ↗</button>');
   const A = [];   // [jenis, html]  jenis: w = perlu perhatian, o = kesimpulan baik, i = info
+  if (e.dobel) A.push(['w', '<b>PEMBAYARAN DOBEL.</b> Faktur sudah lunas, tetapi ada pembayaran lagi di UM. Semua pembayaran: ' + e.dobel.semua.map(x => '<b>' + pe(cekFmtIso(x.tgl)) + '</b> ' + R(x.bayar) + ' (' + pe(x.toko) + ')').join(', ') + '. Cocokkan dengan nota asli.']);
   um.forEach(r => {
     if (r.mv) A.push(['w', 'Pembayaran <b>' + pe(r.tgl) + '</b> (' + R(r.bayar) + ') di UM tertulis nomor <b>' + pe(r.mv) + '</b>, tetapi atas nama <b>' + pe(r.toko) + '</b>. Nama toko dan nominalnya cocok dengan faktur ini, jadi dipindahkan otomatis ke sini. <b>Nomor di UM perlu dikoreksi</b> menjadi ' + pe(e.no) + '.' + goUM(r.mv)]);
     else if (r.beda) A.push(['w', 'Pembayaran <b>' + pe(r.tgl) + '</b> (' + R(r.bayar) + ') memakai nomor faktur ini, tetapi atas nama <b>' + pe(r.toko) + '</b>, bukan ' + pe(e.cust) + '. Nomor faktur kemungkinan salah ketik atau terpakai toko lain — cek di tab UM.' + goUM(e.no)]);
@@ -2443,7 +2459,7 @@ function buildUMWorkbook(ExcelJS, c) {
       if (sales) fl.push('Sales ' + sales);
       if ($('fStat').value !== 'ALL') fl.push($('fStat').selectedOptions[0].text);
       if (q) fl.push('Cari "' + q + '"');
-      const STAT_LBL = { ADA: 'ADA DI UANG MASUK', BELUM: 'BELUM ADA DI UANG MASUK', CEK: 'PERLU DI CEK', CICIL: 'TITIP / 2× TITIP', NOMORUM: 'NOMOR UM SALAH KETIK', PIUTANG: 'SEMUA PIUTANG', DICEKOK: 'SUDAH DICEK & LUNAS', DICEKSELISIH: 'SUDAH DICEK & DINYATAKAN LUNAS, MASIH ADA SELISIH', SELISIH: 'ADA SELISIH' };
+      const STAT_LBL = { ADA: 'ADA DI UANG MASUK', BELUM: 'BELUM ADA DI UANG MASUK', CEK: 'PERLU DI CEK', CICIL: 'TITIP / 2× TITIP', NOMORUM: 'NOMOR UM SALAH KETIK', PIUTANG: 'SEMUA PIUTANG', DOBEL: 'PEMBAYARAN DOBEL', DICEKOK: 'SUDAH DICEK & LUNAS', DICEKSELISIH: 'SUDAH DICEK & DINYATAKAN LUNAS, MASIH ADA SELISIH', SELISIH: 'ADA SELISIH' };
       const wb = buildUMWorkbook(window.ExcelJS, {
         name, list, isTmp: $('fPay').value === 'TEMPO', byPay: curBy, periode, statLabel: STAT_LBL[$('fStat').value] || '',
         filter: fl.length ? fl.join(', ') : 'Semua data', printed: new Date().toLocaleString('id-ID')
