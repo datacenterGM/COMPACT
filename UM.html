@@ -500,7 +500,10 @@
 .an-tbl td{padding:4px 8px;border-bottom:1px solid var(--border,#e2e8f0);border-right:1px solid var(--border,#e2e8f0);vertical-align:top;white-space:nowrap}
 .an-tbl td.ket{white-space:normal;min-width:260px}
 .an-tbl td.n{text-align:right;font-variant-numeric:tabular-nums}
-.an-tbl td.c{text-align:center}
+.an-tbl td.c{text-align:center!important}
+.an-tbl td{text-align:left!important}
+.an-tbl td.n{text-align:right!important}
+.an-tbl td.c{text-align:center!important}
 .an-tbl tbody tr:nth-child(even){background:rgba(127,127,127,.07)}
 .an-tbl tfoot td{font-weight:700;border-top:2px solid var(--border,#94a3b8)}
 .an-tbl .an-date{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:underline dotted}
@@ -5586,7 +5589,7 @@ function toggleMenu(e) {
     const anIso = t => { const m = /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(String(t || '')); return m ? (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; };
     const anNama = v => String(v || '').toUpperCase().replace(/\b(TOKO|TK|WARUNG|WR|UD|CV|KIOS)\b/g, '').replace(/[^A-Z0-9]/g, '');
     // x = baris UM, tglBayar = ISO, lalu = sudah dibayar sebelumnya untuk nomor ini
-    function anCekPJ(x, tglBayar, lalu, PJ) {
+    function anCekPJ(x, tglBayar, lalu, PJ, tagHari) {
       const out = [], no = anNo(x.faktur), rp = lvRp;
       if (!no) return ['No. faktur kosong'];
       if (!/^\d{15}$/.test(no)) out.push(`No. faktur ${no.length} karakter, seharusnya 15 angka`);
@@ -5601,7 +5604,10 @@ function toggleMenu(e) {
       const a = anNama(x.toko), b = anNama(e.toko);
       if (a && b && !a.includes(b) && !b.includes(a)) out.push(`Nama toko beda dengan penjualan: ${e.toko}`);
       const tag = Number(x.tagihan) || 0;
-      if (tag > 0 && Math.abs(tag - e.tot) > 1 && Math.abs(tag - (e.tot - lalu)) > 1) out.push(`Tagihan di UM ${rp(tag)} beda dengan faktur ${rp(e.tot)}`);
+      // faktur yang diketik beberapa baris (mis. Minyak & Rupa terpisah): yang dibandingkan jumlah tagihannya, sekali saja
+      const T = tagHari === undefined ? tag : tagHari;
+      const cocok = v => Math.abs(v - e.tot) <= 1 || Math.abs(v - (e.tot - lalu)) <= 1;
+      if (T > 0 && !cocok(T) && !cocok(tag)) out.push(`Tagihan di UM ${rp(T)} beda dengan faktur ${rp(e.tot)}, selisih ${rp(Math.abs(e.tot - lalu - T))}`);
       if (!e.mny && (x.mCash || 0) + (x.mTf || 0) > 0) out.push('Diisi di kolom Minyak, padahal faktur ini Rupa-rupa');
       if (!e.rpa && (x.rCash || 0) + (x.rTf || 0) > 0) out.push('Diisi di kolom Rupa-rupa, padahal faktur ini Minyak');
       const f = anIso(e.tgl);
@@ -5624,7 +5630,10 @@ function toggleMenu(e) {
       }));
       const days = lvSorted(key).map(d => {
         const label = lvDayInfo(key, d).label, list = lvAnalyze(d).list;
-        (d.txns || []).forEach(x => anCekPJ(x, anIso(label), dulu.get(x) || 0, PJ).forEach(msg => list.push({ lv: 'warn', x, msg, pj: true })));
+        const jml = {}, sudahCek = {};
+        (d.txns || []).forEach(x => { jml[anNo(x.faktur)] = (jml[anNo(x.faktur)] || 0) + (Number(x.tagihan) || 0); });
+        const tagHari = x => { const k = anNo(x.faktur); if (sudahCek[k]) return 0; sudahCek[k] = true; return jml[k]; };
+        (d.txns || []).forEach(x => anCekPJ(x, anIso(label), dulu.get(x) || 0, PJ, tagHari(x)).forEach(msg => list.push({ lv: 'warn', x, msg, pj: true })));
         return { d, label, list };
       });
       return { key, days, label: (store[key] && store[key].label) || key };
@@ -5664,6 +5673,16 @@ function toggleMenu(e) {
         X.writeFile(wb, 'Anomali_UM_' + String(D.label).replace(/[^\w]+/g, '-') + (anLv === 'all' ? '' : anLv === 'err' ? '_SALAH' : anLv === 'dobel' ? '_DOBEL' : anLv === 'pj' ? '_VS-PENJUALAN' : '_CEK') + '.xlsx');
       } catch (e) { alert('Gagal membuat Excel: ' + (e.message || e)); }
     }
+    // klik baris -> tab CARI dengan nomor faktur itu (cari.html membaca 'cari_goto')
+    function anCari(no) {
+      no = String(no || '').trim(); if (!no) return;
+      const url = 'cari.html?q=' + encodeURIComponent(no);
+      try {
+        localStorage.setItem('cari_goto', JSON.stringify({ q: no, ts: Date.now() }));
+        if (window.parent && window.parent !== window) { window.parent.location.hash = '#cari'; return; }
+      } catch (e) {}
+      window.open(url, '_blank');
+    }
     async function anRender() {
       const out = document.getElementById('anOut'), D = await anData();
       if (!D) { out.innerHTML = '<div class="empty">Belum ada data.</div>'; return; }
@@ -5681,7 +5700,7 @@ function toggleMenu(e) {
       else {
         const R = anRows(D), f = v => v === '' ? '' : Number(v).toLocaleString('id-ID');
         h += '<div class="an-wrap"><table class="an-tbl"><thead><tr>' + ['No', 'Tanggal', 'Status', 'No. Faktur', 'Nama Toko', 'Tagihan', 'Masuk', '+/-', 'Rp', 'Keterangan'].map(t => `<th>${t}</th>`).join('') + '</tr></thead><tbody>' +
-          R.map((r, i) => `<tr><td class="c">${i + 1}</td><td class="c"><button type="button" class="an-date" title="Buka lembar laporan hari ini" onclick="anOpen('${esc(r.tgl)}')">${esc(r.tgl)}</button></td><td class="c"><b style="color:${r.lv === 'err' ? '#dc2626' : '#d97706'}">${r.lv === 'err' ? 'SALAH' : 'CEK'}</b></td><td>${esc(r.faktur)}</td><td>${esc(r.toko)}</td><td class="n">${f(r.tag)}</td><td class="n">${f(r.masuk)}</td><td class="c">${r.d > 0 ? '+' : r.d < 0 ? '-' : ''}</td><td class="n">${r.d ? f(r.d) : ''}</td><td class="ket">${r.ket.map(k => esc(k)).join('<br>')}</td></tr>`).join('') +
+          R.map((r, i) => `<tr data-no="${esc(r.faktur)}"${r.faktur ? ' title="Klik untuk buka di CARI" style="cursor:pointer" onclick="if(!event.target.closest(\'button\'))anCari(this.dataset.no)"' : ''}><td class="c">${i + 1}</td><td class="c"><button type="button" class="an-date" title="Buka lembar laporan hari ini" onclick="anOpen('${esc(r.tgl)}')">${esc(r.tgl)}</button></td><td class="c"><b style="color:${r.lv === 'err' ? '#dc2626' : '#d97706'}">${r.lv === 'err' ? 'SALAH' : 'CEK'}</b></td><td>${esc(r.faktur)}</td><td>${esc(r.toko)}</td><td class="n">${f(r.tag)}</td><td class="n">${f(r.masuk)}</td><td class="c">${r.d > 0 ? '+' : r.d < 0 ? '-' : ''}</td><td class="n">${r.d ? f(r.d) : ''}</td><td class="ket">${r.ket.map(k => esc(k)).join('<br>')}</td></tr>`).join('') +
           `</tbody><tfoot><tr><td colspan="8">TOTAL (${R.length} baris)</td><td class="n">${f(R.reduce((a, r) => a + r.d, 0))}</td><td></td></tr></tfoot></table></div>`;
       }
       out.innerHTML = h;
