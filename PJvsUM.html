@@ -303,6 +303,7 @@
   .cv-k span { display:block; font-size:.64rem; color:var(--muted); line-height:1.3; }
   .cv-k b { display:block; font-size:.95rem; font-weight:400; font-variant-numeric:tabular-nums; line-height:1.25; }
   .cv-k small { display:block; font-size:.64rem; color:var(--muted); line-height:1.3; }
+  .cv-k[data-card] { cursor:pointer; } .cv-k[data-card]:hover { border-color:var(--kc); background:color-mix(in srgb, var(--kc) 8%, var(--card)); }
   .cv-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:.8rem 1rem; margin-bottom:.9rem; }
   .cv-card h4 { font-size:.92rem; margin-bottom:.15rem; }
   .cv-card .sub { font-size:.76rem; color:var(--muted); margin-bottom:.6rem; line-height:1.45; }
@@ -1703,10 +1704,13 @@ function dataCheck() {
   });
   const cat = { cash: [0, 0], tempo: [0, 0], campur: [0, 0], lain: [0, 0], batal: [0, 0], nol: [0, 0] }, lainNama = {};
   let sebagian = 0;
+  const satu = new Map(); rows.forEach(r => { const k = fkey(r); if (k && !satu.has(k)) satu.set(k, r); });
+  d.list = [];
   byK.forEach((o, k) => {
     const tot = invTotals.get(k) || 0;
     const c = batalMap[k] ? 'batal' : Math.abs(tot) < 1 ? 'nol' : (o.c && o.t) ? 'campur' : o.c ? 'cash' : o.t ? 'tempo' : 'lain';
     cat[c][0]++; cat[c][1] += tot;
+    d.list.push({ r: satu.get(k) || {}, k, c, tot });
     if (c === 'lain') o.xs.forEach(n => { lainNama[n] = (lainNama[n] || 0) + 1; });
     if ((c === 'cash' || c === 'tempo') && o.x) sebagian++;
   });
@@ -1747,7 +1751,7 @@ function dataCheck() {
       fakUM: new Set(cx.raw.filter(x => x.hasNo).map(x => x.no)).size,
       fakOk: new Set(cx.ent.filter(x => x.st !== 'none' && x.fk).map(x => x.fk)).size,
       fakNone: new Set(cx.ent.filter(x => x.st === 'none').map(x => x.no)).size,
-      moved: (cekUM.moved || []).length, beda, orph: cx.ent.filter(x => x.st === 'none').sort((a, b) => b.bayar - a.bayar) };
+      moved: (cekUM.moved || []).length, beda, ent: cx.ent, raw: cx.raw, orph: cx.ent.filter(x => x.st === 'none').sort((a, b) => b.bayar - a.bayar) };
   }
   return d;
 }
@@ -1767,6 +1771,44 @@ function checkVerdict(d) {
   if (d.noFk.n && hid > 0) iss.push({ l: 'warn', t: N(d.noFk.n) + ' baris tidak punya No. Faktur; ' + N(hid) + ' di antaranya tidak tampil.' });
   if (d.noDate) iss.push({ l: 'warn', t: N(d.noDate) + ' baris tanggalnya tidak terbaca (hanya tampil bila filter bulan = Semua Bulan).' });
   return iss;
+}
+/* klik kartu -> tabel datanya */
+function cvBuka(d, kartu) {
+  const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID'), N = v => Number(v).toLocaleString('id-ID');
+  let judul, head, rows = [];
+  if (kartu === '1' || kartu === '2') {
+    const nama = { cash: 'Cash', tempo: 'Tempo', campur: 'Campur', lain: 'Bukan Cash/Tempo', batal: 'Dibatalkan', nol: 'Rp 0' };
+    judul = kartu === '1' ? 'Faktur di data penjualan' : 'Faktur di PJvsUM';
+    head = ['Tanggal', 'No. faktur', 'Customer', 'Sales', 'Nilai', 'Kelompok'];
+    rows = d.list.filter(x => kartu === '1' || x.c === 'cash' || x.c === 'tempo' || x.c === 'campur')
+      .sort((a, b) => dateKey(b.r.Tanggal).localeCompare(dateKey(a.r.Tanggal)))
+      .map(x => [x.r.Tanggal, x.r['No. Faktur'] || x.k, x.r.Customer, x.r.Sales, R(x.tot), nama[x.c]]);
+  } else {
+    if (!d.um) { toast('Data UM belum terbaca'); return; }
+    if (kartu === '3') {
+      judul = 'Pembayaran di data UM';
+      head = ['Tgl bayar', 'No. di UM', 'Toko', 'Bayar'];
+      rows = d.um.raw.filter(x => x.hasNo).sort((a, b) => b.tgl.localeCompare(a.tgl)).map(x => [cekFmtIso(x.tgl), x.no, x.toko, R(x.bayar)]);
+    } else {
+      judul = N(d.um.fakNone) + ' faktur UM tidak ketemu di data PJ';
+      head = ['Tgl bayar', 'No. di UM', 'Toko', 'Bayar', 'Sebab'];
+      rows = d.um.orph.map(x => [cekFmtIso(x.tgl), x.no, x.toko, R(x.bayar), x.why]);
+    }
+  }
+  mdItem = null;
+  $('mdBox').className = 'md';
+  $('mdBox').innerHTML = '<div class="mh"><div><b>' + judul + '</b></div><span></span><button class="mx" data-act="close">✕</button></div>' +
+    '<div class="mb"><input type="search" id="cvCari" placeholder="Cari nomor / toko…" style="width:100%;margin-bottom:.4rem;padding:.3rem .5rem"><div class="ck-n" id="cvJml"></div>' +
+    '<table class="ck"><thead><tr>' + head.map(h => '<th style="text-align:left">' + h + '</th>').join('') + '</tr></thead><tbody id="cvIsi"></tbody></table></div>' +
+    '<div class="mf"><button class="btn btn-g" data-act="close">Tutup</button></div>';
+  const isi = () => {
+    const q = normSearch($('cvCari').value), f = q ? rows.filter(r => normSearch(r.join(' ')).includes(q)) : rows;
+    $('cvJml').textContent = N(f.length) + ' baris' + (f.length > 500 ? ', ditampilkan 500 teratas. Pakai pencarian untuk yang lain.' : '');
+    $('cvIsi').innerHTML = f.slice(0, 500).map(r => '<tr>' + r.map(v => '<td>' + pe(v == null ? '' : v) + '</td>').join('') + '</tr>').join('');
+  };
+  $('cvCari').addEventListener('input', isi);
+  isi();
+  $('mdl').classList.add('show');
 }
 function renderCheck() {
   const box = $('chkView');
@@ -1791,10 +1833,10 @@ function renderCheck() {
 
   // --- kartu angka ---
   h += '<div class="cv-kpi">' +
-    '<div class="cv-k" style="--kc:#3b82f6"><span>FAKTUR DI DATA PENJUALAN</span><b>' + N(d.nFaktur) + '</b><small>' + 'dari ' + N(d.nRows) + ' baris, ' + N(files.length) + ' file' + '</small></div>' +
-    '<div class="cv-k" style="--kc:#2e7d32"><span>FAKTUR DI PJvsUM</span><b>' + N(tot) + '</b><small>' + 'Cash ' + N(d.usedCash) + ' · Tempo ' + N(d.usedTempo) + (tidakIkut ? '<br>= ' + N(d.nFaktur) + ' − ' + N(tidakIkut) + ' faktur dibatalkan / Rp 0 / lainnya' : '') + '</small></div>' +
-    '<div class="cv-k" style="--kc:#8b5cf6"><span>FAKTUR DI DATA UM</span><b>' + (d.um ? N(d.um.fakUM) : '-') + '</b><small>' + (d.um ? N(d.um.nRec) + ' baris pembayaran' : 'UM belum terbaca') + '</small></div>' +
-    '<div class="cv-k" style="--kc:#d97706"><span>FAKTUR UM DI PJvsUM</span><b>' + (d.um ? N(d.um.fakOk) : '-') + '</b><small>' + (d.um ? (d.um.fakNone ? '= ' + N(d.um.fakUM) + ' − ' + N(d.um.fakNone) + ' faktur UM tidak ketemu di data PJ' : 'semua faktur UM punya pasangan') : '') + '</small></div>' +
+    '<div class="cv-k" data-card="1" role="button" tabindex="0" title="Klik untuk lihat datanya" style="--kc:#3b82f6"><span>FAKTUR DI DATA PENJUALAN</span><b>' + N(d.nFaktur) + '</b><small>' + 'dari ' + N(d.nRows) + ' baris, ' + N(files.length) + ' file' + '</small></div>' +
+    '<div class="cv-k" data-card="2" role="button" tabindex="0" title="Klik untuk lihat datanya" style="--kc:#2e7d32"><span>FAKTUR DI PJvsUM</span><b>' + N(tot) + '</b><small>' + 'Cash ' + N(d.usedCash) + ' · Tempo ' + N(d.usedTempo) + (tidakIkut ? '<br>= ' + N(d.nFaktur) + ' − ' + N(tidakIkut) + ' faktur dibatalkan / Rp 0 / lainnya' : '') + '</small></div>' +
+    '<div class="cv-k" data-card="3" role="button" tabindex="0" title="Klik untuk lihat datanya" style="--kc:#8b5cf6"><span>FAKTUR DI DATA UM</span><b>' + (d.um ? N(d.um.fakUM) : '-') + '</b><small>' + (d.um ? N(d.um.nRec) + ' baris pembayaran' : 'UM belum terbaca') + '</small></div>' +
+    '<div class="cv-k" data-card="4" role="button" tabindex="0" title="Klik untuk lihat datanya" style="--kc:#d97706"><span>FAKTUR UM DI PJvsUM</span><b>' + (d.um ? N(d.um.fakOk) : '-') + '</b><small>' + (d.um ? (d.um.fakNone ? '= ' + N(d.um.fakUM) + ' − ' + N(d.um.fakNone) + ' faktur UM tidak ketemu di data PJ' : 'semua faktur UM punya pasangan') : '') + '</small></div>' +
     '</div>';
 
   // --- alur faktur ---
@@ -1901,6 +1943,10 @@ function renderCheck() {
   h += '<details class="cv-note"><summary>Yang tidak bisa dicek dari halaman ini</summary><p style="margin-top:.4rem">Baris di Excel UM yang dilewati saat import (nomor faktur tidak terbaca, atau barisnya memuat kata seperti PEMBAYARAN / NAMA TOKO / TOTAL) beserta peringatan "selisih total sheet vs jumlah faktur" hanya terlihat di UM.html. File atau bulan yang dimatikan di PJ.html juga tidak ikut sampai ke sini.</p></details>';
   h += '</div>';
   box.innerHTML = h;
+  box.querySelectorAll('[data-card]').forEach(c => {
+    c.addEventListener('click', () => cvBuka(d, c.dataset.card));
+    c.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); cvBuka(d, c.dataset.card); } });
+  });
   $('cvRe').addEventListener('click', renderCheck);
   $('cvXls').addEventListener('click', exportCheckXlsx);
   $('cvBack').addEventListener('click', () => setView('pj'));
