@@ -212,6 +212,16 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 @keyframes kedip-teks{50%{color:#111827}}
 .st.muat b,.st.muat small{animation:kedip-teks 1s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.st.muat,.st.muat b,.st.muat small{animation:none}}
+/* tabel dirapatkan agar kolom Status langsung terlihat di layar laptop */
+@media(min-width:769px){
+#ptBody td{padding-left:3px;padding-right:3px}
+#ptBody th{padding-left:2px;padding-right:2px}
+#ptBody thead tr:nth-child(3) th:nth-child(3n+2),#ptBody thead tr:nth-child(3) th:nth-child(3n){width:58px;min-width:58px}
+#ptBody thead tr:nth-child(3) th:nth-child(3n+1){font-size:.64rem}
+#ptBody td.cu{max-width:108px}#ptBody td.al{max-width:88px}
+#ptBody .kat{padding:1px 3px}
+#ptBody td.kt{width:190px;min-width:190px;max-width:190px}
+}
 </style>
 </head>
 <body>
