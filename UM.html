@@ -566,6 +566,24 @@
     .kor-modal-actions { margin-top: 14px; }
     @media (max-width: 600px) { .kor-grid { grid-template-columns: 1fr; } }
 
+    /* modal edit Uang Masuk: versi ringkas agar tidak perlu digulir */
+    .modal.kor-box { max-width: 760px !important; max-height: 96vh; padding: 12px 16px; border-radius: 12px; }
+    .kor-box h3 { font-size: 1rem; margin-bottom: 6px; }
+    .kor-box .kor-ro { display: flex; flex-wrap: wrap; gap: 2px 20px; padding: 4px 10px; margin-bottom: 8px; font-size: 0.8rem; }
+    .kor-box .kor-ro span { display: inline; margin-right: 5px; }
+    .kor-box .kor-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; margin-bottom: 6px; }
+    .kor-box .kor-grid label, .kor-box .kor-note label { font-size: 0.7rem; margin-bottom: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kor-box .kor-in { height: 30px; padding: 3px 8px; font-size: 0.84rem; border-radius: 6px; }
+    .kor-box textarea.kor-in { resize: vertical; }
+    .kor-box .kor-ketq { gap: 3px !important; margin-top: 3px !important; }
+    .kor-box .kor-ketq .btn { padding: 1px 5px; font-size: 0.66rem; }
+    .kor-box .kor-tukar { align-self: end; height: 30px; padding: 0 6px; font-size: 0.76rem; justify-content: center; }
+    .kor-box .kor-modal-actions { margin-top: 8px; gap: 8px; flex-wrap: wrap; }
+    .kor-box .kor-modal-actions .btn { padding: 6px 12px; font-size: 0.82rem; }
+    .kor-box .kor-hist { margin-top: 6px; }
+    .kor-box .kor-hist summary { cursor: pointer; margin-bottom: 4px; }
+    @media (max-width: 600px) { .kor-box .kor-grid { grid-template-columns: 1fr 1fr; } }
+
     .progress-bar {
       height: 6px; background: var(--card2); border-radius: 3px;
       overflow: hidden; margin-top: 10px; display: none;
@@ -4693,13 +4711,12 @@ function toggleMenu(e) {
       _korX = x;
       const k = x.koreksi, R = v => fmt(+v || 0);
       const hist = k && k.hist ? k.hist.slice().reverse() : [];
-      const histHtml = hist.length ? '<div class="kor-hist"><h4>Riwayat perubahan</h4>' + hist.map(h =>
+      const histHtml = hist.length ? '<details class="kor-hist"><summary>Riwayat perubahan (' + hist.length + ')</summary>' + hist.map(h =>
         '<div class="it"><small>' + esc(new Date(h.at).toLocaleString('id-ID')) + '</small>' +
         h.ch.map(c => esc(korLbl(c.f)) + ': <b>' + esc(korVal(c.f, c.dari)) + '</b> → <b>' + esc(korVal(c.f, c.ke)) + '</b>').join('<br>') +
-        (h.note ? '<br><i>Catatan: ' + esc(h.note) + '</i>' : '') + '</div>').join('') + '</div>' : '';
+        (h.note ? '<br><i>Catatan: ' + esc(h.note) + '</i>' : '') + '</div>').join('') + '</details>' : '';
       document.getElementById('korBody').innerHTML =
         '<h3>Edit data Uang Masuk</h3>' +
-        '<p style="margin-bottom:12px">Yang bisa diubah: No. faktur, Nama toko, Alamat, Sales, Keterangan (LUNAS / TITIP), Bagian (Piutang Tempo / Cash Dropping), serta nominal Tagihan dan uang diterima (Minyak / Rupa-rupa, cash / TF). Total harian ikut menyesuaikan.</p>' +
         '<div class="kor-ro"><div><span>Tanggal laporan</span>' + esc(x.tgl) + '</div><div><span>Section</span>' + (x.section === 'PIUTANG' ? 'Piutang' : 'Dropping') + '</div><div><span>Tgl faktur</span>' + esc(x.tglFaktur || '—') + '</div>' +
         '</div>' +
         '<div class="kor-grid">' +
@@ -4707,16 +4724,16 @@ function toggleMenu(e) {
           '<div><label for="kToko">Nama toko</label><input class="kor-in" id="kToko" value="' + esc(x.toko) + '"></div>' +
           '<div><label for="kAlamat">Alamat</label><input class="kor-in" id="kAlamat" value="' + esc(x.alamat) + '"></div>' +
           '<div><label for="kSales">Sales</label><input class="kor-in" id="kSales" value="' + esc(x.sales) + '"></div>' +
-          '<div><label for="kKet">Keterangan (Ket) — boleh diketik bebas</label><input class="kor-in" id="kKet" value="' + esc(x.ket || '') + '" placeholder="LUNAS / TITIP / mis. LUNAS (ada retur 280000)" autocomplete="off">' +
+          '<div><label for="kKet">Keterangan (Ket)</label><input class="kor-in" id="kKet" value="' + esc(x.ket || '') + '" placeholder="LUNAS / TITIP / mis. LUNAS (ada retur 280000)" autocomplete="off">' +
             '<div class="kor-ketq" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px"><button type="button" class="btn btn-ghost btn-sm" onclick="korKetSet(\'LUNAS\')">LUNAS</button><button type="button" class="btn btn-ghost btn-sm" onclick="korKetSet(\'TITIP\')">TITIP</button><button type="button" class="btn btn-ghost btn-sm" onclick="korKetSet(\'\')">(kosong)</button><button type="button" class="btn btn-ghost btn-sm" onclick="korKetSet(\'LUNAS ()\',true)" title="Untuk selisih nominal yang sudah dijelaskan, mis. retur">LUNAS ( … )</button></div></div>' +
           '<div><label for="kSection">Bagian (Section)</label><select class="kor-in" id="kSection" onchange="korSecChange()">' + KOR_SEC.map(o => '<option value="' + o[0] + '"' + (o[0] === x.section ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></div>' +
           '<div id="kSecHint" style="grid-column:1/-1;display:none;font-size:0.76rem;color:var(--muted);margin-top:-4px"></div>' +
         '</div>' +
         '<div class="kor-grid">' +
           KOR_AMTL.map(a => '<div><label for="kA_' + a[0] + '">' + a[1] + (a[0] === 'tagihan' ? '' : ' (diterima)') + '</label><input class="kor-in" id="kA_' + a[0] + '" type="number" min="0" step="any" inputmode="decimal" style="text-align:right" value="' + (+x[a[0]] || 0) + '"></div>').join('') +
+          '<button type="button" class="btn btn-ghost kor-tukar" style="border:1px solid var(--border)" onclick="korTukar()">⇄ Tukar Minyak ↔ Rupa-rupa</button>' +
         '</div>' +
-        '<button type="button" class="btn btn-ghost" style="width:100%;margin:8px 0 10px;font-weight:700;border:1px solid var(--border,#cbd5e1)" onclick="korTukar()">⇄ Tukar Minyak ↔ Rupa-rupa</button>' +
-        '<div class="kor-note"><label for="kNote">Catatan perubahan (wajib) — mis. "Salah ketik nomor, seharusnya milik Toko Rejo, dicek nota asli"</label><textarea class="kor-in" id="kNote" rows="2"></textarea></div>' +
+        '<div class="kor-note"><label for="kNote">Catatan perubahan (wajib) — mis. "Salah ketik nomor, seharusnya milik Toko Rejo, dicek nota asli"</label><textarea class="kor-in" id="kNote" rows="1"></textarea></div>' +
         histHtml +
         '<div class="modal-actions kor-modal-actions">' +
           '<button class="btn btn-ghost" onclick="closeKoreksi()">Batal</button>' +
