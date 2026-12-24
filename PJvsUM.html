@@ -289,7 +289,7 @@
   #chkView { display:none; flex:1 1 auto; min-height:0; overflow:auto; background:var(--bg); padding:.9rem 1rem 2rem; }
   body.inchk #chkView { display:block; }
   body.inchk .sum, body.inchk .bar, body.inchk .wrap, body.inchk .pg { display:none; }
-  .cv { max-width:1240px; margin:0 auto; }
+  .cv { width:100%; }
   .cv-top { display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex-wrap:wrap; margin-bottom:.7rem; }
   .cv-top h2 { font-size:1.05rem; }
   .cv-verdict { display:flex; gap:.8rem; align-items:flex-start; padding:.9rem 1.1rem; border-radius:10px; border:1px solid; margin-bottom:.9rem; --vc:#2e7d32; border-color:var(--vc); background:color-mix(in srgb, var(--vc) 12%, var(--card)); }
@@ -1686,11 +1686,14 @@ function openPiutang(kind) {
 /* ===================== CEK KELENGKAPAN DATA =====================
    Menunjukkan dari mana angka berasal dan apa yang TIDAK ikut terhitung (penjualan: bukan Cash/Tempo, batal, retur, total 0, dsb;
    uang masuk: pembayaran yang tidak punya faktur pasangan). Hanya membaca data, tidak mengubah perhitungan apa pun. */
+/* Cek Kelengkapan hanya menghitung data sejak aplikasi dipakai dengan benar. Ganti tanggal ini bila perlu. */
+const CEK_MULAI = '2026-05-01', CEK_MULAI_TXT = '1 Mei 2026';
 function dataCheck() {
-  const d = { nRows: allData.length, files: pjFileInfo.slice() };
+  const rows = allData.filter(r => { const tk = dateKey(r.Tanggal); return !tk || tk >= CEK_MULAI; });
+  const d = { nRows: rows.length, nAll: allData.length, files: pjFileInfo.slice() };
   const byK = new Map(), noFk = { n: 0, sum: 0, ct: 0, ctOk: 0 };
   let noDate = 0, pairRows = 0, maxTk = '';
-  allData.forEach(r => {
+  rows.forEach(r => {
     if (r._pair) pairRows++;
     const tk = dateKey(r.Tanggal); if (!tk) noDate++; else if (tk > maxTk) maxTk = tk;
     const k = fkey(r);
@@ -1708,12 +1711,15 @@ function dataCheck() {
     if ((c === 'cash' || c === 'tempo') && o.x) sebagian++;
   });
   d.cat = cat; d.lainNama = lainNama; d.sebagian = sebagian; d.noFk = noFk; d.noDate = noDate; d.pairRows = pairRows; d.maxTk = maxTk; d.nFaktur = byK.size;
-  d.usedCash = buildFakturRows('CASH', allData.filter(isCash), false).length;
-  d.usedTempo = buildFakturRows('TEMPO', allData.filter(isTempo), false).length;
+  d.usedCash = buildFakturRows('CASH', rows.filter(isCash), false).length;
+  d.usedTempo = buildFakturRows('TEMPO', rows.filter(isTempo), false).length;
   d.expect = cat.cash[0] + cat.tempo[0] + 2 * cat.campur[0] + noFk.ctOk;
   d.um = null;
   if (cekUM) {
     const cx = getCrosscheckSnapshot(), g = { tempo: [0, 0], cash: [0, 0], none: [0, 0] };
+    /* semua pembayaran sejak batas dihitung, termasuk untuk faktur (tempo) yang dijual sebelumnya */
+    cx.ent = cx.ent.filter(x => x.tgl >= CEK_MULAI);
+    cx.raw = cx.raw.filter(x => x.tgl >= CEK_MULAI);
     cx.ent.forEach(x => { const t = g[x.st] || g.none; t[0]++; t[1] += x.bayar; });
     const sec = { P: [0, 0], D: [0, 0] };
     cx.raw.forEach(x => { const t = sec[x.sec]; t[0]++; t[1] += x.bayar; });
@@ -1757,7 +1763,7 @@ function renderCheck() {
   // --- kesimpulan ---
   const vt = { ok: ['✓', 'Semua data penjualan sudah masuk ke PJvsUM'], warn: ['⚠', 'Ada ' + iss.length + ' hal yang perlu dicek'], bad: ['✕', 'Ada faktur yang tidak tampil di PJvsUM'] }[lvl];
   h += '<div class="cv-verdict ' + lvl + '"><div class="ic">' + vt[0] + '</div><div><h3>' + vt[1] + '</h3>';
-  h += '<p>' + N(d.nRows) + ' baris dari ' + N(files.length) + ' file Excel = <b>' + N(d.nFaktur) + ' faktur unik</b> (faktur terakhir tanggal ' + maxTk + '). ' +
+  h += '<p><b>Penjualan dan pembayaran dihitung mulai ' + CEK_MULAI_TXT + '</b> (pembayaran untuk faktur tempo sebelumnya tetap ikut). ' + N(d.nRows) + ' baris dari ' + N(files.length) + ' file Excel = <b>' + N(d.nFaktur) + ' faktur unik</b> (faktur terakhir tanggal ' + maxTk + '). ' +
        '<b>' + N(tot) + ' faktur</b> tampil di PJvsUM' + (tidakIkut ? ', ' + N(tidakIkut) + ' faktur sengaja tidak ikut (alasan di bawah).' : '.') +
        (tot === d.expect ? ' Hitungan dari data mentah <b>cocok</b>.' : '') + '</p>';
   if (iss.length) h += '<ul>' + iss.map(x => '<li>' + x.t + '</li>').join('') + '</ul>';
@@ -1809,7 +1815,7 @@ function renderCheck() {
     const p = f.full ? Math.round(100 * f.n / f.full) : 100, un = f.full > f.n;
     h += '<tr><td>' + pe(f.name) + '</td><td class="r">' + N(f.n) + '</td><td><div class="cv-prog"><i style="width:' + p + '%"></i></div><div class="m">' + (un ? N(f.n) + ' dari ' + N(f.full) + ' baris' : 'semua baris dipakai') + '</div></td><td>' + (un ? '<span class="cv-pill info">Ada baris dilewati</span>' : '<span class="cv-pill">Lengkap</span>') + '</td></tr>';
   });
-  h += '<tr class="tot"><td>Total</td><td class="r">' + N(d.nRows) + '</td><td></td><td></td></tr></tbody></table></div>';
+  h += '<tr class="tot"><td>Total</td><td class="r">' + N(d.nAll) + '</td><td></td><td></td></tr></tbody></table></div>';
   if (fUnused.length) h += '<div class="cv-note" style="margin-top:.6rem">ⓘ ' + N(fUnused.length) + ' file punya baris yang tidak dipakai (' + fUnused.map(f => pe(f.name) + ' ' + N(f.full - f.n) + ' baris').join(', ') + '). Ini <b>normal</b> bila file tersebut memuat ulang faktur yang sudah ada di file sebelumnya (mis. file Desember yang saling tumpang tindih). Periksa hanya bila ada file / bulan yang sengaja dimatikan di PJ.html.</div>';
   h += '</div>';
 
@@ -1933,13 +1939,13 @@ async function exportCheckXlsx() {
     chk('Semua baris punya No. Faktur', d.noFk.n ? 'PERLU DICEK' : 'OK', d.noFk.n + ' baris', d.noFk.n ? 'Nominal Rp ' + Math.round(d.noFk.sum).toLocaleString('id-ID') + '; ' + d.noFk.ct + ' baris Cash/Tempo tetap tampil.' : '');
     chk('Semua tanggal faktur terbaca', d.noDate ? 'PERLU DICEK' : 'OK', d.noDate + ' baris', d.noDate ? 'Hanya tampil bila filter bulan = Semua Bulan.' : '');
     chk('Tidak ada faktur campur Cash & Tempo', d.cat.campur[0] ? 'PERLU DICEK' : 'OK', d.cat.campur[0] + ' faktur', d.cat.campur[0] ? 'Muncul di dua daftar, kemungkinan terhitung dobel di mode "Semua".' : '');
-    const minM = allData.reduce((m, r) => { const k = monthKey(r.Tanggal); return k && (!m || k < m) ? k : m; }, '');
+    const minM = allData.reduce((m, r) => { const k = monthKey(r.Tanggal); return k && k >= CEK_MULAI.slice(0, 7) && (!m || k < m) ? k : m; }, '');
     const maxM = d.maxTk ? d.maxTk.slice(0, 7) : '';
     chk('Periode data penjualan', 'INFO', (minM ? bl(minM) : '-') + ' s/d ' + (maxM ? bl(maxM) : '-'), 'Faktur UM yang berbulan di luar periode ini wajar tidak ketemu.');
     const bf = d.files.filter(f => f.full > f.n);
     chk('File penjualan yang barisnya dilewati', bf.length ? 'INFO' : 'OK', bf.length + ' file', bf.length ? bf.map(f => f.name + ' (' + (f.full - f.n) + ' baris)').join('; ') + '. Normal bila file saling tumpang tindih; periksa bila ada file / bulan yang sengaja dimatikan di PJ.html.' : '');
     const sumFile = d.files.reduce((a, f) => a + f.n, 0);
-    chk('Baris dibaca = jumlah baris dipakai semua file', sumFile === d.nRows ? 'OK' : 'INFO', 'Dibaca ' + d.nRows + ' / file ' + sumFile, sumFile === d.nRows ? '' : 'Selisih ' + (d.nRows - sumFile) + ' baris, kemungkinan dari koreksi manual di PJ (belum dipastikan).');
+    chk('Baris dibaca = jumlah baris dipakai semua file', sumFile === d.nAll ? 'OK' : 'INFO', 'Dibaca ' + d.nAll + ' / file ' + sumFile, sumFile === d.nAll ? '' : 'Selisih ' + (d.nAll - sumFile) + ' baris, kemungkinan dari koreksi manual di PJ (belum dipastikan).');
     if (u) {
       chk('Faktur UM: ketemu + tidak ketemu = faktur di data UM', u.fakOk + u.fakNone === u.fakUM ? 'OK' : 'PERLU DICEK', u.fakOk + ' + ' + u.fakNone + ' / ' + u.fakUM, u.fakOk + u.fakNone === u.fakUM ? '' : 'Selisih ' + (u.fakUM - u.fakOk - u.fakNone) + ' faktur.');
       const dif = Math.abs(u.rawSum - u.entSum);
@@ -1965,7 +1971,7 @@ async function exportCheckXlsx() {
     const sec = (t) => { const r = ws1.addRow([t, 'Jumlah', 'Nominal (Rp)', 'Keterangan']); head(ws1, r.number); };
     const row = (a, b, c, e) => { const r = ws1.addRow([a, b, c === undefined ? '' : c, e || '']); r.getCell(2).numFmt = '#,##0'; r.getCell(3).numFmt = '#,##0'; r.getCell(2).alignment = { horizontal: 'right' }; return r; };
     sec('A. DATA PENJUALAN (dari PJ)');
-    row('Baris dibaca dari ' + d.files.length + ' file', d.nRows);
+    row('Baris sejak ' + CEK_MULAI_TXT + ' (' + d.files.length + ' file)', d.nRows);
     row('Faktur unik di data penjualan', d.nFaktur);
     row('  Faktur Cash', d.cat.cash[0], Math.round(d.cat.cash[1]), 'Tampil di PJvsUM');
     row('  Faktur Tempo', d.cat.tempo[0], Math.round(d.cat.tempo[1]), 'Tampil di PJvsUM');
@@ -2021,7 +2027,7 @@ async function exportCheckXlsx() {
     ws5.columns = [{ width: 22 }, { width: 12 }, { width: 34 }, { width: 16 }];
     ws5.addRow(['No. Faktur', 'Tanggal', 'Customer', 'Total (Rp)']); head(ws5, 1);
     const seen = new Set();
-    allData.forEach(r => { const k = fkey(r); if (!k || seen.has(k) || !batalMap[k]) return; seen.add(k); const rr = ws5.addRow([r['No. Faktur'] || k, cekFmtIso(dateKey(r.Tanggal)), r.Customer || '', Math.round(invTotals.get(k) || 0)]); rr.getCell(4).numFmt = '#,##0'; });
+    allData.forEach(r => { const k = fkey(r); if (!k || seen.has(k) || !batalMap[k] || (dateKey(r.Tanggal) && dateKey(r.Tanggal) < CEK_MULAI)) return; seen.add(k); const rr = ws5.addRow([r['No. Faktur'] || k, cekFmtIso(dateKey(r.Tanggal)), r.Customer || '', Math.round(invTotals.get(k) || 0)]); rr.getCell(4).numFmt = '#,##0'; });
     ws5.views = [{ state: 'frozen', ySplit: 1 }];
 
     const buf = await wb.xlsx.writeBuffer();
