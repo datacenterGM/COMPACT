@@ -348,6 +348,10 @@
   .wrap tbody td:not(.gap) { padding:.16rem .4rem; }
   .wrap tfoot td { font-size:.69rem; }
   .wrap .ptag { font-size:.56rem; }
+  /* filter status: lebih lebar & tebal */
+  .bar select#fStat { font-weight:700; width:21rem; max-width:21rem; flex:0 0 auto; }
+  #fStat option { font-weight:400; }
+  @media (max-width:768px) { .bar select#fStat { width:100%; max-width:100%; } }
 </style>
 <script>
   (function () {
