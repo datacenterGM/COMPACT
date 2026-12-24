@@ -584,6 +584,11 @@
     .kor-box .kor-hist summary { cursor: pointer; margin-bottom: 4px; }
     @media (max-width: 600px) { .kor-box .kor-grid { grid-template-columns: 1fr 1fr; } }
 
+    #lvDays { display: flex; flex-wrap: wrap; gap: 4px; flex-basis: 100%; order: 1; }
+    #lvDays button { position: relative; min-width: 38px; padding: 3px 6px; line-height: 1.15; font-weight: 700; }
+    #lvDays small { display: block; font-size: 0.6rem; font-weight: 400; opacity: .75; }
+    #lvDays i { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #dc2626; }
+
     .progress-bar {
       height: 6px; background: var(--card2); border-radius: 3px;
       overflow: hidden; margin-top: 10px; display: none;
@@ -1102,9 +1107,10 @@
         <select id="lvMonth" onchange="lvMonthChange()"></select>
         <span id="lvDateCtl" style="display:contents">
         <button type="button" class="btn btn-ghost btn-sm" onclick="lvStep(-1)">◀</button>
-        <select id="lvDate" onchange="lvRender(true)"></select>
+        <select id="lvDate" hidden></select>
         <button type="button" class="btn btn-ghost btn-sm" onclick="lvStep(1)">▶</button>
         <label style="font-size:.8rem;color:var(--muted)"><input type="checkbox" id="lvOnlyAnom" onchange="lvRender(true)"> Hanya hari ber-anomali</label>
+        <div id="lvDays"></div>
         </span>
         <span id="lvInfo" style="color:var(--muted);font-size:.78rem"></span>
       </div></div>
@@ -5498,6 +5504,17 @@ function toggleMenu(e) {
       sel.value = keys.includes(prev) ? prev : (keys[keys.length - 1] || '');
     }
     function lvMonthChange() { document.getElementById('lvDate').dataset.reset = '1'; lvRender(); }
+    // Deretan tombol tanggal: sekali klik langsung pindah; titik merah = ada anomali
+    function lvDays(key, days, an) {
+      const ds = document.getElementById('lvDate');
+      const btn = (val, teks, judul, bad) => `<button type="button" class="filter-btn${ds.value === val ? ' active' : ''}" data-val="${esc(val)}" title="${esc(judul)}" aria-pressed="${ds.value === val}">${teks}${bad ? '<i></i>' : ''}</button>`;
+      const box = document.getElementById('lvDays');
+      box.innerHTML = days.map(d => {
+        const label = lvDayInfo(key, d).label, m = label.match(/^(\S+)\s+(\d+)/), n = an.get(d).list.length;
+        return btn(d.tgl, m ? `<small>${esc(m[1].slice(0, 3))}</small>${+m[2]}` : esc(label), label + (n ? ' — ' + n + ' catatan' : ''), n);
+      }).join('') + btn('all', 'Semua', 'Semua tanggal', 0);
+      box.onclick = e => { const b = e.target.closest('button'); if (b) { ds.value = b.dataset.val; lvRender(true); } };
+    }
     function lvStep(n) {
       const s = document.getElementById('lvDate'), i = s.selectedIndex + n;
       if (i >= 1 && i < s.options.length) { s.selectedIndex = i; lvRender(true); }
@@ -5525,6 +5542,7 @@ function toggleMenu(e) {
       if (cur !== 'all' && !pilihan.some(d => d.tgl === cur)) cur = pilihan.length ? pilihan[pilihan.length - 1].tgl : 'all';
       ds.innerHTML = '<option value="all">Semua Tanggal</option>' + pilihan.map(d => `<option value="${esc(d.tgl)}">${esc(lvDayInfo(key, d).label)}</option>`).join('');
       ds.value = cur;
+      lvDays(key, pilihan, an);
       show = cur === 'all' ? days : days.filter(d => d.tgl === cur);
       if (ds.value === 'all' && document.getElementById('lvOnlyAnom').checked) show = show.filter(d => an.get(d).list.length);
       out.innerHTML = show.length ? show.map(d => lvSheet(key, d, an.get(d))).join('') : '<div class="empty">Tidak ada hari yang cocok dengan filter.</div>';
