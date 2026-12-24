@@ -2516,7 +2516,10 @@ window.getPiutangSnapshot = function () {
   out.rows = list.map(e => ({
     k: e.k, tgl: e.Tanggal, tk: e.tk, no: e.no, cust: e.cust, sales: e.sales, alamat: e.alamat, kd: e.kd,
     mny: !!e.mny, oth: !!e.oth, tot: e.tot, paid: e.paid || 0, sisa: e.sisa || 0, flag: e.flag || '', ket: e.ket || '', detail: e.detail || '',
-    pays: (e.pays || []).map(x => ({ tgl: x.tgl, bayar: x.bayar }))
+    pays: (e.pays || []).map(x => ({ tgl: x.tgl, bayar: x.bayar })),
+    /* penanda hal janggal untuk filter "Perlu dicek" di tab Piutang */
+    noBeda: isNoBeda(e), idn: !!(e.idn && e.idn.any), dobel: !!e.dobel, tokoBeda: !!e.tokoBeda, stale: !!e.stale,
+    sisaAsli: e.flag === 'ok' ? (e.sisaAsli || 0) : 0, ketUM: e.ketUM || ''
   }));
   return out;
 };
