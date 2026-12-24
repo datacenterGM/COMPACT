@@ -1453,7 +1453,17 @@ function openDetail(e) {
     um.map(r => baris('Bayar ' + pe(r.tgl), '− ' + R(r.bayar))).join('') +
     baris(lebih ? 'Kelebihan' : 'Sisa', R(Math.abs(diff)), 'border-top:1px solid currentColor;margin-top:4px;font-weight:700') +
     '</div>' +
-    (kurang && tulisLunas ? '<div style="flex:1 1 240px;font-size:14px;font-weight:700;line-height:2">Di UM tertulis LUNAS,<br>perhitungan aplikasi <i>Belum Lunas</i>. <span style="white-space:nowrap;margin-left:12px">Cek Ulang</span></div>' : '') +
+    (() => {
+      /* label perbedaan di samping rincian */
+      const L = [];
+      if (um.some(r => r.noBeda || r.mv)) L.push('Beda No Faktur');
+      if (um.some(r => r.beda) || e.tokoBeda) L.push('Beda Toko');
+      if (um.some(r => cekSalesBeda(e.sales, r.sales))) L.push('Beda Sales');
+      if (um.some(r => cekAlamatBeda(e.alamat, r.alamat))) L.push('Beda Alamat');
+      const lunas = kurang && tulisLunas ? '<div style="font-size:14px;font-weight:700;line-height:2">Di UM tertulis LUNAS,<br>perhitungan aplikasi <i>Belum Lunas</i>. <span style="white-space:nowrap;margin-left:12px">Cek Ulang</span></div>' : '';
+      if (!L.length && !lunas) return '';
+      return '<div style="flex:1 1 240px">' + L.map(t => '<div style="font-size:15px;font-weight:700;line-height:2;color:#ea580c">' + t + '</div>').join('') + lunas + '</div>';
+    })() +
     '</div>';
 
   let rvInfo = '';
