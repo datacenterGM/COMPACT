@@ -386,7 +386,7 @@
     <option value="CICIL">Titip / 2× titip (Tempo)</option>
     <option value="PIUTANG">Semua piutang (Belum ada uang masuk + Titip + Kurang bayar)</option>
     <option value="DICEKOK">Sudah dicek &amp; lunas</option>
-    <option value="DICEKSELISIH">Sudah dicek, tapi masih selisih</option>
+    <option value="DICEKSELISIH">Sudah dicek &amp; dinyatakan lunas, masih ada selisih</option>
     <option value="TOKOBEDA">Pembayaran dari toko beda (Tempo)</option>
     <option value="SELISIH">Ada selisih (belum dicek &amp; belum dijelaskan, tanpa titip)</option>
   </select>
@@ -2435,7 +2435,7 @@ function buildUMWorkbook(ExcelJS, c) {
       if (sales) fl.push('Sales ' + sales);
       if ($('fStat').value !== 'ALL') fl.push($('fStat').selectedOptions[0].text);
       if (q) fl.push('Cari "' + q + '"');
-      const STAT_LBL = { ADA: 'ADA DI UANG MASUK', BELUM: 'BELUM ADA DI UANG MASUK', CEK: 'PERLU DI CEK', CICIL: 'TITIP / 2× TITIP', NOMORUM: 'NOMOR UM SALAH KETIK', PIUTANG: 'SEMUA PIUTANG', DICEKOK: 'SUDAH DICEK & LUNAS', DICEKSELISIH: 'SUDAH DICEK, TAPI MASIH SELISIH', SELISIH: 'ADA SELISIH' };
+      const STAT_LBL = { ADA: 'ADA DI UANG MASUK', BELUM: 'BELUM ADA DI UANG MASUK', CEK: 'PERLU DI CEK', CICIL: 'TITIP / 2× TITIP', NOMORUM: 'NOMOR UM SALAH KETIK', PIUTANG: 'SEMUA PIUTANG', DICEKOK: 'SUDAH DICEK & LUNAS', DICEKSELISIH: 'SUDAH DICEK & DINYATAKAN LUNAS, MASIH ADA SELISIH', SELISIH: 'ADA SELISIH' };
       const wb = buildUMWorkbook(window.ExcelJS, {
         name, list, isTmp: $('fPay').value === 'TEMPO', byPay: curBy, periode, statLabel: STAT_LBL[$('fStat').value] || '',
         filter: fl.length ? fl.join(', ') : 'Semua data', printed: new Date().toLocaleString('id-ID')
