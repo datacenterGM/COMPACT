@@ -63,6 +63,7 @@ html[data-theme=dark] #detail{background:#1e293b;color:#f1f5f9}
 #detail[open]{min-height:60vh;max-height:90vh;min-width:min(520px,94vw)}
 #isiDTH td.belum{color:#dc2626;font-weight:600}
 html[data-theme=dark] #isiDTH td.belum{color:#f87171}
+#metaDTH,#metaPJ{flex-basis:100%}
 </style></head><body>
 <div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">PJ-DTH</button></div>
 <div id="subDTH">
@@ -428,7 +429,10 @@ function cariPJ() {
   hasilPJ = kiri.map(([k, f]) => ({Tanggal: f.r.Tanggal, 'No Faktur': f.r['No. Faktur'], 'Di DTH': diDTH.has(k) ? [...diDTH.get(k)].join(', ') : 'BELUM',
     'Rp Faktur': f.total, Customer: f.r.Customer, Alamat: f.r.Alamat, Sales: f.r.Sales, Pembayaran: f.r.Pembayaran,
     UM: statusUM(k, f.total)?.teks || '', 'Tgl UM': statusUM(k, f.total)?.tgl || ''}));
-  el('metaDTH').textContent = `${kanan.length} catatan`;
+  // satu baris = satu faktur: dengan atau tanpa catatan DTH
+  const ada = kiri.filter(([k]) => perFaktur.has(k)).length + [...perFaktur.keys()].filter(k => !terkait.has(k)).length;
+  const kosongDTH = kiri.filter(([k]) => !perFaktur.has(k)).length;
+  el('metaDTH').textContent = `Total Faktur DTH = ${ada + kosongDTH} · Ada Data = ${ada} · Belum Ada Data = ${kosongDTH}`;
   sejajar();
 }
 
