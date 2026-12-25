@@ -35,6 +35,7 @@ html[data-theme=dark] #kalender{background:#1e293b;border-color:#475569}
 .dua{display:grid;grid-template-columns:3fr 2fr;gap:10px;align-items:start}
 .dua section{min-width:0}
 .dua .bar{align-items:center}
+.dua .bar>b{line-height:28px}
 @media(max-width:900px){.dua{grid-template-columns:1fr}}
 .produk{cursor:pointer}
 .label{display:inline-block;padding:1px 9px;border-radius:5px;font-size:11px;font-weight:700;border:1px solid}
@@ -53,24 +54,23 @@ html[data-theme=dark] #detail{background:#1e293b;color:#f1f5f9}
 .dua th,.dua td{padding:4px 5px}
 #isiPJ td:nth-child(6),#isiPJ td:nth-child(7),#isiDTH td:nth-child(3){white-space:normal;overflow-wrap:anywhere}
 @media(max-width:1200px){.dua{grid-template-columns:minmax(0,1fr)}}
-.um{cursor:pointer;white-space:nowrap}
+#isiUM tr[data-k]{cursor:pointer}
 .label.LUNAS{background:#e0f2fe;color:#0369a1;border-color:#7dd3fc}
 .label.LAIN{background:#fef3c7;color:#92400e;border-color:#fcd34d}
 #detail{overflow:auto}
-@media(min-width:1201px){.dua{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}}
+@media(min-width:1201px){.dua{grid-template-columns:minmax(0,10fr) minmax(0,6fr) minmax(0,5fr)}}
 .dua th,.dua td{vertical-align:middle}
 .dua .wrap{overflow-y:hidden}
 #detail[open]{min-height:60vh;max-height:90vh;min-width:min(520px,94vw)}
-#isiDTH td.belum{color:#dc2626;font-weight:600}
-html[data-theme=dark] #isiDTH td.belum{color:#f87171}
+#isiDTH td.belum,#isiUM td.belum{color:#dc2626;font-weight:600}
+html[data-theme=dark] :is(#isiDTH,#isiUM) td.belum{color:#f87171}
 #isiDTH tr[data-k]{cursor:pointer}
 #detail .geser{overflow-x:auto}
 #detail p{margin:6px 0;max-width:640px}
 #isiPJ .anom{cursor:pointer;text-decoration:underline}
 .anom{display:block;color:#dc2626;font-weight:600;font-size:11px;max-width:190px;white-space:normal}
 html[data-theme=dark] .anom{color:#f87171}
-#metaDTH,#metaPJ{flex-basis:100%}
-#subPJ .dua section:first-child th:last-child,#subPJ .dua section:first-child td:last-child{width:1%;white-space:nowrap}
+#metaDTH,#metaPJ,#metaUM{flex-basis:100%}
 </style></head><body>
 <div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">PJ-DTH</button></div>
 <div id="subDTH">
@@ -93,9 +93,11 @@ html[data-theme=dark] .anom{color:#f87171}
 <div class="bar"><span id="kotakQ"><input id="q" placeholder="Ketik No Faktur / Customer / Alamat"><button id="hapusQ" title="Hapus pencarian" aria-label="Hapus pencarian">✕</button></span></div>
 <div class="dua">
 <section><div class="kepalaPanel"><div class="bar"><b>DATA PENJUALAN</b><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="salesPJ"></select><select id="blnPJ"></select><select id="status"><option value="">Semua Status DTH</option><option value="belum">Belum ada di DTH</option><option value="sudah">Sudah ada di DTH</option><option value="cek">Belum di DTH &amp; belum lunas</option><option value="anomali">Anomali Data</option></select><button id="unduh">Excel</button><span id="metaPJ"></span></div></div>
-<div class="wrap"><table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Bayar</th><th>Produk</th><th>Rp Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th><th>UM</th></tr></thead><tbody id="isiPJ"></tbody></table></div></section>
+<div class="wrap"><table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Bayar</th><th>Produk</th><th>Rp Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th></tr></thead><tbody id="isiPJ"></tbody></table></div></section>
 <section><div class="kepalaPanel"><div class="bar"><b>DTH</b><select id="blnDTH"></select><span id="metaDTH"></span></div></div>
 <div class="wrap"><table><thead><tr><th>Tgl DTH</th><th>No. Faktur</th><th>Outlet</th><th>Salesman</th><th>Tagihan</th></tr></thead><tbody id="isiDTH"></tbody></table></div></section>
+<section><div class="kepalaPanel"><div class="bar"><b>DATA UM</b><span id="metaUM"></span></div></div>
+<div class="wrap"><table><thead><tr><th>Tgl UM</th><th>Ket</th><th>Cash</th><th>TF</th></tr></thead><tbody id="isiUM"></tbody></table></div></section>
 </div>
 </div>
 <script>
@@ -450,11 +452,11 @@ function cariPJ() {
     (!bd || bulanDari(r.tanggal_dropping) === bd))
     .sort((a, b) => urut(b.tanggal_dropping).localeCompare(urut(a.tanggal_dropping)));
 
-  const kosong = (n, t) => `<tr><td colspan="${n}">${q.length > 1 || (!q && (sales || bp || status || (n !== 9 && bd))) ? t : 'Ketik minimal 2 huruf/angka, atau pilih sales / bulan'}</td></tr>`;
+  const kosong = (n, t) => `<tr><td colspan="${n}">${q.length > 1 || (!q && (sales || bp || status || (n !== 8 && bd))) ? t : 'Ketik minimal 2 huruf/angka, atau pilih sales / bulan'}</td></tr>`;
   el('isiPJ').innerHTML = kiri.map(([k, f]) => '<tr>' + sel([f.r.Tanggal]) + `<td>${esc(f.r['No. Faktur'])}${anomali.has(k) ? `<span class="anom" data-k="${esc(k)}" title="Klik untuk periksa data DTH">${esc(anomali.get(k).join(' · '))}</span>` : ''}</td>` +
     `<td>${labelBayar(f.r.Pembayaran)}</td>` +
     `<td class="produk" data-i="${pj.indexOf(f.r)}" title="Klik untuk lihat detail produk">${label(f.items)}</td>` +
-    sel([rp(f.total), f.r.Customer, f.r.Alamat, f.r.Sales]) + selUM(k, f.total) + '</tr>').join('') || kosong(9, pj.length ? 'Tidak ada data penjualan' : 'Data penjualan belum ada di browser ini');
+    sel([rp(f.total), f.r.Customer, f.r.Alamat, f.r.Sales]) + '</tr>').join('') || kosong(8, pj.length ? 'Tidak ada data penjualan' : 'Data penjualan belum ada di browser ini');
   const perFaktur = new Map();
   kanan.forEach(r => { const k = String(r.no_faktur).trim().toUpperCase(); (perFaktur.get(k) || perFaktur.set(k, []).get(k)).push(r); });
   const barisDTH = list => { // beberapa tanggal ditumpuk dalam satu baris
@@ -466,6 +468,10 @@ function cariPJ() {
   // catatan DTH yang cocok dicari tetapi tidak ada di daftar penjualan
   htmlDTH += [...perFaktur].filter(([k]) => !terkait.has(k)).map(([, list]) => barisDTH(list)).join('');
   el('isiDTH').innerHTML = htmlDTH || kosong(5, 'Belum Ditemukan catatan di DTH');
+  // DATA UM: satu baris per faktur, urutannya sama dengan penjualan; beberapa pembayaran ditumpuk
+  el('isiUM').innerHTML = kiri.map(([k, f]) => barisUM(k, f.total)).join('') || '<tr><td colspan="4">-</td></tr>';
+  const adaUM = kiri.filter(([k]) => um.has(k)).length;
+  el('metaUM').textContent = `Ada Data = ${adaUM} · Belum Ada Data = ${kiri.length - adaUM}`;
   const belum = kiri.filter(([k]) => !diDTH.has(k));
   const jumlah = list => rp(list.reduce((s, [, f]) => s + f.total, 0));
   const belumLunas = belum.filter(([k, f]) => !statusUM(k, f.total)?.lunas);
@@ -483,22 +489,27 @@ function cariPJ() {
   sejajar();
 }
 
-// Samakan tinggi judul dan tiap baris kedua tabel
+// Samakan tinggi judul dan tiap baris ketiga tabel
 function sejajar() {
   const bar = [...document.querySelectorAll('.dua .kepalaPanel')];
-  const kiri = document.querySelectorAll('.dua section:first-child tr'), kanan = document.querySelectorAll('.dua section:last-child tr');
-  [...bar, ...kiri, ...kanan].forEach(x => x.style.height = '');
+  const tabel = [...document.querySelectorAll('.dua table')].map(t => [...t.rows]);
+  const semua = [...bar, ...tabel.flat()];
+  semua.forEach(x => x.style.height = '');
   if (el('subPJ').hidden || !matchMedia('(min-width:1201px)').matches) return;
   // ukur semua dulu, baru ubah, supaya browser tidak menghitung ulang tata letak per baris
-  const tinggi = list => Math.max(...list.map(x => x.getBoundingClientRect().height));
-  const pasangan = [bar, ...[...kiri].map((tr, i) => kanan[i] ? [tr, kanan[i]] : [tr])];
-  const ukuran = pasangan.map(tinggi);
+  const baris = Array.from({length: Math.max(...tabel.map(t => t.length))}, (_, i) => tabel.map(t => t[i]).filter(Boolean));
+  const pasangan = [bar, ...baris];
+  const ukuran = pasangan.map(list => Math.max(...list.map(x => x.getBoundingClientRect().height)));
   pasangan.forEach((list, i) => list.forEach(x => x.style.height = ukuran[i] + 'px'));
 }
 addEventListener('resize', sejajar);
-function selUM(k, total) {
-  const u = statusUM(k, total);
-  return u ? `<td class="um" data-k="${esc(k)}" title="Klik untuk lihat data UM"><span class="label ${u.lunas ? 'LUNAS' : 'LAIN'}">${esc(u.teks)}</span></td>` : '<td></td>';
+function barisUM(k, total) {
+  const list = um.get(k);
+  if (!list) return '<tr><td colspan="4" class="belum">Belum ada data UM</td></tr>';
+  const lunas = statusUM(k, total).lunas;
+  const kol = f => list.map(f).join('<br>');
+  const ket = (r, i) => lunas && i === list.length - 1 ? '<span class="label LUNAS">LUNAS</span>' : esc(r.ket || 'BAYAR');
+  return `<tr data-k="${esc(k)}" title="Klik untuk lihat data UM"><td>${kol(r => esc(r.tgl))}</td><td>${kol(ket)}</td><td>${kol(r => r.cash.toLocaleString('id-ID'))}</td><td>${kol(r => r.tf.toLocaleString('id-ID'))}</td></tr>`;
 }
 
 function labelBayar(v) {
@@ -514,7 +525,16 @@ function label(items) {
 el('isiPJ').onclick = e => {
   const merah = e.target.closest('.anom');
   if (merah) return periksa(merah.dataset.k);
-  const selUm = e.target.closest('.um');
+  const td = e.target.closest('.produk');
+  if (!td) return;
+  const awal = pj[td.dataset.i], items = noF(awal) ? pj.filter(r => noF(r) === noF(awal)) : [awal];
+  el('detail').innerHTML = `<form method="dialog"><b>${esc(awal['No. Faktur'])} — ${esc(awal.Customer)}</b>
+    <table>${items.map(r => `<tr><td>${esc(r.Produk)}</td><td>${esc(r.Jumlah)} ${esc(r.Satuan)}</td><td align="right">${Number(r.Total || 0).toLocaleString('id-ID')}</td></tr>`).join('')}</table>
+    <button>Tutup</button></form>`;
+  el('detail').showModal();
+};
+el('isiUM').onclick = e => {
+  const selUm = e.target.closest('tr[data-k]');
   if (selUm) {
     const list = um.get(selUm.dataset.k), rp = n => n.toLocaleString('id-ID');
     el('detail').innerHTML = `<form method="dialog"><b>Uang Masuk — ${esc(selUm.dataset.k)} ${esc(list[0].toko)}</b>
@@ -523,13 +543,6 @@ el('isiPJ').onclick = e => {
       <button>Tutup</button></form>`;
     return el('detail').showModal();
   }
-  const td = e.target.closest('.produk');
-  if (!td) return;
-  const awal = pj[td.dataset.i], items = noF(awal) ? pj.filter(r => noF(r) === noF(awal)) : [awal];
-  el('detail').innerHTML = `<form method="dialog"><b>${esc(awal['No. Faktur'])} — ${esc(awal.Customer)}</b>
-    <table>${items.map(r => `<tr><td>${esc(r.Produk)}</td><td>${esc(r.Jumlah)} ${esc(r.Satuan)}</td><td align="right">${Number(r.Total || 0).toLocaleString('id-ID')}</td></tr>`).join('')}</table>
-    <button>Tutup</button></form>`;
-  el('detail').showModal();
 };
 // ===== Periksa satu faktur DTH: dugaan kesalahan dan perbaikannya =====
 function periksa(k) {
