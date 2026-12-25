@@ -524,7 +524,7 @@ addEventListener('resize', sejajar);
 const tglPanjang = t => String(t || '').replace(/^(\d{4})-(\d\d)-(\d\d).*/, '$3/$2/$1').replace(/\/(\d\d)$/, '/20$1');
 function barisUM(k, total, tglPenjualan) {
   const list = um.get(k);
-  if (!list) return '<tr><td colspan="5" class="belum">Belum ada data UM</td></tr>';
+  if (!list) return '<tr><td colspan="5" class="belum">Belum ada Data di Aplikasi</td></tr>';
   const lunas = statusUM(k, total).lunas;
   const kol = f => list.map(f).join('<br>');
   const ket = (r, i) => lunas && i === list.length - 1 ? '<span class="label LUNAS">LUNAS</span>' : esc(r.ket || 'BAYAR');
