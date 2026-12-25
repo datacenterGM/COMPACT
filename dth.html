@@ -399,7 +399,11 @@ function cekAnomali(k, f, drops) {
   const tgl = penuh(f.r.Tanggal);
   if (drops.some(r => r.tanggal_dropping && penuh(r.tanggal_dropping) < tgl)) hasil.push('Tgl DTH lebih awal dari tgl faktur');
   const toko = polos(f.r.Customer);
-  if (drops.some(r => { const o = polos(r.nama_outlet); return o && toko && !o.includes(toko) && !toko.includes(o); })) hasil.push('Nama toko beda');
+  // hitung toko berbeda di DTH; ejaan yang saling memuat dianggap toko yang sama
+  const tokoDTH = [];
+  [...new Set(drops.map(r => polos(r.nama_outlet)).filter(Boolean))].forEach(o => { if (!tokoDTH.some(x => x.includes(o) || o.includes(x))) tokoDTH.push(o); });
+  if (tokoDTH.length > 1) hasil.push(`No. Faktur dipakai ${tokoDTH.length} toko di DTH`);
+  else if (tokoDTH.some(o => toko && !o.includes(toko) && !toko.includes(o))) hasil.push('Nama toko beda');
   if (new Set(drops.map(r => r.tanggal_dropping)).size < drops.length) hasil.push('Dobel di tgl DTH yang sama');
   const bayar = (um.get(k) || []).reduce((t, r) => t + r.cash + r.tf, 0);
   if (bayar - f.total >= TOLERANSI) hasil.push(`Bayar lebih ${rp(bayar - f.total)}`);
