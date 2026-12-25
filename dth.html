@@ -106,7 +106,7 @@ html[data-theme=dark] #subPJ .dua th{background:#334155;color:#e2e8f0;border-col
 <div id="subPJ" hidden>
 <div class="bar"><span id="kotakQ"><input id="q" autocomplete="off" placeholder="Ketik No Faktur / Customer / Alamat"><button id="hapusQ" title="Hapus pencarian" aria-label="Hapus pencarian">✕</button></span><button id="lihatDTH"></button></div>
 <div class="dua">
-<section><div class="kepalaPanel"><div class="bar"><b>DATA PENJUALAN</b><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="salesPJ"></select><select id="blnPJ"></select><select id="status"><option value="">Semua Status DTH</option><option value="belum">Belum ada di DTH</option><option value="sudah">Sudah ada di DTH</option><option value="cek">Belum di DTH &amp; belum lunas</option><option value="anomali">Anomali Data</option></select><select id="unduh" aria-label="Simpan Excel"><option value="">Excel</option><option value="2">Penjualan + Uang Masuk</option><option value="3">Ketiga tabel</option></select><span id="metaPJ"></span></div></div>
+<section><div class="kepalaPanel"><div class="bar"><b>DATA PENJUALAN</b><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="salesPJ"></select><select id="blnPJ"></select><select id="status"><option value="">Semua Status DTH</option><option value="belum">Belum ada di DTH</option><option value="sudah">Sudah ada di DTH</option><option value="cek">Belum di DTH &amp; belum lunas</option><option value="anomali">Anomali Data</option><option value="dobel">Tempo Dobel</option></select><select id="unduh" aria-label="Simpan Excel"><option value="">Excel</option><option value="2">Penjualan + Uang Masuk</option><option value="3">Ketiga tabel</option></select><span id="metaPJ"></span></div></div>
 <div class="wrap"><table><thead><tr><th>Tgl Faktur</th><th>No. Faktur</th><th>Bayar</th><th>Produk</th><th>Rp Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th></tr></thead><tbody id="isiPJ"></tbody></table></div></section>
 <section><div class="kepalaPanel"><div class="bar"><b>DTH</b><select id="blnDTH"></select><span id="metaDTH"></span></div></div>
 <div class="wrap"><table><thead><tr><th>Tgl DTH</th><th>No. Faktur</th><th>Outlet</th><th>Salesman</th><th>Tagihan</th></tr></thead><tbody id="isiDTH"></tbody></table></div></section>
@@ -454,12 +454,25 @@ function cariPJ() {
     f.items.push(r); f.total += Number(r.Total) || 0;
   });
   if (status === 'anomali') faktur.forEach((f, k) => { const a = cekAnomali(k, f, catatan.get(k) || []); if (a.length) anomali.set(k, a); });
+  // Tempo Dobel: toko (nama + alamat) punya faktur Tempo belum lunas di 2 tanggal atau lebih. Dihitung dari semua bulan dan sales
+  const toko = f => polos(f.r.Customer) + '|' + polos(f.r.Alamat);
+  const dobel = new Set();
+  if (status === 'dobel') {
+    const tempo = new Map();
+    faktur.forEach((f, k) => {
+      if (String(f.r.Pembayaran).toUpperCase() !== 'TEMPO' || !polos(f.r.Customer) || statusUM(k, f.total)?.lunas) return;
+      (tempo.get(toko(f)) || tempo.set(toko(f), []).get(toko(f))).push([k, f]);
+    });
+    tempo.forEach(list => { if (new Set(list.map(([, f]) => f.r.Tanggal)).size > 1) list.forEach(([k]) => dobel.add(k)); });
+  }
   const kiri = [...faktur.entries()].filter(([k, f]) =>
     (q ? cocok(f.r['No. Faktur'], f.r.Customer, f.r.Alamat) : !!(sales || bp || status)) &&
-    (!status || (status === 'anomali' ? anomali.has(k) : status === 'cek' ? !diDTH.has(noF(f.r)) && !statusUM(noF(f.r), f.total)?.lunas : diDTH.has(noF(f.r)) === (status === 'sudah'))) &&
+    (!status || (status === 'dobel' ? dobel.has(k) : status === 'anomali' ? anomali.has(k) : status === 'cek' ? !diDTH.has(noF(f.r)) && !statusUM(noF(f.r), f.total)?.lunas : diDTH.has(noF(f.r)) === (status === 'sudah'))) &&
     (!sales || String(f.r.Sales || '').trim() === sales) && (!bp || bulanDari(f.r.Tanggal) === bp) &&
     (!bayar || String(f.r.Pembayaran).toUpperCase() === bayar))
-    .sort((a, b) => urut(b[1].r.Tanggal).localeCompare(urut(a[1].r.Tanggal)));
+    // Tempo Dobel dikelompokkan per toko, nota paling lama di atas
+    .sort((a, b) => status === 'dobel' ? toko(a[1]).localeCompare(toko(b[1])) || urut(a[1].r.Tanggal).localeCompare(urut(b[1].r.Tanggal))
+      : urut(b[1].r.Tanggal).localeCompare(urut(a[1].r.Tanggal)));
 
   // DTH: cocok dengan kata kunci, atau fakturnya tampil di kiri
   const terkait = new Set(kiri.map(([k]) => k));
@@ -500,6 +513,10 @@ function cariPJ() {
   const sisa = belumLunas.reduce((t, [k, f]) => t + Math.max(0, f.total - (um.get(k) || []).reduce((n, r) => n + r.cash + r.tf, 0)), 0);
   el('metaPJ').textContent = `${kiri.length} faktur · Rp ${jumlah(kiri)} · belum di DTH: ${belum.length} · di antaranya belum lunas: ${belumLunas.length} faktur (sisa Rp ${rp(sisa)})`;
   if (status === 'anomali') el('metaPJ').textContent = `${kiri.length} faktur anomali · ${yatim.size} faktur DTH tidak ada di penjualan`;
+  if (status === 'dobel') {
+    const tagihan = kiri.reduce((t, [k, f]) => t + Math.max(0, f.total - (um.get(k) || []).reduce((n, r) => n + r.cash + r.tf, 0)), 0);
+    el('metaPJ').textContent = `Tempo Dobel: ${new Set(kiri.map(([, f]) => toko(f))).size} toko · ${kiri.length} faktur belum lunas · sisa Rp ${rp(tagihan)}`;
+  }
   hasilPJ = kiri.map(([k, f]) => ({Tanggal: f.r.Tanggal, 'No Faktur': f.r['No. Faktur'], 'Di DTH': diDTH.has(k) ? [...diDTH.get(k)].join(', ') : 'BELUM',
     'Rp Faktur': f.total, Anomali: (anomali.get(k) || []).join(', '), Customer: f.r.Customer, Alamat: f.r.Alamat, Sales: f.r.Sales, Pembayaran: f.r.Pembayaran,
     UM: statusUM(k, f.total)?.teks || '', 'Tgl UM': statusUM(k, f.total)?.tgl || ''}));
