@@ -45,6 +45,11 @@ html[data-theme=dark] #kalender{background:#1e293b;border-color:#475569}
 html[data-theme=dark] #detail{background:#1e293b;color:#f1f5f9}
 #kotakQ{display:flex;gap:4px;width:33.33%;min-width:280px}
 #kotakQ input{flex:1;min-width:0}
+td.belum{color:#dc2626;font-weight:700}
+td.sudah{color:#15803d}
+html[data-theme=dark] td.belum{color:#f87171}
+html[data-theme=dark] td.sudah{color:#4ade80}
+.dua .bar{flex-wrap:wrap}
 </style></head><body>
 <div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">PJ-DTH</button></div>
 <div id="subDTH">
@@ -66,8 +71,8 @@ html[data-theme=dark] #detail{background:#1e293b;color:#f1f5f9}
 <div id="subPJ" hidden>
 <div class="bar"><span id="kotakQ"><input id="q" placeholder="Ketik No Faktur / Customer / Alamat"><button id="hapusQ" title="Hapus pencarian" aria-label="Hapus pencarian">✕</button></span></div>
 <div class="dua">
-<section><div class="bar"><b>DATA PENJUALAN</b><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="salesPJ"></select><select id="blnPJ"></select><span id="metaPJ"></span></div>
-<div class="wrap"><table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Produk</th><th>Rp Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th><th>Pembayaran</th></tr></thead><tbody id="isiPJ"></tbody></table></div></section>
+<section><div class="bar"><b>DATA PENJUALAN</b><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="salesPJ"></select><select id="blnPJ"></select><select id="status"><option value="">Semua Status DTH</option><option value="belum">Belum ada di DTH</option><option value="sudah">Sudah ada di DTH</option></select><button id="unduh">Excel</button><span id="metaPJ"></span></div>
+<div class="wrap"><table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Di DTH</th><th>Produk</th><th>Rp Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th><th>Pembayaran</th></tr></thead><tbody id="isiPJ"></tbody></table></div></section>
 <section><div class="bar"><b>DTH</b><select id="blnDTH"></select><span id="metaDTH"></span></div>
 <div class="wrap"><table><thead><tr><th>Tgl Drop</th><th>No. Faktur</th><th>Outlet</th><th>Salesman</th><th>Tagihan</th></tr></thead><tbody id="isiDTH"></tbody></table></div></section>
 </div>
@@ -260,7 +265,7 @@ db.faktur.toArray().then(d => { allData = d; siap = true; pilihan(); tampil(); }
   .finally(() => window.__DTH_DATA_READY = true);
 
 // ===== PJ-DTH: data penjualan dibaca dari penyimpanan tab PJ (hanya baca) =====
-let pj = [];
+let pj = [], hasilPJ = [];
 function baca(nama, store, key) {
   return new Promise(ok => {
     const r = indexedDB.open(nama);
@@ -328,7 +333,10 @@ async function muatPJ() {
 }
 
 function cariPJ() {
-  const q = el('q').value.trim().toLowerCase(), bayar = el('bayar').value, bp = el('blnPJ').value, bd = el('blnDTH').value, sales = el('salesPJ').value;
+  const q = el('q').value.trim().toLowerCase(), bayar = el('bayar').value, bp = el('blnPJ').value, bd = el('blnDTH').value, sales = el('salesPJ').value, status = el('status').value;
+  // Tanggal DTH per faktur, dicek ke SEMUA bulan DTH
+  const diDTH = new Map();
+  allData.forEach(r => { const k = String(r.no_faktur).trim().toUpperCase(); (diDTH.get(k) || diDTH.set(k, new Set()).get(k)).add(r.tanggal_dropping); });
   const cocok = (...v) => q.length > 1 && v.join(' ').toLowerCase().includes(q);
   const sel = v => v.map(x => `<td>${esc(x)}</td>`).join('');
   const rp = n => Number(n || 0).toLocaleString('id-ID');
@@ -341,7 +349,8 @@ function cariPJ() {
     f.items.push(r); f.total += Number(r.Total) || 0;
   });
   const kiri = [...faktur.entries()].filter(([, f]) =>
-    (q ? cocok(f.r['No. Faktur'], f.r.Customer, f.r.Alamat) : !!(sales || bp)) &&
+    (q ? cocok(f.r['No. Faktur'], f.r.Customer, f.r.Alamat) : !!(sales || bp || status)) &&
+    (!status || diDTH.has(noF(f.r)) === (status === 'sudah')) &&
     (!sales || String(f.r.Sales || '').trim() === sales) && (!bp || bulanDari(f.r.Tanggal) === bp) &&
     (!bayar || String(f.r.Pembayaran).toUpperCase() === bayar))
     .sort((a, b) => urut(b[1].r.Tanggal).localeCompare(urut(a[1].r.Tanggal)));
@@ -352,12 +361,17 @@ function cariPJ() {
     (!bd || bulanDari(r.tanggal_dropping) === bd))
     .sort((a, b) => urut(b.tanggal_dropping).localeCompare(urut(a.tanggal_dropping)));
 
-  const kosong = (n, t) => `<tr><td colspan="${n}">${q.length > 1 || (!q && (sales || bp || (n === 5 && bd))) ? t : 'Ketik minimal 2 huruf/angka, atau pilih sales / bulan'}</td></tr>`;
-  el('isiPJ').innerHTML = kiri.map(([, f]) => '<tr>' + sel([f.r.Tanggal, f.r['No. Faktur']]) + `<td class="produk" data-i="${pj.indexOf(f.r)}" title="Klik untuk lihat detail produk">${label(f.items)}</td>` +
-    sel([rp(f.total), f.r.Customer, f.r.Alamat, f.r.Sales, f.r.Pembayaran]) + '</tr>').join('') || kosong(8, pj.length ? 'Tidak ada data penjualan' : 'Data penjualan belum ada di browser ini');
+  const kosong = (n, t) => `<tr><td colspan="${n}">${q.length > 1 || (!q && (sales || bp || status || (n !== 9 && bd))) ? t : 'Ketik minimal 2 huruf/angka, atau pilih sales / bulan'}</td></tr>`;
+  el('isiPJ').innerHTML = kiri.map(([k, f]) => '<tr>' + sel([f.r.Tanggal, f.r['No. Faktur']]) +
+    (diDTH.has(k) ? `<td class="sudah">${esc([...diDTH.get(k)].sort((a, b) => urut(a).localeCompare(urut(b))).join(', '))}</td>` : '<td class="belum">✘ Belum</td>') + `<td class="produk" data-i="${pj.indexOf(f.r)}" title="Klik untuk lihat detail produk">${label(f.items)}</td>` +
+    sel([rp(f.total), f.r.Customer, f.r.Alamat, f.r.Sales, f.r.Pembayaran]) + '</tr>').join('') || kosong(9, pj.length ? 'Tidak ada data penjualan' : 'Data penjualan belum ada di browser ini');
   el('isiDTH').innerHTML = kanan.map(r => '<tr>' + sel([r.tanggal_dropping, r.no_faktur, r.nama_outlet, r.salesman, rp(r.tagihan)]) + '</tr>').join('')
     || kosong(5, 'Belum tercatat di DTH');
-  el('metaPJ').textContent = `${kiri.length} faktur · Rp ${rp(kiri.reduce((s, [, f]) => s + f.total, 0))}`;
+  const belum = kiri.filter(([k]) => !diDTH.has(k));
+  const jumlah = list => rp(list.reduce((s, [, f]) => s + f.total, 0));
+  el('metaPJ').textContent = `${kiri.length} faktur · Rp ${jumlah(kiri)} · belum di DTH: ${belum.length} faktur (Rp ${jumlah(belum)})`;
+  hasilPJ = kiri.map(([k, f]) => ({Tanggal: f.r.Tanggal, 'No Faktur': f.r['No. Faktur'], 'Di DTH': diDTH.has(k) ? [...diDTH.get(k)].join(', ') : 'BELUM',
+    'Rp Faktur': f.total, Customer: f.r.Customer, Alamat: f.r.Alamat, Sales: f.r.Sales, Pembayaran: f.r.Pembayaran}));
   el('metaDTH').textContent = `${kanan.length} catatan`;
 }
 // Label produk seperti di tab CARI: FITRI = minyak, RUPA2 = lainnya
@@ -375,7 +389,13 @@ el('isiPJ').onclick = e => {
   el('detail').showModal();
 };
 el('hapusQ').onclick = () => { el('q').value = ''; el('q').focus(); cariPJ(); };
-['q', 'bayar', 'salesPJ', 'blnPJ', 'blnDTH'].forEach(id => el(id).oninput = cariPJ);
+el('unduh').onclick = () => {
+  if (!hasilPJ.length) return alert('Tidak ada data untuk diunduh.');
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(hasilPJ), 'PJ-DTH');
+  XLSX.writeFile(wb, 'PJ-DTH.xlsx');
+};
+['status', 'q', 'bayar', 'salesPJ', 'blnPJ', 'blnDTH'].forEach(id => el(id).oninput = cariPJ);
 
 function subTab(nama) {
   el('subDTH').hidden = nama !== 'dth';
