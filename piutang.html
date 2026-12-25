@@ -256,7 +256,7 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
   </label>
   <label class="f">SALES<select id="ptSales"><option value="">Semua Sales</option></select></label>
   <label class="f">K PRODUK<select id="ptKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA2">Rupa2</option><option value="CAMPUR">Campur</option></select></label>
-  <label class="f">STATUS<select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="KURANG">Kurang Bayar / Rp 0</option><option value="BELUM+TITIP">Semua Piutang (Belum + Titip + Kurang)</option><option value="LUNAS">Lunas</option><option value="CEK">⚠ Perlu dicek (semua yang janggal)</option></select></label>
+  <label class="f">STATUS<select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="KURANG">Kurang Bayar / Rp 0</option><option value="BELUM+TITIP" selected>Semua Piutang (Belum + Titip + Kurang)</option><option value="LUNAS">Lunas</option><option value="CEK">⚠ Perlu dicek (semua yang janggal)</option></select></label>
   <label class="f">UMUR<select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="3">Lewat JT, OD &lt; 30 hari</option><option value="2">OD ≥ 1 bulan (30+ hari)</option></select></label>
   <div class="f msw" id="ptMonW">BULAN FAKTUR<button type="button" class="msbtn" id="ptMonBtn">Semua Bulan</button><div class="mspanel" id="ptMon" hidden></div></div>
   <button class="btn" id="ptReset">✕ Reset</button>
@@ -816,7 +816,7 @@ var _t;
 $('ptQ').addEventListener('input', function () { clearTimeout(_t); _t = setTimeout(function () { lim = LIM; render(); }, 200); });
 $('ptQx').addEventListener('click', function () { $('ptQ').value = ''; lim = LIM; render(); $('ptQ').focus(); });
 ['ptSales', 'ptAge', 'ptKat', 'ptSt'].forEach(function (id) { $(id).addEventListener('change', function () { lim = LIM; render(); }); });
-$('ptReset').addEventListener('click', function () { ['ptQ', 'ptSales', 'ptAge', 'ptKat', 'ptSt'].forEach(function (id) { $(id).value = ''; }); MON = MONKS.slice(0, 6); syncMon(); lim = LIM; render(); });
+$('ptReset').addEventListener('click', function () { ['ptQ', 'ptSales', 'ptAge', 'ptKat', 'ptSt'].forEach(function (id) { $(id).value = ''; }); $('ptSt').value = 'BELUM+TITIP'; MON = MONKS.slice(0, 6); syncMon(); lim = LIM; render(); });
 $('ptMonBtn').addEventListener('click', function (e) { e.stopPropagation(); $('ptMon').hidden = !$('ptMon').hidden; });
 $('ptMon').addEventListener('click', function (e) { e.stopPropagation(); });
 $('ptMon').addEventListener('change', function (e) {
