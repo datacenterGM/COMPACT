@@ -64,6 +64,7 @@ html[data-theme=dark] #detail{background:#1e293b;color:#f1f5f9}
 #isiDTH td.belum{color:#dc2626;font-weight:600}
 html[data-theme=dark] #isiDTH td.belum{color:#f87171}
 #metaDTH,#metaPJ{flex-basis:100%}
+#subPJ .dua section:first-child th:last-child,#subPJ .dua section:first-child td:last-child{width:1%;white-space:nowrap}
 </style></head><body>
 <div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">PJ-DTH</button></div>
 <div id="subDTH">
@@ -425,7 +426,9 @@ function cariPJ() {
   el('isiDTH').innerHTML = htmlDTH || kosong(5, 'Belum Ditemukan catatan di DTH');
   const belum = kiri.filter(([k]) => !diDTH.has(k));
   const jumlah = list => rp(list.reduce((s, [, f]) => s + f.total, 0));
-  el('metaPJ').textContent = `${kiri.length} faktur · Rp ${jumlah(kiri)} · belum di DTH: ${belum.length} faktur (Rp ${jumlah(belum)})`;
+  const belumLunas = belum.filter(([k, f]) => !statusUM(k, f.total)?.lunas);
+  const sisa = belumLunas.reduce((t, [k, f]) => t + Math.max(0, f.total - (um.get(k) || []).reduce((n, r) => n + r.cash + r.tf, 0)), 0);
+  el('metaPJ').textContent = `${kiri.length} faktur · Rp ${jumlah(kiri)} · belum di DTH: ${belum.length} · di antaranya belum lunas: ${belumLunas.length} faktur (sisa Rp ${rp(sisa)})`;
   hasilPJ = kiri.map(([k, f]) => ({Tanggal: f.r.Tanggal, 'No Faktur': f.r['No. Faktur'], 'Di DTH': diDTH.has(k) ? [...diDTH.get(k)].join(', ') : 'BELUM',
     'Rp Faktur': f.total, Customer: f.r.Customer, Alamat: f.r.Alamat, Sales: f.r.Sales, Pembayaran: f.r.Pembayaran,
     UM: statusUM(k, f.total)?.teks || '', 'Tgl UM': statusUM(k, f.total)?.tgl || ''}));
