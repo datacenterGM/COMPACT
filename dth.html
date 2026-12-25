@@ -27,11 +27,18 @@ html[data-theme=dark] #menu button:hover{background:#334155}
 #kalender button{padding:4px 0}
 .grid button{border-color:transparent;opacity:.4}
 .grid button.ada{opacity:1;font-weight:700;background:#dbeafe;color:#1e3a8a}
-.grid button.pilih{opacity:1;background:#2563eb;color:#fff}
+.grid button.pilih{opacity:1;background:#2563eb!important;color:#fff}
 .kepala{display:flex;justify-content:space-between;align-items:center}
 .kepala button{width:32px}
 html[data-theme=dark] #kalender{background:#1e293b;border-color:#475569}
+.sub button.aktif,html[data-theme=dark] .sub button.aktif{background:#2563eb!important;border-color:#2563eb!important;color:#fff}
+.dua{display:grid;grid-template-columns:3fr 2fr;gap:10px;align-items:start}
+.dua section{min-width:0}
+.dua .bar{align-items:center}
+@media(max-width:900px){.dua{grid-template-columns:1fr}}
 </style></head><body>
+<div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">PJ-DTH</button></div>
+<div id="subDTH">
 <div class="bar">
 <select id="bulan"></select><span id="kal"><button id="tombolTgl">📅 Semua Tanggal</button><div id="kalender" hidden></div></span><select id="salesman"></select>
 <select id="ket"><option value="">Semua Kategori</option><option>MINYAK</option><option>RUPA2</option></select>
@@ -45,6 +52,16 @@ html[data-theme=dark] #kalender{background:#1e293b;border-color:#475569}
 <p id="info">Memuat...</p>
 <div class="wrap"><table><thead><tr><th>No Faktur</th><th>Nama Outlet</th><th>Alamat</th><th>Salesman</th><th>Tgl Drop</th><th>Tgl Nota</th><th>Tgl Tempo</th><th>Tagihan</th><th>Ket</th></tr></thead><tbody id="isi"></tbody></table></div>
 <div class="bar" style="margin-top:8px"><button onclick="hal--;tampil()">‹ Prev</button><span id="halaman"></span><button onclick="hal++;tampil()">Next ›</button></div>
+</div>
+<div id="subPJ" hidden>
+<div class="bar"><input id="q" placeholder="Ketik No Faktur / Customer / Alamat" style="flex:1"></div>
+<div class="dua">
+<section><div class="bar"><b>DATA PENJUALAN</b><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="blnPJ"></select><span id="metaPJ"></span></div>
+<div class="wrap"><table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Produk</th><th>Rp Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th><th>Pembayaran</th></tr></thead><tbody id="isiPJ"></tbody></table></div></section>
+<section><div class="bar"><b>DTH</b><select id="blnDTH"></select><span id="metaDTH"></span></div>
+<div class="wrap"><table><thead><tr><th>Tgl Drop</th><th>No. Faktur</th><th>Outlet</th><th>Salesman</th><th>Tagihan</th></tr></thead><tbody id="isiDTH"></tbody></table></div></section>
+</div>
+</div>
 <script>
 const db = new Dexie('DTHDatabase');
 db.version(1).stores({faktur:'++id,no_faktur,salesman,tanggal_dropping,ket,tagihan', metadata:'key'});
@@ -231,4 +248,114 @@ window.__SCAN_GET_DTH = () => allData.map(x => ({faktur: String(x.no_faktur || '
 db.faktur.toArray().then(d => { allData = d; siap = true; pilihan(); tampil(); })
   .catch(err => el('info').textContent = 'Gagal memuat data: ' + err.message)
   .finally(() => window.__DTH_DATA_READY = true);
+
+// ===== PJ-DTH: data penjualan dibaca dari penyimpanan tab PJ (hanya baca) =====
+let pj = [];
+function baca(nama, store, key) {
+  return new Promise(ok => {
+    const r = indexedDB.open(nama);
+    r.onupgradeneeded = () => r.transaction.abort(); // belum ada: jangan dibuat
+    r.onerror = () => ok(null);
+    r.onsuccess = () => {
+      const d = r.result;
+      if (!d.objectStoreNames.contains(store)) { d.close(); return ok(null); }
+      const g = d.transaction(store).objectStore(store).get(key);
+      g.onsuccess = () => { d.close(); ok(g.result); };
+      g.onerror = () => { d.close(); ok(null); };
+    };
+  });
+}
+
+const angka = v => typeof v === 'number' ? v : parseFloat(String(v || '').replace(/[^0-9,-]/g, '').replace(',', '.')) || 0;
+function tglPJ(v) {
+  if (typeof v === 'number' && v > 20000 && v < 60000) v = new Date(Math.round((v - 25569) * 864e5));
+  if (v instanceof Date) return `${dua(v.getDate())}/${dua(v.getMonth() + 1)}/${v.getFullYear()}`;
+  return String(v || '').trim();
+}
+const noF = r => String(r['No. Faktur'] || '').trim().toUpperCase();
+
+// Aturan faktur batal / nol / item batal, sama dengan tab CARI
+function buangBatal(rows, batal) {
+  const grup = new Map(), buang = new Set(), pasangan = new Set();
+  const nama = r => String(r.Produk || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  rows.forEach(r => { const k = noF(r); if (k) (grup.get(k) || grup.set(k, []).get(k)).push(r); });
+  grup.forEach((baris, k) => {
+    if (Math.abs(baris.reduce((s, r) => s + (Number(r.Total) || 0), 0)) < 1) buang.add(k);
+    baris.filter(n => n.Jumlah < 0).forEach(n => {
+      const p = baris.find(p => p.Jumlah > 0 && !pasangan.has(p) && nama(p) === nama(n) &&
+        Math.round(p.Jumlah * 1e6) === Math.round(-n.Jumlah * 1e6) && Math.abs(p.Total + n.Total) < 1);
+      if (p) { pasangan.add(p); pasangan.add(n); }
+    });
+  });
+  return rows.filter(r => !(batal[noF(r)] || buang.has(noF(r)) || pasangan.has(r)));
+}
+
+async function muatPJ() {
+  el('metaPJ').textContent = 'Memuat...';
+  const cache = await baca('pj-parse-v1', 'c', 'parsed');
+  const pack = await baca('pj-v1', 'pj-data', 'latest');
+  const rows = [];
+  for (const f of pack?.files || []) {
+    const simpanan = cache?.ver === 'p1' && cache.files?.[f.name || '']?.rows;
+    if (simpanan) { for (const r of simpanan) rows.push(r); continue; }
+    let buf = f.buf;
+    if (!buf && typeof f.b64 === 'string') buf = Uint8Array.from(atob(f.b64), c => c.charCodeAt(0));
+    if (!buf) continue;
+    try {
+      const wb = XLSX.read(buf, {type:'array', cellDates:true});
+      for (const r of XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {defval:'', raw:true}))
+        rows.push({Tanggal: tglPJ(r.Tanggal || r.tanggal), 'No. Faktur': String(r['No. Faktur'] || r['No Faktur'] || r['No.Faktur'] || '').trim(),
+          Produk: String(r.Produk || '').replace(/\b(BOTOL|BTL)\b/gi, '').replace(/\s+/g, ' ').trim(), Jumlah: angka(r.Jumlah), Total: angka(r.Total),
+          Sales: String(r.Sales || ''), Customer: String(r.Customer || ''), Alamat: String(r.Alamat || ''), Pembayaran: String(r.Pembayaran || '').trim()});
+    } catch (e) { console.error(f.name, e); }
+  }
+  pj = buangBatal(rows, (await baca('pjbatal-v1', 'pjbatal-data', 'latest'))?.items || {});
+  const bulan = list => [...new Set(list.filter(Boolean))].sort((a, b) => urut(a).localeCompare(urut(b)));
+  isiPilihan('blnPJ', 'Semua Bulan', bulan(pj.map(r => bulanDari(r.Tanggal))));
+  isiPilihan('blnDTH', 'Semua Bulan', bulan(allData.map(r => bulanDari(r.tanggal_dropping))));
+  cariPJ();
+}
+
+function cariPJ() {
+  const q = el('q').value.trim().toLowerCase(), bayar = el('bayar').value, bp = el('blnPJ').value, bd = el('blnDTH').value;
+  const cocok = (...v) => q.length > 1 && v.join(' ').toLowerCase().includes(q);
+  const sel = v => v.map(x => `<td>${esc(x)}</td>`).join('');
+  const rp = n => Number(n || 0).toLocaleString('id-ID');
+
+  // Satu baris per faktur
+  const faktur = new Map();
+  pj.forEach((r, i) => {
+    const k = noF(r) || '#' + i;
+    const f = faktur.get(k) || faktur.set(k, {r, produk: new Set(), total: 0}).get(k);
+    f.produk.add(r.Produk); f.total += Number(r.Total) || 0;
+  });
+  const kiri = [...faktur.entries()].filter(([, f]) =>
+    cocok(f.r['No. Faktur'], f.r.Customer, f.r.Alamat) && (!bp || bulanDari(f.r.Tanggal) === bp) &&
+    (!bayar || String(f.r.Pembayaran).toUpperCase() === bayar))
+    .sort((a, b) => urut(b[1].r.Tanggal).localeCompare(urut(a[1].r.Tanggal)));
+
+  // DTH: cocok dengan kata kunci, atau fakturnya tampil di kiri
+  const terkait = new Set(kiri.map(([k]) => k));
+  const kanan = allData.filter(r => (cocok(r.no_faktur, r.nama_outlet, r.alamat) || terkait.has(String(r.no_faktur).trim().toUpperCase())) &&
+    (!bd || bulanDari(r.tanggal_dropping) === bd))
+    .sort((a, b) => urut(b.tanggal_dropping).localeCompare(urut(a.tanggal_dropping)));
+
+  const kosong = (n, t) => `<tr><td colspan="${n}">${q.length > 1 ? t : 'Ketik minimal 2 huruf/angka'}</td></tr>`;
+  el('isiPJ').innerHTML = kiri.slice(0, 200).map(([, f]) => '<tr>' + sel([f.r.Tanggal, f.r['No. Faktur'], [...f.produk].join(', '), rp(f.total),
+    f.r.Customer, f.r.Alamat, f.r.Sales, f.r.Pembayaran]) + '</tr>').join('') || kosong(8, pj.length ? 'Tidak ada data penjualan' : 'Data penjualan belum ada di browser ini');
+  el('isiDTH').innerHTML = kanan.slice(0, 200).map(r => '<tr>' + sel([r.tanggal_dropping, r.no_faktur, r.nama_outlet, r.salesman, rp(r.tagihan)]) + '</tr>').join('')
+    || kosong(5, 'Belum tercatat di DTH');
+  const batas = n => n > 200 ? ' (tampil 200)' : '';
+  el('metaPJ').textContent = `${kiri.length} faktur · Rp ${rp(kiri.reduce((s, [, f]) => s + f.total, 0))}${batas(kiri.length)}`;
+  el('metaDTH').textContent = `${kanan.length} catatan${batas(kanan.length)}`;
+}
+['q', 'bayar', 'blnPJ', 'blnDTH'].forEach(id => el(id).oninput = cariPJ);
+
+function subTab(nama) {
+  el('subDTH').hidden = nama !== 'dth';
+  el('subPJ').hidden = nama !== 'pj';
+  document.querySelectorAll('.sub button').forEach(b => b.classList.toggle('aktif', b.dataset.s === nama));
+  if (nama === 'pj') muatPJ();
+}
+document.querySelector('.sub').onclick = e => { if (e.target.dataset.s) subTab(e.target.dataset.s); };
 </script></body></html>
