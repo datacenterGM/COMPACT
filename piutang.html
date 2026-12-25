@@ -507,7 +507,7 @@ function janggal(e) {
   if (e.flag === 'dicek') return { cek: false, tambah: '' };
   var t = [];
   if (e.tokoBeda) t.push('⚠ ADA PEMBAYARAN DARI TOKO LAIN');
-  if (e.sisaAsli > 0 && !sebutSelisih(e.ketUM, e.sisaAsli)) t.push('⚠ CEK ALASAN LUNAS: selisih Rp ' + rp(e.sisaAsli) + ' tidak disebut');
+  /* UM menulis LUNAS (alasan) = sudah jelas, tidak perlu dicek walau nominal selisihnya tidak disebut */
   return { cek: !!(CEK_FLAG[e.flag] || e.noBeda || e.idn || e.dobel || e.stale || t.length), tambah: t.join(' ') };
 }
 function filtered(tanpaUmur, tanpaStatus) {
