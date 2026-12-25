@@ -63,6 +63,8 @@ html[data-theme=dark] #detail{background:#1e293b;color:#f1f5f9}
 #detail[open]{min-height:60vh;max-height:90vh;min-width:min(520px,94vw)}
 #isiDTH td.belum{color:#dc2626;font-weight:600}
 html[data-theme=dark] #isiDTH td.belum{color:#f87171}
+.anom{display:block;color:#dc2626;font-weight:600;font-size:11px;max-width:190px;white-space:normal}
+html[data-theme=dark] .anom{color:#f87171}
 #metaDTH,#metaPJ{flex-basis:100%}
 #subPJ .dua section:first-child th:last-child,#subPJ .dua section:first-child td:last-child{width:1%;white-space:nowrap}
 </style></head><body>
@@ -86,7 +88,7 @@ html[data-theme=dark] #isiDTH td.belum{color:#f87171}
 <div id="subPJ" hidden>
 <div class="bar"><span id="kotakQ"><input id="q" placeholder="Ketik No Faktur / Customer / Alamat"><button id="hapusQ" title="Hapus pencarian" aria-label="Hapus pencarian">✕</button></span></div>
 <div class="dua">
-<section><div class="kepalaPanel"><div class="bar"><b>DATA PENJUALAN</b><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="salesPJ"></select><select id="blnPJ"></select><select id="status"><option value="">Semua Status DTH</option><option value="belum">Belum ada di DTH</option><option value="sudah">Sudah ada di DTH</option><option value="cek">Belum di DTH &amp; belum lunas</option></select><button id="unduh">Excel</button><span id="metaPJ"></span></div></div>
+<section><div class="kepalaPanel"><div class="bar"><b>DATA PENJUALAN</b><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="salesPJ"></select><select id="blnPJ"></select><select id="status"><option value="">Semua Status DTH</option><option value="belum">Belum ada di DTH</option><option value="sudah">Sudah ada di DTH</option><option value="cek">Belum di DTH &amp; belum lunas</option><option value="anomali">Anomali Data</option></select><button id="unduh">Excel</button><span id="metaPJ"></span></div></div>
 <div class="wrap"><table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Bayar</th><th>Produk</th><th>Rp Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th><th>UM</th></tr></thead><tbody id="isiPJ"></tbody></table></div></section>
 <section><div class="kepalaPanel"><div class="bar"><b>DTH</b><select id="blnDTH"></select><span id="metaDTH"></span></div></div>
 <div class="wrap"><table><thead><tr><th>Tgl Drop</th><th>No. Faktur</th><th>Outlet</th><th>Salesman</th><th>Tagihan</th></tr></thead><tbody id="isiDTH"></tbody></table></div></section>
@@ -379,11 +381,31 @@ async function muatPJ() {
   cariPJ();
 }
 
+// ===== Anomali Data =====
+const TOLERANSI = 100; // selisih rupiah di bawah ini dianggap pembulatan
+const polos = v => String(v || '').toUpperCase().replace(/\b(TOKO|TK)\b/g, '').replace(/[^A-Z0-9]/g, '');
+function cekAnomali(k, f, drops) {
+  const hasil = [], rp = n => Math.round(n).toLocaleString('id-ID');
+  const beda = drops.find(r => Math.abs(r.tagihan - f.total) >= TOLERANSI);
+  if (beda) hasil.push(`Tagihan beda (${beda.tagihan > f.total ? '+' : '-'}${rp(Math.abs(beda.tagihan - f.total))})`);
+  const tgl = iso(f.r.Tanggal);
+  if (drops.some(r => r.tanggal_dropping && iso(r.tanggal_dropping) < tgl)) hasil.push('Drop sebelum tanggal faktur');
+  const toko = polos(f.r.Customer);
+  if (drops.some(r => { const o = polos(r.nama_outlet); return o && toko && !o.includes(toko) && !toko.includes(o); })) hasil.push('Nama toko beda');
+  if (new Set(drops.map(r => r.tanggal_dropping)).size < drops.length) hasil.push('Dobel di tanggal drop yang sama');
+  const bayar = (um.get(k) || []).reduce((t, r) => t + r.cash + r.tf, 0);
+  if (bayar - f.total >= TOLERANSI) hasil.push(`Bayar lebih ${rp(bayar - f.total)}`);
+  if (bayar > 0 && f.total - bayar >= TOLERANSI && statusUM(k, f.total)?.lunas) hasil.push(`Ditulis LUNAS, kurang ${rp(f.total - bayar)}`);
+  return hasil;
+}
+
 function cariPJ() {
   const q = el('q').value.trim().toLowerCase(), bayar = el('bayar').value, bp = el('blnPJ').value, bd = el('blnDTH').value, sales = el('salesPJ').value, status = el('status').value;
   // Tanggal DTH per faktur, dicek ke SEMUA bulan DTH
   const diDTH = new Map();
-  allData.forEach(r => { const k = String(r.no_faktur).trim().toUpperCase(); (diDTH.get(k) || diDTH.set(k, new Set()).get(k)).add(r.tanggal_dropping); });
+  const catatan = new Map();
+  allData.forEach(r => { const k = String(r.no_faktur).trim().toUpperCase(); (diDTH.get(k) || diDTH.set(k, new Set()).get(k)).add(r.tanggal_dropping); (catatan.get(k) || catatan.set(k, []).get(k)).push(r); });
+  const anomali = new Map();
   const cocok = (...v) => q.length > 1 && v.join(' ').toLowerCase().includes(q);
   const sel = v => v.map(x => `<td>${esc(x)}</td>`).join('');
   const rp = n => Number(n || 0).toLocaleString('id-ID');
@@ -395,21 +417,28 @@ function cariPJ() {
     const f = faktur.get(k) || faktur.set(k, {r, items: [], total: 0}).get(k);
     f.items.push(r); f.total += Number(r.Total) || 0;
   });
-  const kiri = [...faktur.entries()].filter(([, f]) =>
+  if (status === 'anomali') faktur.forEach((f, k) => { const a = cekAnomali(k, f, catatan.get(k) || []); if (a.length) anomali.set(k, a); });
+  const kiri = [...faktur.entries()].filter(([k, f]) =>
     (q ? cocok(f.r['No. Faktur'], f.r.Customer, f.r.Alamat) : !!(sales || bp || status)) &&
-    (!status || (status === 'cek' ? !diDTH.has(noF(f.r)) && !statusUM(noF(f.r), f.total)?.lunas : diDTH.has(noF(f.r)) === (status === 'sudah'))) &&
+    (!status || (status === 'anomali' ? anomali.has(k) : status === 'cek' ? !diDTH.has(noF(f.r)) && !statusUM(noF(f.r), f.total)?.lunas : diDTH.has(noF(f.r)) === (status === 'sudah'))) &&
     (!sales || String(f.r.Sales || '').trim() === sales) && (!bp || bulanDari(f.r.Tanggal) === bp) &&
     (!bayar || String(f.r.Pembayaran).toUpperCase() === bayar))
     .sort((a, b) => urut(b[1].r.Tanggal).localeCompare(urut(a[1].r.Tanggal)));
 
   // DTH: cocok dengan kata kunci, atau fakturnya tampil di kiri
   const terkait = new Set(kiri.map(([k]) => k));
-  const kanan = allData.filter(r => (cocok(r.no_faktur, r.nama_outlet, r.alamat) || terkait.has(String(r.no_faktur).trim().toUpperCase()) || (!q && !sales && !bp && !!bd)) &&
+  // Faktur di DTH yang tidak ada di penjualan. Hanya seri (10 digit awal) yang datanya ada, supaya bulan lama tidak ikut
+  const yatim = new Set();
+  if (status === 'anomali' && !sales && !bayar) {
+    const seri = new Set(pj.filter(r => !bp || bulanDari(r.Tanggal) === bp).map(r => noF(r).slice(0, 10)).filter(x => x.length === 10));
+    catatan.forEach((list, k) => { if (!faktur.has(k) && seri.has(k.slice(0, 10)) && (!q || list.some(r => cocok(r.no_faktur, r.nama_outlet, r.alamat)))) yatim.add(k); });
+  }
+  const kanan = allData.filter(r => (status === 'anomali' ? terkait.has(String(r.no_faktur).trim().toUpperCase()) || yatim.has(String(r.no_faktur).trim().toUpperCase()) : cocok(r.no_faktur, r.nama_outlet, r.alamat) || terkait.has(String(r.no_faktur).trim().toUpperCase()) || (!q && !sales && !bp && !!bd)) &&
     (!bd || bulanDari(r.tanggal_dropping) === bd))
     .sort((a, b) => urut(b.tanggal_dropping).localeCompare(urut(a.tanggal_dropping)));
 
   const kosong = (n, t) => `<tr><td colspan="${n}">${q.length > 1 || (!q && (sales || bp || status || (n !== 9 && bd))) ? t : 'Ketik minimal 2 huruf/angka, atau pilih sales / bulan'}</td></tr>`;
-  el('isiPJ').innerHTML = kiri.map(([k, f]) => '<tr>' + sel([f.r.Tanggal, f.r['No. Faktur']]) +
+  el('isiPJ').innerHTML = kiri.map(([k, f]) => '<tr>' + sel([f.r.Tanggal]) + `<td>${esc(f.r['No. Faktur'])}${anomali.has(k) ? `<span class="anom">${esc(anomali.get(k).join(' · '))}</span>` : ''}</td>` +
     `<td>${labelBayar(f.r.Pembayaran)}</td>` +
     `<td class="produk" data-i="${pj.indexOf(f.r)}" title="Klik untuk lihat detail produk">${label(f.items)}</td>` +
     sel([rp(f.total), f.r.Customer, f.r.Alamat, f.r.Sales]) + selUM(k, f.total) + '</tr>').join('') || kosong(9, pj.length ? 'Tidak ada data penjualan' : 'Data penjualan belum ada di browser ini');
@@ -417,7 +446,7 @@ function cariPJ() {
   kanan.forEach(r => { const k = String(r.no_faktur).trim().toUpperCase(); (perFaktur.get(k) || perFaktur.set(k, []).get(k)).push(r); });
   const barisDTH = list => { // beberapa tanggal ditumpuk dalam satu baris
     const urutLama = [...list].reverse(), kol = f => urutLama.map(r => esc(f(r))).join('<br>');
-    return `<tr><td>${kol(r => r.tanggal_dropping)}</td><td>${esc(list[0].no_faktur)}</td><td>${esc(list[0].nama_outlet)}</td><td>${kol(r => r.salesman)}</td><td>${kol(r => rp(r.tagihan))}</td></tr>`;
+    return `<tr><td>${kol(r => r.tanggal_dropping)}</td><td>${esc(list[0].no_faktur)}${yatim.has(String(list[0].no_faktur).trim().toUpperCase()) ? '<span class="anom">Tidak ada di penjualan (salah nomor / batal?)</span>' : ''}</td><td>${esc(list[0].nama_outlet)}</td><td>${kol(r => r.salesman)}</td><td>${kol(r => rp(r.tagihan))}</td></tr>`;
   };
   let htmlDTH = kiri.map(([k]) => perFaktur.has(k) ? barisDTH(perFaktur.get(k))
     : `<tr><td colspan="5" class="belum">${diDTH.has(k) ? 'Tidak ada catatan di bulan DTH terpilih' : 'Belum Ditemukan catatan di DTH'}</td></tr>`).join('');
@@ -429,9 +458,11 @@ function cariPJ() {
   const belumLunas = belum.filter(([k, f]) => !statusUM(k, f.total)?.lunas);
   const sisa = belumLunas.reduce((t, [k, f]) => t + Math.max(0, f.total - (um.get(k) || []).reduce((n, r) => n + r.cash + r.tf, 0)), 0);
   el('metaPJ').textContent = `${kiri.length} faktur · Rp ${jumlah(kiri)} · belum di DTH: ${belum.length} · di antaranya belum lunas: ${belumLunas.length} faktur (sisa Rp ${rp(sisa)})`;
+  if (status === 'anomali') el('metaPJ').textContent = `${kiri.length} faktur anomali · ${yatim.size} faktur DTH tidak ada di penjualan`;
   hasilPJ = kiri.map(([k, f]) => ({Tanggal: f.r.Tanggal, 'No Faktur': f.r['No. Faktur'], 'Di DTH': diDTH.has(k) ? [...diDTH.get(k)].join(', ') : 'BELUM',
-    'Rp Faktur': f.total, Customer: f.r.Customer, Alamat: f.r.Alamat, Sales: f.r.Sales, Pembayaran: f.r.Pembayaran,
+    'Rp Faktur': f.total, Anomali: (anomali.get(k) || []).join(', '), Customer: f.r.Customer, Alamat: f.r.Alamat, Sales: f.r.Sales, Pembayaran: f.r.Pembayaran,
     UM: statusUM(k, f.total)?.teks || '', 'Tgl UM': statusUM(k, f.total)?.tgl || ''}));
+  yatim.forEach(k => (perFaktur.get(k) || []).forEach(r => hasilPJ.push({'No Faktur': r.no_faktur, 'Di DTH': r.tanggal_dropping, 'Rp Faktur': '', Anomali: 'Tidak ada di penjualan', Customer: r.nama_outlet, Alamat: r.alamat, Sales: r.salesman})));
   // satu baris = satu faktur: dengan atau tanpa catatan DTH
   const ada = kiri.filter(([k]) => perFaktur.has(k)).length + [...perFaktur.keys()].filter(k => !terkait.has(k)).length;
   const kosongDTH = kiri.filter(([k]) => !perFaktur.has(k)).length;
