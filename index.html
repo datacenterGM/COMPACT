@@ -138,6 +138,8 @@
   #dwClose[hidden] { display:none; }
   @keyframes dwSpin { to { transform:rotate(360deg); } }
   @media (prefers-reduced-motion:reduce) { .dw-spin { animation-duration:2.4s; } }
+  /* ikon mode gelap/terang dibuat abu-abu */
+  #themeBtn{filter:grayscale(1)}
 </style>
 <script>
   /* Kembali ke landing page bila tidak ada aktivitas. Atur lamanya di sini (menit); isi 0 untuk mematikan. */
@@ -170,13 +172,13 @@
 </head>
 <body>
   <nav class="tabbar" id="tabbar">
-    <a class="tab" data-tab="cari" href="#cari">🔍 CARI</a>
+    <a class="tab" data-tab="cari" href="#cari">CARI</a>
     <a class="tab" data-tab="pj" href="#pj">PJ</a>
     <a class="tab" data-tab="um" href="#um">UM</a>
-    <a class="tab" data-tab="titip" href="#titip">🤝 TITIP</a>
-    <a class="tab" data-tab="piutang" href="#piutang">💳 PIUTANG ( AR )</a>
-    <a class="tab" data-tab="cekcash" href="#cekcash">💵 CEK CASH</a>
-    <a class="tab" data-tab="dth" href="#dth">🚚 DTH</a>
+    <a class="tab" data-tab="titip" href="#titip">TITIP</a>
+    <a class="tab" data-tab="piutang" href="#piutang">PIUTANG ( AR )</a>
+    <a class="tab" data-tab="cekcash" href="#cekcash">CEK CASH</a>
+    <a class="tab" data-tab="dth" href="#dth">DTH</a>
     <span class="spacer"></span>
     <button class="menu-btn" id="menuBtn" title="Menu lainnya" aria-haspopup="true" aria-expanded="false">⚙</button>
     <button class="theme" id="themeBtn" title="Mode gelap / terang">🌙</button>
@@ -184,9 +186,9 @@
   <div class="menu" id="menu" role="menu" hidden>
     <div class="menu-h">Menu lainnya</div>
     <a class="mi" data-tab="cekcek" href="#cekcek" role="menuitem"><b>CEKCEK</b><small>Pemeriksaan Penjualan &amp; Uang Masuk</small></a>
-    <a class="mi" data-tab="cross" href="#cross" role="menuitem"><b>✅ CROSSCHECK</b><small>Cocokkan total Uang Masuk (UM) dengan PJvsUM</small></a>
+    <a class="mi" data-tab="cross" href="#cross" role="menuitem"><b>CROSSCHECK</b><small>Cocokkan total Uang Masuk (UM) dengan PJvsUM</small></a>
     <a class="mi" data-tab="ar" href="#ar" role="menuitem"><b>AR</b><small>Account Receivable (piutang)</small></a>
-    <a class="mi" data-tab="harga" href="#harga" role="menuitem"><b>💲 DATA HARGA SISTER</b><small>Cek harga beli &amp; margin dari data Sister</small></a>
+    <a class="mi" data-tab="harga" href="#harga" role="menuitem"><b>DATA HARGA SISTER</b><small>Cek harga beli &amp; margin dari data Sister</small></a>
     <a class="mi mi-quiet" data-tab="pjum" href="#pjum" role="menuitem"><b>PJvsUM</b></a>
   </div>
   <div class="stage" id="stage"></div>
