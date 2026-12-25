@@ -64,7 +64,7 @@ html[data-theme=dark] #detail{background:#1e293b;color:#f1f5f9}
 <div id="subPJ" hidden>
 <div class="bar"><input id="q" placeholder="Ketik No Faktur / Customer / Alamat" style="flex:1"></div>
 <div class="dua">
-<section><div class="bar"><b>DATA PENJUALAN</b><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="blnPJ"></select><span id="metaPJ"></span></div>
+<section><div class="bar"><b>DATA PENJUALAN</b><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="salesPJ"></select><select id="blnPJ"></select><span id="metaPJ"></span></div>
 <div class="wrap"><table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Produk</th><th>Rp Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th><th>Pembayaran</th></tr></thead><tbody id="isiPJ"></tbody></table></div></section>
 <section><div class="bar"><b>DTH</b><select id="blnDTH"></select><span id="metaDTH"></span></div>
 <div class="wrap"><table><thead><tr><th>Tgl Drop</th><th>No. Faktur</th><th>Outlet</th><th>Salesman</th><th>Tagihan</th></tr></thead><tbody id="isiDTH"></tbody></table></div></section>
@@ -319,13 +319,14 @@ async function muatPJ() {
   }
   pj = buangBatal(rows, (await baca('pjbatal-v1', 'pjbatal-data', 'latest'))?.items || {});
   const bulan = list => [...new Set(list.filter(Boolean))].sort((a, b) => urut(a).localeCompare(urut(b)));
+  isiPilihan('salesPJ', 'Semua Sales', [...new Set(pj.map(r => String(r.Sales || '').trim()).filter(Boolean))].sort());
   isiPilihan('blnPJ', 'Semua Bulan', bulan(pj.map(r => bulanDari(r.Tanggal))));
   isiPilihan('blnDTH', 'Semua Bulan', bulan(allData.map(r => bulanDari(r.tanggal_dropping))));
   cariPJ();
 }
 
 function cariPJ() {
-  const q = el('q').value.trim().toLowerCase(), bayar = el('bayar').value, bp = el('blnPJ').value, bd = el('blnDTH').value;
+  const q = el('q').value.trim().toLowerCase(), bayar = el('bayar').value, bp = el('blnPJ').value, bd = el('blnDTH').value, sales = el('salesPJ').value;
   const cocok = (...v) => q.length > 1 && v.join(' ').toLowerCase().includes(q);
   const sel = v => v.map(x => `<td>${esc(x)}</td>`).join('');
   const rp = n => Number(n || 0).toLocaleString('id-ID');
@@ -338,7 +339,8 @@ function cariPJ() {
     f.items.push(r); f.total += Number(r.Total) || 0;
   });
   const kiri = [...faktur.entries()].filter(([, f]) =>
-    cocok(f.r['No. Faktur'], f.r.Customer, f.r.Alamat) && (!bp || bulanDari(f.r.Tanggal) === bp) &&
+    (q ? cocok(f.r['No. Faktur'], f.r.Customer, f.r.Alamat) : !!sales) &&
+    (!sales || String(f.r.Sales || '').trim() === sales) && (!bp || bulanDari(f.r.Tanggal) === bp) &&
     (!bayar || String(f.r.Pembayaran).toUpperCase() === bayar))
     .sort((a, b) => urut(b[1].r.Tanggal).localeCompare(urut(a[1].r.Tanggal)));
 
@@ -348,7 +350,7 @@ function cariPJ() {
     (!bd || bulanDari(r.tanggal_dropping) === bd))
     .sort((a, b) => urut(b.tanggal_dropping).localeCompare(urut(a.tanggal_dropping)));
 
-  const kosong = (n, t) => `<tr><td colspan="${n}">${q.length > 1 ? t : 'Ketik minimal 2 huruf/angka'}</td></tr>`;
+  const kosong = (n, t) => `<tr><td colspan="${n}">${q.length > 1 || (!q && sales) ? t : 'Ketik minimal 2 huruf/angka, atau pilih sales'}</td></tr>`;
   el('isiPJ').innerHTML = kiri.slice(0, 200).map(([, f]) => '<tr>' + sel([f.r.Tanggal, f.r['No. Faktur']]) + `<td class="produk" data-i="${pj.indexOf(f.r)}" title="Klik untuk lihat detail produk">${label(f.items)}</td>` +
     sel([rp(f.total), f.r.Customer, f.r.Alamat, f.r.Sales, f.r.Pembayaran]) + '</tr>').join('') || kosong(8, pj.length ? 'Tidak ada data penjualan' : 'Data penjualan belum ada di browser ini');
   el('isiDTH').innerHTML = kanan.slice(0, 200).map(r => '<tr>' + sel([r.tanggal_dropping, r.no_faktur, r.nama_outlet, r.salesman, rp(r.tagihan)]) + '</tr>').join('')
@@ -371,7 +373,7 @@ el('isiPJ').onclick = e => {
     <button>Tutup</button></form>`;
   el('detail').showModal();
 };
-['q', 'bayar', 'blnPJ', 'blnDTH'].forEach(id => el(id).oninput = cariPJ);
+['q', 'bayar', 'salesPJ', 'blnPJ', 'blnDTH'].forEach(id => el(id).oninput = cariPJ);
 
 function subTab(nama) {
   el('subDTH').hidden = nama !== 'dth';
