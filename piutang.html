@@ -571,8 +571,12 @@ function filtered(tanpaUmur, tanpaStatus) {
   rows.sort(function (a, b) { return (b.lewat == null ? -999 : b.lewat) - (a.lewat == null ? -999 : a.lewat) || a.cust.localeCompare(b.cust, 'id') || String(a.no).localeCompare(String(b.no)); });
   /* Filter Titip: tanggal titip (bayar pertama) paling lama di atas; tanggal sama tetap memakai urutan di atas */
   if (st === 'TITIP') rows.sort(function (a, b) { return String(a.p1 ? a.p1.tgl : '9999').localeCompare(String(b.p1 ? b.p1.tgl : '9999')); });
-  /* Tempo Dobel: faktur satu toko berurutan, tanggal paling lama di atas */
-  if (dbl) { var iso = function (r) { return String(r.tgl).split('/').reverse().join('-'); }; rows.sort(function (a, b) { return a.cust.localeCompare(b.cust, 'id') || tokoKey(a).localeCompare(tokoKey(b)) || iso(a).localeCompare(iso(b)); }); }
+  /* Tempo Dobel: toko dengan OD terlama di atas; faktur satu toko tetap berkumpul, OD terbesar lebih dulu */
+  if (dbl) {
+    var maks = new Map();
+    rows.forEach(function (r) { var k = tokoKey(r); maks.set(k, Math.max(maks.get(k) || 0, Number(r.od) || 0)); });
+    rows.sort(function (a, b) { var ka = tokoKey(a), kb = tokoKey(b); return maks.get(kb) - maks.get(ka) || a.cust.localeCompare(b.cust, 'id') || ka.localeCompare(kb) || (Number(b.od) || 0) - (Number(a.od) || 0) || String(a.no).localeCompare(String(b.no)); });
+  }
   return rows;
 }
 var SISA_KECIL = 10000;   /* sisa di bawah / sama dengan angka ini: baris diberi warna merah muda */
