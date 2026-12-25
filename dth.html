@@ -101,7 +101,7 @@ html[data-theme=dark] #subPJ .dua th{background:#334155;color:#e2e8f0;border-col
 </div>
 <dialog id="detail"></dialog>
 <div id="subPJ" hidden>
-<div class="bar"><span id="kotakQ"><input id="q" placeholder="Ketik No Faktur / Customer / Alamat"><button id="hapusQ" title="Hapus pencarian" aria-label="Hapus pencarian">✕</button></span></div>
+<div class="bar"><span id="kotakQ"><input id="q" autocomplete="off" placeholder="Ketik No Faktur / Customer / Alamat"><button id="hapusQ" title="Hapus pencarian" aria-label="Hapus pencarian">✕</button></span></div>
 <div class="dua">
 <section><div class="kepalaPanel"><div class="bar"><b>DATA PENJUALAN</b><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="salesPJ"></select><select id="blnPJ"></select><select id="status"><option value="">Semua Status DTH</option><option value="belum">Belum ada di DTH</option><option value="sudah">Sudah ada di DTH</option><option value="cek">Belum di DTH &amp; belum lunas</option><option value="anomali">Anomali Data</option></select><button id="unduh">Excel</button><span id="metaPJ"></span></div></div>
 <div class="wrap"><table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Bayar</th><th>Produk</th><th>Rp Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th></tr></thead><tbody id="isiPJ"></tbody></table></div></section>
@@ -426,6 +426,7 @@ function cekAnomali(k, f, drops) {
   return hasil;
 }
 
+const BATAS = 200; // baris yang digambar; hitungan dan Excel tetap semua
 function cariPJ() {
   const q = el('q').value.trim().toLowerCase(), bayar = el('bayar').value, bp = el('blnPJ').value, bd = el('blnDTH').value, sales = el('salesPJ').value, status = el('status').value;
   // Tanggal DTH per faktur, dicek ke SEMUA bulan DTH
@@ -465,7 +466,8 @@ function cariPJ() {
     .sort((a, b) => urut(b.tanggal_dropping).localeCompare(urut(a.tanggal_dropping)));
 
   const kosong = (n, t) => `<tr><td colspan="${n}">${q.length > 1 || (!q && (sales || bp || status || (n !== 8 && bd))) ? t : 'Ketik minimal 2 huruf/angka, atau pilih sales / bulan'}</td></tr>`;
-  el('isiPJ').innerHTML = kiri.map(([k, f]) => '<tr>' + sel([f.r.Tanggal]) + `<td>${esc(f.r['No. Faktur'])}${anomali.has(k) ? `<span class="anom" data-k="${esc(k)}" title="Klik untuk periksa data DTH">${esc(anomali.get(k).join(' · '))}</span>` : ''}</td>` +
+  const tampilKiri = kiri.slice(0, BATAS);
+  el('isiPJ').innerHTML = tampilKiri.map(([k, f]) => '<tr>' + sel([f.r.Tanggal]) + `<td>${esc(f.r['No. Faktur'])}${anomali.has(k) ? `<span class="anom" data-k="${esc(k)}" title="Klik untuk periksa data DTH">${esc(anomali.get(k).join(' · '))}</span>` : ''}</td>` +
     `<td>${labelBayar(f.r.Pembayaran)}</td>` +
     `<td class="produk" data-i="${pj.indexOf(f.r)}" title="Klik untuk lihat detail produk">${label(f.items)}</td>` +
     sel([rp(f.total), f.r.Customer, f.r.Alamat, f.r.Sales]) + '</tr>').join('') || kosong(8, pj.length ? 'Tidak ada data penjualan' : 'Data penjualan belum ada di browser ini');
@@ -475,13 +477,13 @@ function cariPJ() {
     const urutLama = [...list].reverse(), kol = f => urutLama.map(r => esc(f(r))).join('<br>');
     return `<tr data-k="${esc(String(list[0].no_faktur).trim().toUpperCase())}" title="Klik untuk periksa"><td>${kol(r => r.tanggal_dropping)}</td><td>${esc(list[0].no_faktur)}${yatim.has(String(list[0].no_faktur).trim().toUpperCase()) ? '<span class="anom">Tidak ada di penjualan (salah nomor / batal?)</span>' : ''}</td><td>${new Set(list.map(r => polos(r.nama_outlet))).size > 1 ? kol(r => r.nama_outlet) : esc(list[0].nama_outlet)}</td><td>${kol(r => r.salesman)}</td><td>${kol(r => rp(r.tagihan))}</td></tr>`;
   };
-  let htmlDTH = kiri.map(([k]) => perFaktur.has(k) ? barisDTH(perFaktur.get(k))
+  let htmlDTH = tampilKiri.map(([k]) => perFaktur.has(k) ? barisDTH(perFaktur.get(k))
     : `<tr><td colspan="5" class="belum">${diDTH.has(k) ? 'Tidak ada catatan di bulan DTH terpilih' : 'Belum Ditemukan catatan di DTH'}</td></tr>`).join('');
   // catatan DTH yang cocok dicari tetapi tidak ada di daftar penjualan
-  htmlDTH += [...perFaktur].filter(([k]) => !terkait.has(k)).map(([, list]) => barisDTH(list)).join('');
+  htmlDTH += [...perFaktur].filter(([k]) => !terkait.has(k)).slice(0, BATAS).map(([, list]) => barisDTH(list)).join('');
   el('isiDTH').innerHTML = htmlDTH || kosong(5, 'Belum Ditemukan catatan di DTH');
   // DATA UM: satu baris per faktur, urutannya sama dengan penjualan; beberapa pembayaran ditumpuk
-  el('isiUM').innerHTML = kiri.map(([k, f]) => barisUM(k, f.total, f.r.Tanggal)).join('') || '<tr><td colspan="5">-</td></tr>';
+  el('isiUM').innerHTML = tampilKiri.map(([k, f]) => barisUM(k, f.total, f.r.Tanggal)).join('') || '<tr><td colspan="5">-</td></tr>';
   const adaUM = kiri.filter(([k]) => um.has(k)).length;
   el('metaUM').textContent = `Ada Data = ${adaUM} · Belum Ada Data = ${kiri.length - adaUM}`;
   const belum = kiri.filter(([k]) => !diDTH.has(k));
@@ -494,12 +496,13 @@ function cariPJ() {
     'Rp Faktur': f.total, Anomali: (anomali.get(k) || []).join(', '), Customer: f.r.Customer, Alamat: f.r.Alamat, Sales: f.r.Sales, Pembayaran: f.r.Pembayaran,
     UM: statusUM(k, f.total)?.teks || '', 'Tgl UM': statusUM(k, f.total)?.tgl || ''}));
   yatim.forEach(k => (perFaktur.get(k) || []).forEach(r => hasilPJ.push({'No Faktur': r.no_faktur, 'Di DTH': r.tanggal_dropping, 'Rp Faktur': '', Anomali: 'Tidak ada di penjualan', Customer: r.nama_outlet, Alamat: r.alamat, Sales: r.salesman})));
+  if (kiri.length > BATAS) el('metaPJ').textContent += ` · tampil ${BATAS} teratas, persempit pencarian`;
   // satu baris = satu faktur: dengan atau tanpa catatan DTH
   const ada = kiri.filter(([k]) => perFaktur.has(k)).length + [...perFaktur.keys()].filter(k => !terkait.has(k)).length;
   const kosongDTH = kiri.filter(([k]) => !perFaktur.has(k)).length;
   el('metaDTH').textContent = `Total Faktur DTH = ${ada + kosongDTH} · Ada Data = ${ada} · Belum Ada Data = ${kosongDTH}`;
   // abu-abu: penjualan sudah LUNAS di UM, ada atau tidak di DTH (baris ke-i sama di ketiga tabel)
-  kiri.forEach(([k], i) => { if (statusUM(k, kiri[i][1].total)?.lunas) ['isiPJ', 'isiDTH', 'isiUM'].forEach(id => el(id).rows[i].classList.add('cocok')); });
+  tampilKiri.forEach(([k, f], i) => { if (statusUM(k, f.total)?.lunas) ['isiPJ', 'isiDTH', 'isiUM'].forEach(id => el(id).rows[i].classList.add('cocok')); });
   sejajar();
 }
 
@@ -614,7 +617,10 @@ el('unduh').onclick = () => {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(hasilPJ), 'PJ-DTH');
   XLSX.writeFile(wb, 'PJ-DTH.xlsx');
 };
-['status', 'q', 'bayar', 'salesPJ', 'blnPJ', 'blnDTH'].forEach(id => el(id).oninput = cariPJ);
+['status', 'bayar', 'salesPJ', 'blnPJ', 'blnDTH'].forEach(id => el(id).oninput = cariPJ);
+// pencarian dijalankan setelah berhenti mengetik, bukan di setiap huruf
+let tunda;
+el('q').oninput = () => { clearTimeout(tunda); tunda = setTimeout(cariPJ, 350); };
 
 function subTab(nama) {
   el('subDTH').hidden = nama !== 'dth';
