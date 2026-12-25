@@ -105,8 +105,10 @@ html[data-theme=dark] #subPJ .dua tr.grp td{background:#1c2b40}
 /* filter penjualan sebaris dengan kotak pencarian, rata kanan */
 #filterPJ{display:flex;flex-wrap:wrap;gap:4px;margin-left:auto;align-items:center}
 #filterPJ :is(select,button){font-size:12px;padding-left:5px;padding-right:5px}
+#subCek .batas{border-left:3px solid #2563eb}
+#subCek td{vertical-align:top}
 </style></head><body>
-<div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">Cek PJ-DTH-UM</button></div>
+<div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">Cek PJ-DTH-UM</button><button data-s="cek">Cek DTH-UM</button></div>
 <div id="subDTH">
 <div class="bar">
 <select id="bulan"></select><span id="kal"><button id="tombolTgl">📅 Semua Tanggal</button><div id="kalender" hidden></div></span><select id="salesman"></select>
@@ -123,6 +125,12 @@ html[data-theme=dark] #subPJ .dua tr.grp td{background:#1c2b40}
 <div class="bar" style="margin-top:8px"><button onclick="hal--;tampil()">‹ Prev</button><span id="halaman"></span><button onclick="hal++;tampil()">Next ›</button></div>
 </div>
 <dialog id="detail"></dialog>
+<div id="subCek" hidden>
+<div class="bar"><button id="cekMundur" aria-label="Tanggal sebelumnya">‹</button><select id="cekTgl" aria-label="Tanggal setor"></select><button id="cekMaju" aria-label="Tanggal berikutnya">›</button><select id="cekSales"></select><select id="cekStatus"><option value="">Semua Hasil</option><option>Cocok</option><option>Kurang</option><option>Lebih</option><option>Belum setor</option><option>Tidak ada di DTH</option></select></div>
+<p id="cekInfo"></p>
+<div class="wrap"><table><thead><tr><th colspan="4">DATA DTH (ditagih)</th><th colspan="5" class="batas">DATA UANG MASUK (disetor tanggal yang sama)</th><th rowspan="2">Hasil</th></tr>
+<tr><th>No. Faktur</th><th>Outlet</th><th>Salesman</th><th>Tagihan</th><th class="batas">No. Faktur</th><th>Toko</th><th>Cash</th><th>TF</th><th>Ket</th></tr></thead><tbody id="isiCek"></tbody></table></div>
+</div>
 <div id="subPJ" hidden>
 <div class="bar"><span id="kotakQ"><input id="q" autocomplete="off" placeholder="Ketik No Faktur / Customer / Alamat"><button id="hapusQ" title="Hapus pencarian" aria-label="Hapus pencarian">✕</button></span><button id="lihatDTH"></button><span id="filterPJ"><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="salesPJ"></select><details id="blnPJ"><summary>Semua Bulan</summary><div></div></details><select id="status"><option value="">Semua Status DTH</option><option value="belum">Belum ada di DTH</option><option value="sudah">Sudah ada di DTH</option><option value="cek">Belum di DTH &amp; belum lunas</option><option value="anomali">Anomali Data</option><option value="dobel">Tempo Dobel</option></select><select id="unduh" aria-label="Simpan Excel"><option value="">Excel</option><option value="2">Penjualan + Uang Masuk</option><option value="3">Ketiga tabel</option></select></span></div>
 <div class="dua">
@@ -378,10 +386,11 @@ function buangBatal(rows, batal) {
 }
 
 // Data Uang Masuk (hanya baca), sumbernya sama dengan tab CARI
-let um = new Map();
+let um = new Map(), umSemua = [];
 async function muatUM() {
   const rows = [], sudah = new Set();
-  const tambah = (x, tgl) => rows.push({faktur: String(x.no_faktur || x.faktur || '').trim().toUpperCase(), tgl: x.tgl || x.tanggal || tgl || '',
+  const tambah = (x, tgl, bln) => rows.push({iso: tglBaku(x.tanggal_laporan_str || x.tgl || x.tanggal || tgl, bln),
+    faktur: String(x.no_faktur || x.faktur || '').trim().toUpperCase(), tgl: x.tgl || x.tanggal || tgl || '',
     tglFaktur: x.tgl_faktur || x.tanggal_faktur || x.tglFaktur || '',
     ket: String(x.ket || ''), toko: x.nama_toko || x.toko || '', tagihan: Number(x.tagihan) || 0, section: x.section || '',
     cash: (Number(x.minyak_cash ?? x.mCash) || 0) + (Number(x.rupa_cash ?? x.rCash) || 0),
@@ -396,8 +405,9 @@ async function muatUM() {
     for (let m = 1; m <= 12; m++) {
       if (sudah.has(dua(m))) continue;
       const bln = await baca('laporan_uang_masuk_db', 'kv', `month:${y}-${dua(m)}`);
-      for (const d of bln?.days || []) for (const x of d.txns || []) tambah(x, d.tgl);
+      for (const d of bln?.days || []) for (const x of d.txns || []) tambah(x, d.tgl, `${y}-${dua(m)}`);
     }
+  umSemua = rows;
   um = new Map();
   rows.forEach(r => { if (r.faktur) (um.get(r.faktur) || um.set(r.faktur, []).get(r.faktur)).push(r); });
 }
@@ -793,11 +803,76 @@ el('lihatDTH').onclick = () => {
   sejajar();
 };
 
+// ===== Cek DTH-UM: tagihan tanggal X harus disetor pada tanggal X =====
+// ubah berbagai bentuk tanggal menjadi yyyy-mm-dd; bln (yyyy-mm) melengkapi bagian yang tidak ditulis
+function tglBaku(v, bln) {
+  if (typeof v === 'number' && v > 20000) return new Date(Math.round((v - 25569) * 864e5)).toISOString().slice(0, 10);
+  const t = String(v || '').trim();
+  let m = t.match(/^(\d{4})-(\d\d?)-(\d\d?)/);
+  if (m) return `${m[1]}-${dua(m[2])}-${dua(m[3])}`;
+  m = t.match(/^(\d\d?)(?:[\/-](\d\d?)(?:[\/-](\d{2}|\d{4}))?)?$/);
+  if (!m) return '';
+  const [y, b] = String(bln || '').split('-');
+  const thn = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : y || new Date().getFullYear();
+  const bulan = m[2] || b;
+  return bulan ? `${thn}-${dua(bulan)}-${dua(m[1])}` : '';
+}
+const tampilTgl = t => t.split('-').reverse().join('/');
+const kunci = v => String(v || '').trim().toUpperCase();
+async function muatCek() {
+  el('cekInfo').textContent = 'Memuat...';
+  try { await muatUM(); } catch (e) { el('cekInfo').textContent = 'Gagal memuat Data Uang Masuk: ' + e.message; return; }
+  const semua = [...new Set([...allData.map(r => tglBaku(r.tanggal_dropping)), ...umSemua.map(r => r.iso)].filter(Boolean))].sort().reverse();
+  const lama = el('cekTgl').value;
+  el('cekTgl').innerHTML = semua.map(t => `<option value="${t}">${tampilTgl(t)}</option>`).join('');
+  // awal: tanggal terbaru yang punya DTH dan uang masuk
+  const adaUM = new Set(umSemua.map(r => r.iso)), adaDTH = new Set(allData.map(r => tglBaku(r.tanggal_dropping)));
+  el('cekTgl').value = semua.includes(lama) ? lama : semua.find(t => adaUM.has(t) && adaDTH.has(t)) || semua[0] || '';
+  isiPilihan('cekSales', 'Semua Salesman', [...new Set(allData.map(r => r.salesman).filter(Boolean))].sort());
+  cekDTHUM();
+}
+function cekDTHUM() {
+  const t = el('cekTgl').value, sales = el('cekSales').value, status = el('cekStatus').value;
+  const rp = n => Math.round(n).toLocaleString('id-ID');
+  const kelompok = list => list.reduce((m, r) => { const k = kunci(r.no_faktur ?? r.faktur); (m.get(k) || m.set(k, []).get(k)).push(r); return m; }, new Map());
+  const dth = kelompok(allData.filter(r => tglBaku(r.tanggal_dropping) === t));
+  const masuk = kelompok(umSemua.filter(r => r.iso === t));
+  const lain = (list, tgl) => [...new Set(list.map(tgl).filter(x => x && x !== t))].map(tampilTgl).join(', ');
+  const baris = [...new Set([...dth.keys(), ...masuk.keys()])].map(k => {
+    const d = dth.get(k) || [], u = masuk.get(k) || [];
+    const tagihan = d.reduce((n, r) => n + (Number(r.tagihan) || 0), 0);
+    const cash = u.reduce((n, r) => n + r.cash, 0), tf = u.reduce((n, r) => n + r.tf, 0), bayar = cash + tf;
+    const hasil = !d.length ? 'Tidak ada di DTH' : !bayar ? 'Belum setor'
+      : bayar < tagihan - TOLERANSI ? 'Kurang' : bayar > tagihan + TOLERANSI ? 'Lebih' : 'Cocok';
+    let ket = hasil === 'Kurang' || hasil === 'Lebih' ? `${hasil} Rp ${rp(Math.abs(bayar - tagihan))}` : hasil;
+    if (hasil === 'Belum setor' && um.has(k)) { const x = lain(um.get(k), r => r.iso); if (x) ket += ` (ada UM tgl ${x})`; }
+    if (!d.length) { const x = lain(allData.filter(r => kunci(r.no_faktur) === k), r => tglBaku(r.tanggal_dropping)); if (x) ket += ` (DTH tgl ${x})`; }
+    return {k, d, u, tagihan, cash, tf, hasil, ket};
+  }).filter(b => (!sales || b.d.some(r => r.salesman === sales)) && (!status || b.hasil === status))
+    .sort((a, b) => !a.d.length - !b.d.length || String(a.d[0]?.salesman).localeCompare(String(b.d[0]?.salesman)) || a.k.localeCompare(b.k));
+  const gab = (list, f) => [...new Set(list.map(f))].map(esc).join('<br>');
+  el('isiCek').innerHTML = baris.map(b => `<tr class="${b.hasil === 'Cocok' ? 'cocok' : ''}">` + (b.d.length
+    ? `<td>${esc(b.k)}${b.d.length > 1 ? ` (${b.d.length} baris)` : ''}</td><td>${gab(b.d, r => r.nama_outlet)}</td><td>${gab(b.d, r => r.salesman)}</td><td align="right">${rp(b.tagihan)}</td>`
+    : '<td colspan="4" class="belum">Tidak ada di DTH tanggal ini</td>') + (b.u.length
+    ? `<td class="batas">${esc(b.k || 'Tanpa nomor')}</td><td>${gab(b.u, r => r.toko)}</td><td align="right">${rp(b.cash)}</td><td align="right">${rp(b.tf)}</td><td>${gab(b.u, r => r.ket)}</td>`
+    : '<td colspan="5" class="batas belum">Tidak ada uang masuk tanggal ini</td>') +
+    `<td class="${b.hasil === 'Cocok' ? '' : 'belum'}">${esc(b.ket)}</td></tr>`).join('') || '<tr><td colspan="10">Tidak ada data</td></tr>';
+  const jml = (list, f) => rp(list.reduce((n, b) => n + f(b), 0));
+  const di = baris.filter(b => b.d.length), luar = baris.filter(b => !b.d.length);
+  el('cekInfo').textContent = `Tagihan DTH Rp ${jml(di, b => b.tagihan)} (${di.length} faktur) · Uang masuk dari DTH Rp ${jml(di, b => b.cash + b.tf)} · Uang masuk di luar DTH Rp ${jml(luar, b => b.cash + b.tf)} (${luar.length}) · Total uang masuk Rp ${jml(baris, b => b.cash + b.tf)} (Cash ${jml(baris, b => b.cash)}, TF ${jml(baris, b => b.tf)}) · Cocok ${baris.filter(b => b.hasil === 'Cocok').length}, belum setor ${baris.filter(b => b.hasil === 'Belum setor').length}`;
+}
+['cekTgl', 'cekSales', 'cekStatus'].forEach(id => el(id).oninput = cekDTHUM);
+const geserTgl = n => { const s = el('cekTgl'), i = s.selectedIndex + n; if (i >= 0 && i < s.options.length) { s.selectedIndex = i; cekDTHUM(); } };
+el('cekMundur').onclick = () => geserTgl(1);
+el('cekMaju').onclick = () => geserTgl(-1);
+
 function subTab(nama) {
   el('subDTH').hidden = nama !== 'dth';
   el('subPJ').hidden = nama !== 'pj';
   document.querySelectorAll('.sub button').forEach(b => b.classList.toggle('aktif', b.dataset.s === nama));
+  el('subCek').hidden = nama !== 'cek';
   if (nama === 'pj') muatPJ();
+  if (nama === 'cek') muatCek();
 }
 document.querySelector('.sub').onclick = e => { if (e.target.dataset.s) subTab(e.target.dataset.s); };
 </script>
