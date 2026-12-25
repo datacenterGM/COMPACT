@@ -43,6 +43,8 @@ html[data-theme=dark] #kalender{background:#1e293b;border-color:#475569}
 #detail{border:1px solid #94a3b8;border-radius:8px;max-width:94vw}
 #detail table{margin:8px 0}
 html[data-theme=dark] #detail{background:#1e293b;color:#f1f5f9}
+#kotakQ{display:flex;gap:4px;width:33.33%;min-width:280px}
+#kotakQ input{flex:1;min-width:0}
 </style></head><body>
 <div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">PJ-DTH</button></div>
 <div id="subDTH">
@@ -62,7 +64,7 @@ html[data-theme=dark] #detail{background:#1e293b;color:#f1f5f9}
 </div>
 <dialog id="detail"></dialog>
 <div id="subPJ" hidden>
-<div class="bar"><input id="q" placeholder="Ketik No Faktur / Customer / Alamat" style="flex:1"></div>
+<div class="bar"><span id="kotakQ"><input id="q" placeholder="Ketik No Faktur / Customer / Alamat"><button id="hapusQ" title="Hapus pencarian" aria-label="Hapus pencarian">✕</button></span></div>
 <div class="dua">
 <section><div class="bar"><b>DATA PENJUALAN</b><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="salesPJ"></select><select id="blnPJ"></select><span id="metaPJ"></span></div>
 <div class="wrap"><table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Produk</th><th>Rp Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th><th>Pembayaran</th></tr></thead><tbody id="isiPJ"></tbody></table></div></section>
@@ -339,25 +341,24 @@ function cariPJ() {
     f.items.push(r); f.total += Number(r.Total) || 0;
   });
   const kiri = [...faktur.entries()].filter(([, f]) =>
-    (q ? cocok(f.r['No. Faktur'], f.r.Customer, f.r.Alamat) : !!sales) &&
+    (q ? cocok(f.r['No. Faktur'], f.r.Customer, f.r.Alamat) : !!(sales || bp)) &&
     (!sales || String(f.r.Sales || '').trim() === sales) && (!bp || bulanDari(f.r.Tanggal) === bp) &&
     (!bayar || String(f.r.Pembayaran).toUpperCase() === bayar))
     .sort((a, b) => urut(b[1].r.Tanggal).localeCompare(urut(a[1].r.Tanggal)));
 
   // DTH: cocok dengan kata kunci, atau fakturnya tampil di kiri
   const terkait = new Set(kiri.map(([k]) => k));
-  const kanan = allData.filter(r => (cocok(r.no_faktur, r.nama_outlet, r.alamat) || terkait.has(String(r.no_faktur).trim().toUpperCase())) &&
+  const kanan = allData.filter(r => (cocok(r.no_faktur, r.nama_outlet, r.alamat) || terkait.has(String(r.no_faktur).trim().toUpperCase()) || (!q && !sales && !bp && !!bd)) &&
     (!bd || bulanDari(r.tanggal_dropping) === bd))
     .sort((a, b) => urut(b.tanggal_dropping).localeCompare(urut(a.tanggal_dropping)));
 
-  const kosong = (n, t) => `<tr><td colspan="${n}">${q.length > 1 || (!q && sales) ? t : 'Ketik minimal 2 huruf/angka, atau pilih sales'}</td></tr>`;
-  el('isiPJ').innerHTML = kiri.slice(0, 200).map(([, f]) => '<tr>' + sel([f.r.Tanggal, f.r['No. Faktur']]) + `<td class="produk" data-i="${pj.indexOf(f.r)}" title="Klik untuk lihat detail produk">${label(f.items)}</td>` +
+  const kosong = (n, t) => `<tr><td colspan="${n}">${q.length > 1 || (!q && (sales || bp || (n === 5 && bd))) ? t : 'Ketik minimal 2 huruf/angka, atau pilih sales / bulan'}</td></tr>`;
+  el('isiPJ').innerHTML = kiri.map(([, f]) => '<tr>' + sel([f.r.Tanggal, f.r['No. Faktur']]) + `<td class="produk" data-i="${pj.indexOf(f.r)}" title="Klik untuk lihat detail produk">${label(f.items)}</td>` +
     sel([rp(f.total), f.r.Customer, f.r.Alamat, f.r.Sales, f.r.Pembayaran]) + '</tr>').join('') || kosong(8, pj.length ? 'Tidak ada data penjualan' : 'Data penjualan belum ada di browser ini');
-  el('isiDTH').innerHTML = kanan.slice(0, 200).map(r => '<tr>' + sel([r.tanggal_dropping, r.no_faktur, r.nama_outlet, r.salesman, rp(r.tagihan)]) + '</tr>').join('')
+  el('isiDTH').innerHTML = kanan.map(r => '<tr>' + sel([r.tanggal_dropping, r.no_faktur, r.nama_outlet, r.salesman, rp(r.tagihan)]) + '</tr>').join('')
     || kosong(5, 'Belum tercatat di DTH');
-  const batas = n => n > 200 ? ' (tampil 200)' : '';
-  el('metaPJ').textContent = `${kiri.length} faktur · Rp ${rp(kiri.reduce((s, [, f]) => s + f.total, 0))}${batas(kiri.length)}`;
-  el('metaDTH').textContent = `${kanan.length} catatan${batas(kanan.length)}`;
+  el('metaPJ').textContent = `${kiri.length} faktur · Rp ${rp(kiri.reduce((s, [, f]) => s + f.total, 0))}`;
+  el('metaDTH').textContent = `${kanan.length} catatan`;
 }
 // Label produk seperti di tab CARI: FITRI = minyak, RUPA2 = lainnya
 function label(items) {
@@ -373,6 +374,7 @@ el('isiPJ').onclick = e => {
     <button>Tutup</button></form>`;
   el('detail').showModal();
 };
+el('hapusQ').onclick = () => { el('q').value = ''; el('q').focus(); cariPJ(); };
 ['q', 'bayar', 'salesPJ', 'blnPJ', 'blnDTH'].forEach(id => el(id).oninput = cariPJ);
 
 function subTab(nama) {
