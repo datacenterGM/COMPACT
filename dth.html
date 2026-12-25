@@ -84,7 +84,7 @@ html[data-theme=dark] #subPJ .dua th{background:#334155;color:#e2e8f0;border-col
 #subPJ .dua .bar :is(select,button){font-size:12px;padding-left:4px;padding-right:4px}
 #subPJ #unduh{width:70px}
 </style></head><body>
-<div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">PJ-DTH</button></div>
+<div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">Cek PJ-DTH-UM</button></div>
 <div id="subDTH">
 <div class="bar">
 <select id="bulan"></select><span id="kal"><button id="tombolTgl">📅 Semua Tanggal</button><div id="kalender" hidden></div></span><select id="salesman"></select>
@@ -659,31 +659,42 @@ async function simpanRapi(rows, kolom, namaFile) {
     const t = /^Tgl|^Tanggal/.test(k) && String(v).match(/^(\d\d)\/(\d\d)\/(\d\d|\d{4})$/);
     return t ? (Date.UTC(t[3].length === 2 ? 2000 + +t[3] : +t[3], t[2] - 1, +t[1]) - Date.UTC(1899, 11, 30)) / 864e5 : v ?? '';
   };
-  const jumlah = kolom.map((k, i) => i === 0 ? 'TOTAL' : uang.includes(k) ? rows.reduce((t, r) => t + (Number(r[k]) || 0), 0) : '');
-  const data = [kolom.map(grup), kolom.map(judul), ...rows.map(r => kolom.map(k => nilai(k, r[k]))), jumlah];
-  const ws = X.utils.aoa_to_sheet(data);
+  // susunan: kolom A kosong, baris 2 judul dan waktu simpan, tabel mulai baris 4
+  const isiData = rows.map(r => kolom.map(k => (k === 'Cash' || k === 'TF') && !r[k] ? '' : nilai(k, r[k])));
+  const data = [kolom.map(grup), kolom.map(judul), ...isiData];
+  const ws = X.utils.aoa_to_sheet(data, {origin: 'B4'});
+  const sel = (r, c) => ws[X.utils.encode_cell({r, c})] || (ws[X.utils.encode_cell({r, c})] = {t: 's', v: ''});
+  const font = tambah => ({name: 'Calibri', sz: 11, ...tambah});
   const garis = {style: 'thin', color: {rgb: 'C3CFDE'}}, border = {top: garis, bottom: garis, left: garis, right: garis};
   const isi = rgb => ({patternType: 'solid', fgColor: {rgb}});
-  data.forEach((baris, y) => baris.forEach((v, x) => {
-    const sel = ws[X.utils.encode_cell({r: y, c: x})] || (ws[X.utils.encode_cell({r: y, c: x})] = {t: 's', v: ''});
-    const k = kolom[x], r = rows[y - 2], tanggal = /^Tgl|^Tanggal/.test(k);
-    sel.s = {border, font: {name: 'Calibri', sz: 11}, alignment: {vertical: 'center', horizontal: tanggal ? 'center' : uang.includes(k) ? 'right' : 'left'}};
-    if (y < 2) Object.assign(sel.s, {fill: isi(y ? 'DBE3EE' : 'B8C7DC'), font: {name: 'Calibri', sz: 11, bold: true}, alignment: {horizontal: 'center', vertical: 'center'}});
-    else if (y === data.length - 1) Object.assign(sel.s, {fill: isi('DBE3EE'), font: {name: 'Calibri', sz: 11, bold: true}});
-    else if (r.Ket === 'LUNAS') sel.s.fill = isi('E2E5EA');
-    if (y > 1 && String(v).startsWith('Belum')) sel.s.font = {name: 'Calibri', sz: 11, color: {rgb: 'DC2626'}};
-    if (y > 1 && typeof v === 'number') sel.z = tanggal ? 'dd/mm/yyyy' : '#,##0';
+  // warna per kelompok: judul, nama kolom, baris LUNAS
+  const warna = {'DATA PENJUALAN': ['B8C7DC', 'DBE3EE', 'E2E5EA'], 'DTH': ['F4B183', 'FBE5D6', 'FDF2EA'],
+    'DATA UM': ['9BBB59', 'D7E4BC', 'EBF1DE'], 'ANOMALI': ['BFBFBF', 'D9D9D9', 'EDEDED']};
+  data.forEach((baris, y) => kolom.forEach((k, x) => {
+    const c = sel(y + 3, x + 1), v = baris[x], tanggal = /^Tgl|^Tanggal/.test(k), w = warna[grup(k)];
+    c.s = {border, font: font(), alignment: {vertical: 'center', horizontal: tanggal ? 'center' : uang.includes(k) ? 'right' : 'left'}};
+    if (y < 2) Object.assign(c.s, {fill: isi(w[y]), font: font({bold: true}), alignment: {horizontal: 'center', vertical: 'center'}});
+    else {
+      if (rows[y - 2].Ket === 'LUNAS') c.s.fill = isi(w[2]);
+      if (String(v).startsWith('Belum')) c.s.font = font({color: {rgb: 'DC2626'}});
+      if (typeof v === 'number') c.z = tanggal ? 'dd/mm/yyyy' : '#,##0';
+    }
   }));
+  const kini = new Date(), akhir = kolom.length;
+  const d2 = n => String(n).padStart(2, '0');
+  Object.assign(sel(1, 1), {v: 'Croscek Data Penjualan-Data Uang Masuk -Data Tagihan', s: {font: font()}});
+  Object.assign(sel(1, akhir), {v: `data tgl ${d2(kini.getDate())}/${d2(kini.getMonth() + 1)}/${kini.getFullYear()} jam ${d2(kini.getHours())}:${d2(kini.getMinutes())}`,
+    s: {font: font(), alignment: {horizontal: 'right'}}});
+  ws['!ref'] = X.utils.encode_range({s: {r: 0, c: 0}, e: {r: data.length + 2, c: akhir}});
   // judul kelompok digabung
-  ws['!merges'] = [];
-  data[0].forEach((g, x) => { if (x && data[0][x - 1] === g) ws['!merges'].at(-1).e.c = x; else ws['!merges'].push({s: {r: 0, c: x}, e: {r: 0, c: x}}); });
-  ws['!merges'] = ws['!merges'].filter(m => m.e.c > m.s.c);
+  const gabungan = [];
+  data[0].forEach((g, x) => { if (x && data[0][x - 1] === g) gabungan.at(-1).e.c = x + 1; else gabungan.push({s: {r: 3, c: x + 1}, e: {r: 3, c: x + 1}}); });
+  ws['!merges'] = gabungan.filter(m => m.e.c > m.s.c);
   // lebar kolom mengikuti isi terpanjang
-  ws['!cols'] = kolom.map((k, x) => ({wch: Math.min(40, Math.max(8, ...data.slice(1).map(b =>
-    /^Tgl|^Tanggal/.test(k) && typeof b[x] === 'number' ? 10 : typeof b[x] === 'number' ? b[x].toLocaleString('id-ID').length : String(b[x]).length)) + 3)}));
-  ws['!autofilter'] = {ref: X.utils.encode_range({s: {r: 1, c: 0}, e: {r: data.length - 2, c: kolom.length - 1}})};
+  ws['!cols'] = [{wch: 3}, ...kolom.map((k, x) => ({wch: Math.min(40, Math.max(5, ...data.slice(1).map(b =>
+    /^Tgl|^Tanggal/.test(k) && typeof b[x] === 'number' ? 10 : typeof b[x] === 'number' ? b[x].toLocaleString('id-ID').length : String(b[x]).length)) + 2)}))];
   const wb = X.utils.book_new();
-  X.utils.book_append_sheet(wb, ws, 'PJ-DTH');
+  X.utils.book_append_sheet(wb, ws, 'Cek PJ-DTH-UM');
   X.writeFile(wb, namaFile);
 }
 el('unduh').onchange = () => {
