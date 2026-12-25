@@ -388,8 +388,10 @@ function cekAnomali(k, f, drops) {
   const hasil = [], rp = n => Math.round(n).toLocaleString('id-ID');
   const beda = drops.find(r => Math.abs(r.tagihan - f.total) >= TOLERANSI);
   if (beda) hasil.push(`Tagihan beda (${beda.tagihan > f.total ? '+' : '-'}${rp(Math.abs(beda.tagihan - f.total))})`);
-  const tgl = iso(f.r.Tanggal);
-  if (drops.some(r => r.tanggal_dropping && iso(r.tanggal_dropping) < tgl)) hasil.push('Drop sebelum tanggal faktur');
+  // tahun penjualan bisa 2 angka (30/11/26), di DTH 4 angka
+  const penuh = t => iso(String(t || '').replace(/\/(\d\d)$/, '/20$1'));
+  const tgl = penuh(f.r.Tanggal);
+  if (drops.some(r => r.tanggal_dropping && penuh(r.tanggal_dropping) < tgl)) hasil.push('Tgl Drop lebih awal dari tgl faktur');
   const toko = polos(f.r.Customer);
   if (drops.some(r => { const o = polos(r.nama_outlet); return o && toko && !o.includes(toko) && !toko.includes(o); })) hasil.push('Nama toko beda');
   if (new Set(drops.map(r => r.tanggal_dropping)).size < drops.length) hasil.push('Dobel di tanggal drop yang sama');
