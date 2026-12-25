@@ -1118,6 +1118,8 @@ function buildFakturRows(pay, rows, byPay) {
       } else e.flag = e.tk > um.last ? 'laporan' : 'belum';
     }
   });
+  /* Cash kurang bayar ikut dihitung sebagai piutang */
+  if (!isTmp) out.forEach(e => { if (e.flag === 'beda' && e.um && e.tot - e.um.tot >= 1) e.sisa = e.tot - e.um.tot; });
   out.forEach(applyReview);
   /* ditempel setelah applyReview supaya tanda "sudah dicek" yang lama tidak berubah */
   out.forEach(e => { e.dobel = cekDobel(e); if (e.dobel) e.ket = '⚠ UM DOBEL (' + e.dobel.lagi.map(x => cekFmtIso(x.tgl)).join(', ') + ') ' + (e.ket || ''); });
@@ -1150,7 +1152,10 @@ function applyReview(e) {
   const rv = e.k ? reviews[e.k] : null;
   e.rv = rv || null;
   if (!rv || rv.st !== 'lunas') return;
-  if (rv.sig !== e.sig) { e.stale = true; if (e.ket) e.ket += ' ⚠ data berubah sejak dicek'; return; }
+  if (rv.sig !== e.sig) {
+    if (e.flag === 'ok' && !e.noBeda && !(e.idn && e.idn.any) && !e.tokoBeda && !e.cashBeda) return;   // sudah bersih: tidak perlu cek ulang
+    e.stale = true; if (e.ket) e.ket += ' ⚠ data berubah sejak dicek'; return;
+  }
   e.reviewed = rv; e.flagAsli = e.flag; e.ketAsli = e.ket;
   e.flag = 'dicek';
   if (e.sisa !== undefined) { e.sisaAsli = e.sisa; e.sisa = 0; }
@@ -1195,7 +1200,7 @@ function computeList() {
   else if (stat === 'CEK') list = list.filter(needCek);
   else if (stat === 'NOMORUM') list = list.filter(isNoBeda);
   else if (stat === 'CICIL') list = list.filter(e => e.flag === 'cicil');
-  else if (stat === 'PIUTANG') list = list.filter(e => ['belum', 'laporan', 'tbelum', 'cicil', 'nol'].indexOf(e.flag) >= 0);
+  else if (stat === 'PIUTANG') list = list.filter(e => ['belum', 'laporan', 'tbelum', 'cicil', 'nol'].indexOf(e.flag) >= 0 || (e.flag === 'beda' && e.sisa > 1));
   else if (stat === 'DICEKOK') list = list.filter(e => e.flag === 'dicek' && !dicekSelisih(e));
   else if (stat === 'DOBEL') list = list.filter(e => e.dobel);
   else if (stat === 'DICEKSELISIH') list = list.filter(dicekSelisih);
@@ -1225,7 +1230,7 @@ function piutangSum(list) {
   list.forEach(e => {
     if (e.flag === 'belum' || e.flag === 'laporan' || e.flag === 'tbelum') { p.nB++; p.sB += e.tot; bucket(e, e.tot); }
     else if (e.flag === 'cicil') { p.nT++; p.sT += e.sisa || 0; bucket(e, e.sisa || 0); }
-    else if (e.flag === 'nol') { p.nK++; p.sK += e.sisa || 0; bucket(e, e.sisa || 0); }
+    else if (e.flag === 'nol' || (e.flag === 'beda' && e.sisa > 1)) { p.nK++; p.sK += e.sisa || 0; bucket(e, e.sisa || 0); }
   });
   p.n = p.nB + p.nT + p.nK; p.s = p.sB + p.sT + p.sK;
   return p;
@@ -1693,7 +1698,7 @@ $('fBasis').addEventListener('change', () => { populateSales(); refilter(); });
 /* Klik kartu piutang -> modal berisi daftar fakturnya (mengikuti filter yang sedang aktif) */
 function openPiutang(kind) {
   const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID'), N = v => Number(v).toLocaleString('id-ID');
-  const isB = e => e.flag === 'belum' || e.flag === 'laporan' || e.flag === 'tbelum', isT = e => e.flag === 'cicil', isK = e => e.flag === 'nol';
+  const isB = e => e.flag === 'belum' || e.flag === 'laporan' || e.flag === 'tbelum', isT = e => e.flag === 'cicil', isK = e => e.flag === 'nol' || (e.flag === 'beda' && e.sisa > 1);
   const any = e => isB(e) || isT(e) || isK(e);
   const def = {
     belum: ['Belum bayar', isB], titip: ['Sisa titip', isT], kurang: ['Kurang bayar / Rp 0', isK], total: ['Total piutang', any],
@@ -2274,7 +2279,7 @@ function buildSubWorkbook(ExcelJS, c) {
     if (c.isTmp) {
       const ket = e.ket ? e.ket + ((e.pays && e.pays.length && (e.flag === 'cicil' || e.pays.length > 1)) ? ' → ' + e.detail : '') : '';
       const pm = xlsAngka(e); net += pm[1] || 0; vals.push(...pm, ket);
-    } else { const pm = xlsAngka(e); net += pm[1] || 0; vals.push(u ? (e.statusUM || '') : '', ...pm, u ? (e.ket || '') : ''); }
+    } else { const pm = xlsAngka(e); net += pm[1] || 0; vals.push(u ? (e.statusUM || '') : '', ...pm, (u || e.flag === 'tbelum') ? (e.ket || '') : ''); }
     const row = ws.addRow(vals);
     for (let ci = 1; ci <= N; ci++) {
       if (ci === SP) continue;
