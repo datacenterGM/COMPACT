@@ -1542,6 +1542,7 @@ function openDetail(e) {
       (e.k ? '<button type="button" class="btn btn-g" data-act="payflip" title="Pindahkan faktur ini ke kelompok ' + (curPayNow === 'TEMPO' ? 'Cash' : 'Tempo') + '">' + ICO.swap + ' Pindah ke ' + (curPayNow === 'TEMPO' ? 'Cash' : 'Tempo') + '</button>' : '') +
       (e.k && payMap[e.k] ? '<button type="button" class="btn btn-g" data-act="payreset" title="Kembalikan ke data Excel">↩ Kembalikan ke Excel (' + pe(payMap[e.k].orig || 'asal') + ')</button>' : '') +
       '<button type="button" class="btn btn-g" data-act="note"' + (canMark ? '' : ' disabled') + '>' + ICO.save + ' Simpan catatan</button>' +
+      (e.stale ? '<button type="button" class="btn btn-w" data-act="unmark" title="Hapus tanda dicek yang lama. Faktur tidak dianggap lunas, catatan tetap ada.">↩ Hapus tanda lama</button>' : '') +
       (e.reviewed ? '<button type="button" class="btn btn-w" data-act="unmark">↩ Batalkan tanda dicek</button>' : '<button type="button" class="btn btn-ok" data-act="ok"' + (canMark ? '' : ' disabled') + '>' + ICO.check + ' Sudah dicek &amp; Lunas</button>') +
     '</div>';
   $('mdl').classList.add('show');
