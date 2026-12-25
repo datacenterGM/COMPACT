@@ -83,6 +83,8 @@ html[data-theme=dark] #subPJ .dua th{background:#334155;color:#e2e8f0;border-col
 #subPJ .dua .bar{column-gap:4px}
 #subPJ .dua .bar :is(select,button){font-size:12px;padding-left:4px;padding-right:4px}
 #subPJ #unduh{width:70px}
+.dua.tanpaDTH section:nth-child(2){display:none}
+@media(min-width:1201px){.dua.tanpaDTH{grid-template-columns:minmax(0,12fr) minmax(0,6fr)}}
 </style></head><body>
 <div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">Cek PJ-DTH-UM</button></div>
 <div id="subDTH">
@@ -102,10 +104,10 @@ html[data-theme=dark] #subPJ .dua th{background:#334155;color:#e2e8f0;border-col
 </div>
 <dialog id="detail"></dialog>
 <div id="subPJ" hidden>
-<div class="bar"><span id="kotakQ"><input id="q" autocomplete="off" placeholder="Ketik No Faktur / Customer / Alamat"><button id="hapusQ" title="Hapus pencarian" aria-label="Hapus pencarian">✕</button></span></div>
+<div class="bar"><span id="kotakQ"><input id="q" autocomplete="off" placeholder="Ketik No Faktur / Customer / Alamat"><button id="hapusQ" title="Hapus pencarian" aria-label="Hapus pencarian">✕</button></span><button id="lihatDTH"></button></div>
 <div class="dua">
 <section><div class="kepalaPanel"><div class="bar"><b>DATA PENJUALAN</b><select id="bayar"><option value="">Semua Bayar</option><option value="CASH">Cash</option><option value="TEMPO">Tempo</option></select><select id="salesPJ"></select><select id="blnPJ"></select><select id="status"><option value="">Semua Status DTH</option><option value="belum">Belum ada di DTH</option><option value="sudah">Sudah ada di DTH</option><option value="cek">Belum di DTH &amp; belum lunas</option><option value="anomali">Anomali Data</option></select><select id="unduh" aria-label="Simpan Excel"><option value="">Excel</option><option value="2">Penjualan + Uang Masuk</option><option value="3">Ketiga tabel</option></select><span id="metaPJ"></span></div></div>
-<div class="wrap"><table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Bayar</th><th>Produk</th><th>Rp Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th></tr></thead><tbody id="isiPJ"></tbody></table></div></section>
+<div class="wrap"><table><thead><tr><th>Tgl Faktur</th><th>No. Faktur</th><th>Bayar</th><th>Produk</th><th>Rp Faktur</th><th>Customer</th><th>Alamat</th><th>Sales</th></tr></thead><tbody id="isiPJ"></tbody></table></div></section>
 <section><div class="kepalaPanel"><div class="bar"><b>DTH</b><select id="blnDTH"></select><span id="metaDTH"></span></div></div>
 <div class="wrap"><table><thead><tr><th>Tgl DTH</th><th>No. Faktur</th><th>Outlet</th><th>Salesman</th><th>Tagihan</th></tr></thead><tbody id="isiDTH"></tbody></table></div></section>
 <section><div class="kepalaPanel"><div class="bar"><b>DATA UM</b><span id="metaUM"></span></div></div>
@@ -652,7 +654,7 @@ async function simpanRapi(rows, kolom, namaFile) {
   let X;
   try { X = await muatGaya(); } catch (e) { alert('Pustaka warna gagal dimuat (cek internet). File disimpan tanpa warna.'); X = XLSX; }
   const grup = k => /DTH$|^Tgl DTH/.test(k) ? 'DTH' : ['Tgl UM', 'Tgl Faktur UM', 'Ket', 'Cash', 'TF'].includes(k) ? 'DATA UM' : k === 'Anomali' ? 'ANOMALI' : 'DATA PENJUALAN';
-  const judul = k => k === 'Tgl Faktur UM' ? 'Tgl Faktur' : k === 'Tgl DTH' ? k : k.replace(/ DTH$/, '');
+  const judul = k => k === 'Tgl Faktur UM' || k === 'Tanggal' ? 'Tgl Faktur' : k === 'Tgl DTH' ? k : k.replace(/ DTH$/, '');
   const uang = ['Rp Faktur', 'Tagihan DTH', 'Cash', 'TF'];
   // tanggal tunggal yang lengkap disimpan sebagai tanggal Excel, selain itu tetap teks
   const nilai = (k, v) => {
@@ -712,6 +714,19 @@ el('unduh').onchange = () => {
 // pencarian dijalankan setelah berhenti mengetik, bukan di setiap huruf
 let tunda;
 el('q').oninput = () => { clearTimeout(tunda); tunda = setTimeout(cariPJ, 350); };
+
+// tabel DTH bisa disembunyikan; pilihan diingat di browser ini
+function aturDTH(sembunyi) {
+  document.querySelector('.dua').classList.toggle('tanpaDTH', sembunyi);
+  el('lihatDTH').textContent = sembunyi ? 'Tampilkan DTH' : 'Sembunyikan DTH';
+}
+aturDTH(localStorage.getItem('sembunyiDTH') === '1');
+el('lihatDTH').onclick = () => {
+  const sembunyi = !document.querySelector('.dua').classList.contains('tanpaDTH');
+  localStorage.setItem('sembunyiDTH', sembunyi ? '1' : '0');
+  aturDTH(sembunyi);
+  sejajar();
+};
 
 function subTab(nama) {
   el('subDTH').hidden = nama !== 'dth';
