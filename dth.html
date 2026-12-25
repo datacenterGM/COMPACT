@@ -487,13 +487,16 @@ function cariPJ() {
     });
     tempo.forEach(list => { if (new Set(list.map(([, f]) => f.r.Tanggal)).size > 1) list.forEach(([k]) => dobel.add(k)); });
   }
+  // tanggal nota tertua tiap toko Tempo Dobel
+  const tertua = new Map();
+  dobel.forEach(k => { const f = faktur.get(k), t = toko(f), d = urut(f.r.Tanggal); if (!tertua.has(t) || d < tertua.get(t)) tertua.set(t, d); });
   const kiri = [...faktur.entries()].filter(([k, f]) =>
     (q ? cocok(f.r['No. Faktur'], f.r.Customer, f.r.Alamat) : !!(sales || bp || status)) &&
     (!status || (status === 'dobel' ? dobel.has(k) : status === 'anomali' ? anomali.has(k) : status === 'cek' ? !diDTH.has(noF(f.r)) && !statusUM(noF(f.r), f.total)?.lunas : diDTH.has(noF(f.r)) === (status === 'sudah'))) &&
     (!sales || String(f.r.Sales || '').trim() === sales) && (!bp || pilihBln.includes(bulanDari(f.r.Tanggal))) &&
     (!bayar || String(f.r.Pembayaran).toUpperCase() === bayar))
-    // Tempo Dobel dikelompokkan per toko, nota paling lama di atas
-    .sort((a, b) => status === 'dobel' ? toko(a[1]).localeCompare(toko(b[1])) || urut(a[1].r.Tanggal).localeCompare(urut(b[1].r.Tanggal))
+    // Tempo Dobel: toko dengan nota tertua di atas, nota satu toko tetap berkumpul (tertua lebih dulu)
+    .sort((a, b) => status === 'dobel' ? tertua.get(toko(a[1])).localeCompare(tertua.get(toko(b[1]))) || toko(a[1]).localeCompare(toko(b[1])) || urut(a[1].r.Tanggal).localeCompare(urut(b[1].r.Tanggal))
       : urut(b[1].r.Tanggal).localeCompare(urut(a[1].r.Tanggal)));
 
   // DTH: cocok dengan kata kunci, atau fakturnya tampil di kiri
