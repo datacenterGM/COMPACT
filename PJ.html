@@ -698,6 +698,7 @@
         <button class="tab active" data-tab="lengkap">Data Lengkap</button>
         <button class="tab" data-tab="batal">⚠ Pelacak Batal <span class="tab-n" id="batalN"></span></button>
         <button class="tab" data-tab="cek">🔎 Cek Cash Dropping <span class="tab-n" id="cekN"></span></button>
+        <button class="tab" data-tab="ubah">📝 Riwayat Perubahan</button>
         <button class="tab" data-tab="ringkasan">📊 Ringkasan</button>
       </div>
         <label class="f fgrow"><span class="fl">CARI PRODUK / CUSTOMER / FAKTUR</span>
@@ -810,6 +811,10 @@
         </div>
         <div class="table-wrapper"><div id="table-cek"></div></div>
         <div class="pagination" id="page-cek"></div>
+      </div>
+
+      <div class="tab-content" id="tab-ubah">
+        <div class="table-wrapper"><div id="table-ubah"></div></div>
       </div>
 
       <div class="tab-content" id="tab-ringkasan">
@@ -927,6 +932,7 @@
       lengkap:     { data: [], filtered: [], page: 1, search: '' },
       batal:       { data: [], filtered: [], page: 1, search: '' },
       cek:         { data: [], filtered: [], page: 1, search: '' },
+      ubah:        { data: [], filtered: [], page: 1, search: '' },
     };
 
     const menuBtn = document.getElementById('menuBtn');
@@ -1567,7 +1573,7 @@
     function updateKpi(key) {
       const box = document.getElementById('kpiCards');
       if (!box) return;
-      if (key === 'batal' || key === 'cek' || !tabState[key]) { box.style.display = 'none'; return; }
+      if (key === 'batal' || key === 'cek' || key === 'ubah' || !tabState[key]) { box.style.display = 'none'; return; }
       box.style.display = 'grid';
       const rows = tabState[key].filtered || [];
       let omzet = 0, hpp = 0, cash = 0, tempo = 0, n = 0, skipped = 0;
@@ -1599,6 +1605,7 @@
       cekBadgeSoon();
       if (key === 'batal') { renderBatal(); return; }
       if (key === 'cek') { renderCek(); return; }
+      if (key === 'ubah') { renderUbah(); return; }
       const st = tabState[key];
       const totalRows = st.filtered.length;
       const totalPages = Math.max(1, Math.ceil(totalRows / ROWS_PER_PAGE));
@@ -2055,6 +2062,44 @@
       hbEl('hbApply').addEventListener('click', hbApplyClick);
       hbEl('hbList').addEventListener('click', e => { const b = e.target.closest('[data-hbdel]'); if (b) hbUndo(b.dataset.hbdel); });
     })();
+
+    /* ===== Sub tab Riwayat Perubahan: daftar semua perubahan yang sedang berlaku terhadap data Excel asli (hanya membaca) ===== */
+    function renderUbah() {
+      const num = v => (Number(v) || 0).toLocaleString('id-ID');
+      const ymd = k => k && k.length === 8 ? k.slice(6) + '/' + k.slice(4, 6) + '/' + k.slice(2, 4) : '';
+      const waktu = t => t ? new Date(t).toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '-';
+      const byFk = new Map();
+      allData.forEach(x => { const k = fkey(x); if (!k) return; if (!byFk.has(k)) byFk.set(k, x); });
+      const list = [], HILANG = '⚠ Faktur tidak ada di data';
+      Object.keys(batalMap).forEach(fk => {
+        const o = batalMap[fk] || {}, sn = o.snap || {}, x = byFk.get(fk) || {};
+        list.push({ at: o.at, jenis: 'Faktur dibatalkan', fk, cust: sn.Customer || x.Customer || '', ubah: 'Nilai Rp ' + num(sn.nilai) + (sn.detail ? ' · ' + sn.detail : ''), note: o.note || '', st: byFk.has(fk) ? 'Berlaku' : 'Berlaku (faktur tidak ada di Excel)' });
+      });
+      Object.keys(editMap).forEach(fk => {
+        const o = editMap[fk] || {}, x = byFk.get(fk) || {};
+        list.push({ at: o.at, jenis: 'Ubah item', fk, cust: x.Customer || '', ubah: (o.lines || []).map(l => l.p + ': ' + num(l.q0) + ' → ' + num(l.q1)).join('; '), note: o.note || '',
+          st: !byFk.has(fk) ? HILANG : o._stale ? '⚠ Tidak diterapkan penuh: baris di Excel sudah berubah' : o._redundant ? 'Excel sudah memuat perubahan ini' : 'Berlaku' });
+      });
+      Object.keys(payMap).forEach(fk => {
+        const o = payMap[fk] || {};
+        list.push({ at: o.at, jenis: 'Ubah pembayaran', fk, cust: o.cust || '', ubah: (o.orig || '?') + ' → ' + (o.to || '?'), note: '', st: byFk.has(fk) ? 'Berlaku' : HILANG });
+      });
+      Object.keys(titipMap).forEach(fk => {
+        const o = titipMap[fk] || {};
+        list.push({ at: o.at, jenis: 'Konfirmasi titip', fk, cust: o.cust || '', ubah: 'Faktur Rp ' + num(o.tot) + ', dibayar Rp ' + num(o.dr), note: '', st: byFk.has(fk) ? 'Berlaku' : HILANG });
+      });
+      hargaItems.forEach(o => {
+        const ada = allData.some(x => { const k = sortKey(x.Tanggal); return normProd(x.Produk) === o.prod && k >= o.start && k <= o.end; });
+        list.push({ at: o.at, jenis: 'Ubah harga beli', fk: '', cust: o.label || o.prod, ubah: 'Harga beli menjadi Rp ' + num(o.harga) + ' (' + ymd(o.start) + (o.start === o.end ? '' : ' s/d ' + ymd(o.end)) + ', ' + num(o.n) + ' baris)', note: '', st: ada ? 'Berlaku' : '⚠ Produk / tanggal tidak ada di data' });
+      });
+      const q = String(tabState.ubah.search || '').trim().toLowerCase();
+      const rows = list.filter(x => !q || [x.jenis, x.fk, x.cust, x.ubah, x.note, x.st].join(' | ').toLowerCase().indexOf(q) >= 0).sort((a, b) => (b.at || 0) - (a.at || 0));
+      const box = document.getElementById('table-ubah');
+      if (!rows.length) { box.innerHTML = '<div class="empty-msg">Belum ada perubahan' + (q ? ' yang cocok dengan pencarian' : '') + '</div>'; return; }
+      box.innerHTML = '<table><thead><tr><th>Waktu diubah</th><th>Jenis</th><th>No. Faktur</th><th>Customer / Produk</th><th>Perubahan (asli → baru)</th><th>Catatan</th><th>Status</th></tr></thead><tbody>' +
+        rows.map(x => '<tr' + (x.fk && byFk.has(x.fk) ? ' class="bm-row" data-bfk="' + pe(x.fk) + '" title="Klik untuk detail faktur" style="cursor:pointer"' : '') + '><td>' + pe(waktu(x.at)) + '</td><td>' + pe(x.jenis) + '</td><td>' + pe(x.fk) + '</td><td>' + pe(x.cust) + '</td><td style="white-space:normal;min-width:220px">' + pe(x.ubah) + '</td><td style="white-space:normal">' + pe(x.note) + '</td><td>' + pe(x.st) + '</td></tr>').join('') +
+        '</tbody></table>';
+    }
 
     /* ===== Tab sebagai dropdown ===== */
     (function tabDropdown() {
