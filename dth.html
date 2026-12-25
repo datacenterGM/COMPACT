@@ -637,6 +637,55 @@ function barisExcel(tiga) {
   if (tiga) dataExcel.lain.forEach(([k, list]) => rows.push({'No Faktur': k, ...isiDTH(list.slice().reverse())}));
   return rows;
 }
+// Pustaka bergaya (warna, garis) baru dimuat saat menyimpan; XLSX yang lama dikembalikan
+let gayaXLSX;
+function muatGaya() {
+  return gayaXLSX || (gayaXLSX = new Promise((ok, gagal) => {
+    const lama = window.XLSX, sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
+    sc.onload = () => { const baru = window.XLSX; window.XLSX = lama; ok(baru); };
+    sc.onerror = () => { gayaXLSX = null; gagal(); };
+    document.head.appendChild(sc);
+  }));
+}
+async function simpanRapi(rows, kolom, namaFile) {
+  let X;
+  try { X = await muatGaya(); } catch (e) { alert('Pustaka warna gagal dimuat (cek internet). File disimpan tanpa warna.'); X = XLSX; }
+  const grup = k => /DTH$|^Tgl DTH/.test(k) ? 'DTH' : ['Tgl UM', 'Tgl Faktur UM', 'Ket', 'Cash', 'TF'].includes(k) ? 'DATA UM' : k === 'Anomali' ? 'ANOMALI' : 'DATA PENJUALAN';
+  const judul = k => k === 'Tgl Faktur UM' ? 'Tgl Faktur' : k === 'Tgl DTH' ? k : k.replace(/ DTH$/, '');
+  const uang = ['Rp Faktur', 'Tagihan DTH', 'Cash', 'TF'];
+  // tanggal tunggal yang lengkap disimpan sebagai tanggal Excel, selain itu tetap teks
+  const nilai = (k, v) => {
+    const t = /^Tgl|^Tanggal/.test(k) && String(v).match(/^(\d\d)\/(\d\d)\/(\d\d|\d{4})$/);
+    return t ? (Date.UTC(t[3].length === 2 ? 2000 + +t[3] : +t[3], t[2] - 1, +t[1]) - Date.UTC(1899, 11, 30)) / 864e5 : v ?? '';
+  };
+  const jumlah = kolom.map((k, i) => i === 0 ? 'TOTAL' : uang.includes(k) ? rows.reduce((t, r) => t + (Number(r[k]) || 0), 0) : '');
+  const data = [kolom.map(grup), kolom.map(judul), ...rows.map(r => kolom.map(k => nilai(k, r[k]))), jumlah];
+  const ws = X.utils.aoa_to_sheet(data);
+  const garis = {style: 'thin', color: {rgb: 'C3CFDE'}}, border = {top: garis, bottom: garis, left: garis, right: garis};
+  const isi = rgb => ({patternType: 'solid', fgColor: {rgb}});
+  data.forEach((baris, y) => baris.forEach((v, x) => {
+    const sel = ws[X.utils.encode_cell({r: y, c: x})] || (ws[X.utils.encode_cell({r: y, c: x})] = {t: 's', v: ''});
+    const k = kolom[x], r = rows[y - 2], tanggal = /^Tgl|^Tanggal/.test(k);
+    sel.s = {border, font: {name: 'Calibri', sz: 11}, alignment: {vertical: 'center', horizontal: tanggal ? 'center' : uang.includes(k) ? 'right' : 'left'}};
+    if (y < 2) Object.assign(sel.s, {fill: isi(y ? 'DBE3EE' : 'B8C7DC'), font: {name: 'Calibri', sz: 11, bold: true}, alignment: {horizontal: 'center', vertical: 'center'}});
+    else if (y === data.length - 1) Object.assign(sel.s, {fill: isi('DBE3EE'), font: {name: 'Calibri', sz: 11, bold: true}});
+    else if (r.Ket === 'LUNAS') sel.s.fill = isi('E2E5EA');
+    if (y > 1 && String(v).startsWith('Belum')) sel.s.font = {name: 'Calibri', sz: 11, color: {rgb: 'DC2626'}};
+    if (y > 1 && typeof v === 'number') sel.z = tanggal ? 'dd/mm/yyyy' : '#,##0';
+  }));
+  // judul kelompok digabung
+  ws['!merges'] = [];
+  data[0].forEach((g, x) => { if (x && data[0][x - 1] === g) ws['!merges'].at(-1).e.c = x; else ws['!merges'].push({s: {r: 0, c: x}, e: {r: 0, c: x}}); });
+  ws['!merges'] = ws['!merges'].filter(m => m.e.c > m.s.c);
+  // lebar kolom mengikuti isi terpanjang
+  ws['!cols'] = kolom.map((k, x) => ({wch: Math.min(40, Math.max(8, ...data.slice(1).map(b =>
+    /^Tgl|^Tanggal/.test(k) && typeof b[x] === 'number' ? 10 : typeof b[x] === 'number' ? b[x].toLocaleString('id-ID').length : String(b[x]).length)) + 3)}));
+  ws['!autofilter'] = {ref: X.utils.encode_range({s: {r: 1, c: 0}, e: {r: data.length - 2, c: kolom.length - 1}})};
+  const wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, ws, 'PJ-DTH');
+  X.writeFile(wb, namaFile);
+}
 el('unduh').onchange = () => {
   const pilih = el('unduh').value;
   el('unduh').value = '';
@@ -646,9 +695,7 @@ el('unduh').onchange = () => {
   const kolom = [...new Set(rows.flatMap(Object.keys))];
   // baris khusus DTH tidak punya semua kolom: urutan kolom diambil dari baris penjualan
   const urutan = dataExcel.kiri.length ? Object.keys(rows[0]).concat(kolom.filter(x => !(x in rows[0]))) : kolom;
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows, {header: urutan}), 'PJ-DTH');
-  XLSX.writeFile(wb, pilih === '3' ? 'Penjualan-DTH-UM.xlsx' : 'Penjualan-UM.xlsx');
+  simpanRapi(rows, urutan, pilih === '3' ? 'Penjualan-DTH-UM.xlsx' : 'Penjualan-UM.xlsx');
 };
 ['status', 'bayar', 'salesPJ', 'blnPJ', 'blnDTH'].forEach(id => el(id).oninput = cariPJ);
 // pencarian dijalankan setelah berhenti mengetik, bukan di setiap huruf
