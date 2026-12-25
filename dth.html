@@ -58,7 +58,7 @@ html[data-theme=dark] #detail{background:#1e293b;color:#f1f5f9}
 .label.LUNAS{background:#e0f2fe;color:#0369a1;border-color:#7dd3fc}
 .label.LAIN{background:#fef3c7;color:#92400e;border-color:#fcd34d}
 #detail{overflow:auto}
-@media(min-width:1201px){.dua{grid-template-columns:minmax(0,10fr) minmax(0,6fr) minmax(0,5fr)}}
+@media(min-width:1201px){.dua{grid-template-columns:minmax(0,12fr) minmax(0,6fr) minmax(0,6fr)}}
 .dua th,.dua td{vertical-align:middle}
 .dua .wrap{overflow-y:hidden}
 #detail[open]{min-height:60vh;max-height:90vh;min-width:min(520px,94vw)}
@@ -97,7 +97,7 @@ html[data-theme=dark] .anom{color:#f87171}
 <section><div class="kepalaPanel"><div class="bar"><b>DTH</b><select id="blnDTH"></select><span id="metaDTH"></span></div></div>
 <div class="wrap"><table><thead><tr><th>Tgl DTH</th><th>No. Faktur</th><th>Outlet</th><th>Salesman</th><th>Tagihan</th></tr></thead><tbody id="isiDTH"></tbody></table></div></section>
 <section><div class="kepalaPanel"><div class="bar"><b>DATA UM</b><span id="metaUM"></span></div></div>
-<div class="wrap"><table><thead><tr><th>Tgl UM</th><th>Ket</th><th>Cash</th><th>TF</th></tr></thead><tbody id="isiUM"></tbody></table></div></section>
+<div class="wrap"><table><thead><tr><th>Tgl UM</th><th>Tgl Faktur</th><th>Ket</th><th>Cash</th><th>TF</th></tr></thead><tbody id="isiUM"></tbody></table></div></section>
 </div>
 </div>
 <script>
@@ -333,6 +333,7 @@ let um = new Map();
 async function muatUM() {
   const rows = [], sudah = new Set();
   const tambah = (x, tgl) => rows.push({faktur: String(x.no_faktur || x.faktur || '').trim().toUpperCase(), tgl: x.tgl || x.tanggal || tgl || '',
+    tglFaktur: x.tgl_faktur || x.tanggal_faktur || x.tglFaktur || '',
     ket: String(x.ket || ''), toko: x.nama_toko || x.toko || '', tagihan: Number(x.tagihan) || 0, section: x.section || '',
     cash: (Number(x.minyak_cash ?? x.mCash) || 0) + (Number(x.rupa_cash ?? x.rCash) || 0),
     tf: (Number(x.minyak_tf ?? x.mTf) || 0) + (Number(x.rupa_tf ?? x.rTf) || 0)});
@@ -469,7 +470,7 @@ function cariPJ() {
   htmlDTH += [...perFaktur].filter(([k]) => !terkait.has(k)).map(([, list]) => barisDTH(list)).join('');
   el('isiDTH').innerHTML = htmlDTH || kosong(5, 'Belum Ditemukan catatan di DTH');
   // DATA UM: satu baris per faktur, urutannya sama dengan penjualan; beberapa pembayaran ditumpuk
-  el('isiUM').innerHTML = kiri.map(([k, f]) => barisUM(k, f.total)).join('') || '<tr><td colspan="4">-</td></tr>';
+  el('isiUM').innerHTML = kiri.map(([k, f]) => barisUM(k, f.total, f.r.Tanggal)).join('') || '<tr><td colspan="5">-</td></tr>';
   const adaUM = kiri.filter(([k]) => um.has(k)).length;
   el('metaUM').textContent = `Ada Data = ${adaUM} · Belum Ada Data = ${kiri.length - adaUM}`;
   const belum = kiri.filter(([k]) => !diDTH.has(k));
@@ -503,13 +504,15 @@ function sejajar() {
   pasangan.forEach((list, i) => list.forEach(x => x.style.height = ukuran[i] + 'px'));
 }
 addEventListener('resize', sejajar);
-function barisUM(k, total) {
+// tanggal faktur ditulis dd/mm/yyyy seperti di tab CARI
+const tglPanjang = t => String(t || '').replace(/^(\d{4})-(\d\d)-(\d\d).*/, '$3/$2/$1').replace(/\/(\d\d)$/, '/20$1');
+function barisUM(k, total, tglPenjualan) {
   const list = um.get(k);
-  if (!list) return '<tr><td colspan="4" class="belum">Belum ada data UM</td></tr>';
+  if (!list) return '<tr><td colspan="5" class="belum">Belum ada data UM</td></tr>';
   const lunas = statusUM(k, total).lunas;
   const kol = f => list.map(f).join('<br>');
   const ket = (r, i) => lunas && i === list.length - 1 ? '<span class="label LUNAS">LUNAS</span>' : esc(r.ket || 'BAYAR');
-  return `<tr data-k="${esc(k)}" title="Klik untuk lihat data UM"><td>${kol(r => esc(r.tgl))}</td><td>${kol(ket)}</td><td>${kol(r => r.cash.toLocaleString('id-ID'))}</td><td>${kol(r => r.tf.toLocaleString('id-ID'))}</td></tr>`;
+  return `<tr data-k="${esc(k)}" title="Klik untuk lihat data UM"><td>${kol(r => esc(r.tgl))}</td><td>${kol(r => esc(tglPanjang(r.tglFaktur || tglPenjualan)))}</td><td>${kol(ket)}</td><td>${kol(r => r.cash.toLocaleString('id-ID'))}</td><td>${kol(r => r.tf.toLocaleString('id-ID'))}</td></tr>`;
 }
 
 function labelBayar(v) {
