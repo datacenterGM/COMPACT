@@ -66,6 +66,7 @@ html[data-theme=dark] #isiDTH td.belum{color:#f87171}
 #isiDTH tr[data-k]{cursor:pointer}
 #detail .geser{overflow-x:auto}
 #detail p{margin:6px 0;max-width:640px}
+#isiPJ .anom{cursor:pointer;text-decoration:underline}
 .anom{display:block;color:#dc2626;font-weight:600;font-size:11px;max-width:190px;white-space:normal}
 html[data-theme=dark] .anom{color:#f87171}
 #metaDTH,#metaPJ{flex-basis:100%}
@@ -450,7 +451,7 @@ function cariPJ() {
     .sort((a, b) => urut(b.tanggal_dropping).localeCompare(urut(a.tanggal_dropping)));
 
   const kosong = (n, t) => `<tr><td colspan="${n}">${q.length > 1 || (!q && (sales || bp || status || (n !== 9 && bd))) ? t : 'Ketik minimal 2 huruf/angka, atau pilih sales / bulan'}</td></tr>`;
-  el('isiPJ').innerHTML = kiri.map(([k, f]) => '<tr>' + sel([f.r.Tanggal]) + `<td>${esc(f.r['No. Faktur'])}${anomali.has(k) ? `<span class="anom">${esc(anomali.get(k).join(' · '))}</span>` : ''}</td>` +
+  el('isiPJ').innerHTML = kiri.map(([k, f]) => '<tr>' + sel([f.r.Tanggal]) + `<td>${esc(f.r['No. Faktur'])}${anomali.has(k) ? `<span class="anom" data-k="${esc(k)}" title="Klik untuk periksa data DTH">${esc(anomali.get(k).join(' · '))}</span>` : ''}</td>` +
     `<td>${labelBayar(f.r.Pembayaran)}</td>` +
     `<td class="produk" data-i="${pj.indexOf(f.r)}" title="Klik untuk lihat detail produk">${label(f.items)}</td>` +
     sel([rp(f.total), f.r.Customer, f.r.Alamat, f.r.Sales]) + selUM(k, f.total) + '</tr>').join('') || kosong(9, pj.length ? 'Tidak ada data penjualan' : 'Data penjualan belum ada di browser ini');
@@ -511,6 +512,8 @@ function label(items) {
   return ['FITRI', 'RUPA2'].filter(j => jenis.has(j)).map(j => `<span class="label ${j}">${j}</span>`).join(' ');
 }
 el('isiPJ').onclick = e => {
+  const merah = e.target.closest('.anom');
+  if (merah) return periksa(merah.dataset.k);
   const selUm = e.target.closest('.um');
   if (selUm) {
     const list = um.get(selUm.dataset.k), rp = n => n.toLocaleString('id-ID');
