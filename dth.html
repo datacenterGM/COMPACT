@@ -386,7 +386,10 @@ const TOLERANSI = 100; // selisih rupiah di bawah ini dianggap pembulatan
 const polos = v => String(v || '').toUpperCase().replace(/\b(TOKO|TK)\b/g, '').replace(/[^A-Z0-9]/g, '');
 function cekAnomali(k, f, drops) {
   const hasil = [], rp = n => Math.round(n).toLocaleString('id-ID');
-  const beda = drops.find(r => Math.abs(r.tagihan - f.total) >= TOLERANSI);
+  // tagihan wajar: Rp Faktur penuh, atau sisanya setelah dikurangi titipan di UM
+  let wajar = [f.total];
+  (um.get(k) || []).forEach(u => { if (u.cash + u.tf) wajar = [...new Set([...wajar, ...wajar.map(x => x - u.cash - u.tf)])]; });
+  const beda = drops.find(r => !wajar.some(x => Math.abs(r.tagihan - x) < TOLERANSI));
   if (beda) hasil.push(`Tagihan beda (${beda.tagihan > f.total ? '+' : '-'}${rp(Math.abs(beda.tagihan - f.total))})`);
   // tahun penjualan bisa 2 angka (30/11/26), di DTH 4 angka
   const penuh = t => iso(String(t || '').replace(/\/(\d\d)$/, '/20$1'));
