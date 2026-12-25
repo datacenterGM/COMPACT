@@ -438,9 +438,11 @@ function sejajar() {
   const kiri = document.querySelectorAll('.dua section:first-child tr'), kanan = document.querySelectorAll('.dua section:last-child tr');
   [...bar, ...kiri, ...kanan].forEach(x => x.style.height = '');
   if (el('subPJ').hidden || !matchMedia('(min-width:1201px)').matches) return;
-  const pasang = list => { const h = Math.max(...list.map(x => x.getBoundingClientRect().height)); list.forEach(x => x.style.height = h + 'px'); };
-  pasang(bar);
-  kiri.forEach((tr, i) => { if (kanan[i]) pasang([tr, kanan[i]]); });
+  // ukur semua dulu, baru ubah, supaya browser tidak menghitung ulang tata letak per baris
+  const tinggi = list => Math.max(...list.map(x => x.getBoundingClientRect().height));
+  const pasangan = [bar, ...[...kiri].map((tr, i) => kanan[i] ? [tr, kanan[i]] : [tr])];
+  const ukuran = pasangan.map(tinggi);
+  pasangan.forEach((list, i) => list.forEach(x => x.style.height = ukuran[i] + 'px'));
 }
 addEventListener('resize', sejajar);
 function selUM(k, total) {
