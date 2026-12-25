@@ -21,9 +21,19 @@ html[data-theme=dark] body{background:#0f172a;color:#f1f5f9;color-scheme:dark}
 html[data-theme=dark] :is(select,input,button,.wrap,#menu div){background:#1e293b;border-color:#475569}
 html[data-theme=dark] :is(th,td){border-color:#334155}
 html[data-theme=dark] #menu button:hover{background:#334155}
+#kal{position:relative}
+#kalender{position:absolute;left:0;top:100%;margin-top:4px;z-index:6;width:252px;padding:8px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 4px 12px #0003}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;margin:6px 0}
+#kalender button{padding:4px 0}
+.grid button{border-color:transparent;opacity:.4}
+.grid button.ada{opacity:1;font-weight:700;background:#dbeafe;color:#1e3a8a}
+.grid button.pilih{opacity:1;background:#2563eb;color:#fff}
+.kepala{display:flex;justify-content:space-between;align-items:center}
+.kepala button{width:32px}
+html[data-theme=dark] #kalender{background:#1e293b;border-color:#475569}
 </style></head><body>
 <div class="bar">
-<select id="bulan"></select><select id="tanggal"></select><select id="salesman"></select>
+<select id="bulan"></select><span id="kal"><button id="tombolTgl">📅 Semua Tanggal</button><div id="kalender" hidden></div></span><select id="salesman"></select>
 <select id="ket"><option value="">Semua Kategori</option><option>MINYAK</option><option>RUPA2</option></select>
 <input id="cari" placeholder="Cari No Faktur / Outlet / Alamat">
 <details id="menu"><summary title="Menu" aria-label="Menu">☰</summary><div>
@@ -88,6 +98,17 @@ function bacaExcel(buf) {
   return out;
 }
 
+function bacaDiLatar(buf) {
+  const kode = `importScripts('${document.querySelector('script[src*=xlsx]').src}');\n${teks}\n${bacaExcel}\nonmessage = e => postMessage(bacaExcel(e.data));`;
+  const url = URL.createObjectURL(new Blob([kode], {type:'text/javascript'}));
+  return new Promise((ok, gagal) => {
+    const w = new Worker(url), tutup = () => { w.terminate(); URL.revokeObjectURL(url); };
+    w.onmessage = e => { tutup(); ok(e.data); };
+    w.onerror = e => { tutup(); gagal(new Error(e.message)); };
+    w.postMessage(buf, [buf]);
+  });
+}
+
 function isiPilihan(id, label, nilai) {
   const lama = el(id).value;
   el(id).innerHTML = `<option value="">${label}</option>` + nilai.map(v => `<option>${esc(v)}</option>`).join('');
@@ -97,15 +118,14 @@ function isiPilihan(id, label, nilai) {
 function pilihan() {
   const unik = f => [...new Set(allData.map(f).filter(Boolean))];
   isiPilihan('bulan', 'Semua Bulan', unik(r => bulanDari(r.tanggal_dropping)).sort((a, b) => urut(a).localeCompare(urut(b))));
-  isiPilihan('tanggal', 'Semua Tanggal', unik(r => r.tanggal_dropping).sort((a, b) => urut(a).localeCompare(urut(b))));
   isiPilihan('salesman', 'Semua Salesman', unik(r => r.salesman).sort());
 }
 
 function tampil() {
   const q = el('cari').value.trim().toLowerCase(), b = el('bulan').value,
-    t = el('tanggal').value, s = el('salesman').value, k = el('ket').value;
+    t = tgl, s = el('salesman').value, k = el('ket').value;
   hasil = allData.filter(r =>
-    (q || !b || bulanDari(r.tanggal_dropping) === b) && (!t || r.tanggal_dropping === t) &&
+    (q || !b || bulanDari(r.tanggal_dropping) === b) && (!t || iso(r.tanggal_dropping) === t) &&
     (!s || r.salesman === s) && (!k || r.ket === k) &&
     (!q || `${r.no_faktur} ${r.nama_outlet} ${r.alamat}`.toLowerCase().includes(q))
   ).sort((x, y) => urut(y.tanggal_dropping).localeCompare(urut(x.tanggal_dropping)));
@@ -118,7 +138,51 @@ function tampil() {
     [r.no_faktur, r.nama_outlet, r.alamat, r.salesman, r.tanggal_dropping, r.tgl_nota, r.tgl_tempo,
      'Rp ' + Number(r.tagihan).toLocaleString('id-ID'), r.ket].map(v => `<td>${esc(v)}</td>`).join('') + '</tr>').join('');
 }
-['bulan', 'tanggal', 'salesman', 'ket', 'cari'].forEach(id => el(id).oninput = () => { hal = 1; tampil(); });
+['bulan', 'salesman', 'ket', 'cari'].forEach(id => el(id).oninput = () => { if (id === 'bulan') pilihTanggal(''); hal = 1; tampil(); });
+
+// Kalender: tanggal berwarna = ada data tercatat
+let tgl = '', lihat = new Date();
+const dua = n => String(n).padStart(2, '0');
+function iso(t) { return String(t || '').split('/').reverse().map(x => x.padStart(2, '0')).join('-'); }
+function pilihTanggal(v) {
+  tgl = v;
+  el('tombolTgl').textContent = '📅 ' + (v ? v.split('-').reverse().join('/') : 'Semua Tanggal');
+  el('kalender').hidden = true;
+}
+function gambarKalender() {
+  const y = lihat.getFullYear(), m = lihat.getMonth(), jml = {};
+  allData.forEach(r => { const d = iso(r.tanggal_dropping); jml[d] = (jml[d] || 0) + 1; });
+  let sel = ['Min','Sen','Sel','Rab','Kam','Jum','Sab'].map(h => `<small>${h}</small>`).join('') + '<span></span>'.repeat(new Date(y, m, 1).getDay());
+  for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
+    const v = `${y}-${dua(m + 1)}-${dua(d)}`;
+    sel += `<button data-v="${v}" title="${jml[v] || 0} catatan" class="${v === tgl ? 'pilih' : jml[v] ? 'ada' : ''}">${d}</button>`;
+  }
+  el('kalender').innerHTML = `<div class="kepala"><button data-g="-1">‹</button><b>${lihat.toLocaleDateString('id-ID', {month:'long', year:'numeric'})}</b><button data-g="1">›</button></div>
+    <div class="grid">${sel}</div><button data-v="" style="width:100%">Semua Tanggal</button>`;
+}
+el('kal').onclick = e => {
+  e.stopPropagation();
+  el('menu').open = false;
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.id === 'tombolTgl') {
+    if (el('kalender').hidden) {
+      const akhir = tgl || allData.map(r => iso(r.tanggal_dropping)).sort().pop();
+      const bln = el('bulan').value.split('/');
+      lihat = !tgl && bln[1] ? new Date(bln[1], bln[0] - 1, 1) : akhir ? new Date(akhir.slice(0, 4), akhir.slice(5, 7) - 1, 1) : new Date();
+      gambarKalender();
+    }
+    el('kalender').hidden = !el('kalender').hidden;
+  } else if (b.dataset.g) {
+    lihat.setMonth(lihat.getMonth() + Number(b.dataset.g));
+    gambarKalender();
+  } else {
+    pilihTanggal(b.dataset.v);
+    if (tgl) el('bulan').value = '';
+    hal = 1; tampil();
+  }
+};
+document.addEventListener('click', () => el('kalender').hidden = true);
 
 el('file').onchange = async e => {
   const files = [...e.target.files];
@@ -126,9 +190,10 @@ el('file').onchange = async e => {
   if (!siap) return alert('Data belum termuat. Muat ulang halaman.');
   for (const f of files) {
     try {
+      el('info').textContent = 'Membaca ' + f.name + ', mohon tunggu...';
       let baru;
       if (/\.json$/i.test(f.name)) { const j = JSON.parse(await f.text()); baru = Array.isArray(j) ? j : j.data; }
-      else baru = bacaExcel(await f.arrayBuffer());
+      else baru = await bacaDiLatar(await f.arrayBuffer());
       if (!baru || !baru.length) throw new Error('tidak ada data yang terbaca');
       const awal = allData.length;
       await simpan(gabung(allData, baru));
