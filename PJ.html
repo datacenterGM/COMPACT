@@ -1116,11 +1116,83 @@
       } catch (e) { console.error('Gagal memuat data penjualan:', e); }
     }
 
+    /* Deteksi upload: bandingkan No. Faktur file baru dengan file yang sudah ada */
+    function ringkasFaktur(buffer, isi) {
+      const m = new Map();
+      for (const r of readFirstSheetRows(buffer)) {
+        const k = String(r['No. Faktur'] || r['No Faktur'] || r['No.Faktur'] || '').trim().toUpperCase();
+        if (!k) continue;
+        m.set(k, (m.get(k) || 0) + toNum(r['Total']));
+        if (isi) (isi[k] = isi[k] || []).push([normProd(String(r['Produk'] || '').replace(/\b(BOTOL|BTL)\b/gi, '')), toNum(r['Jumlah']), Math.round(toNum(r['Total'])), String(r['Pembayaran'] || '').trim().toUpperCase()].join('|'));
+      }
+      return m;
+    }
+    function cekUpload(name, buffer) {
+      const isiBaru = {}, isiLama = {};
+      const baru = ringkasFaktur(buffer, isiBaru);
+      const lama = new Map(), tertutup = [];
+      let hilang = 0;
+      for (const [n, buf] of filesMap) {
+        if (n !== name && disabledFiles.has(n)) continue;
+        let m;
+        const isi = {};
+        try { m = ringkasFaktur(buf, isi); } catch (e) { console.warn('[PJ] file lama tidak bisa dicek:', n, e); continue; }
+        for (const k in isi) if (!isiLama[k]) isiLama[k] = isi[k];
+        let sisa = 0;
+        m.forEach((v, k) => { if (!baru.has(k)) sisa++; if (!lama.has(k)) lama.set(k, v); });
+        if (n === name) hilang = sisa;
+        else if (m.size && !sisa) tertutup.push(n);
+      }
+      let tambah = 0, sama = 0, beda = 0;
+      baru.forEach((v, k) => {
+        if (!lama.has(k)) tambah++;
+        else if (Math.abs(lama.get(k) - v) < 1) sama++;
+        else beda++;
+      });
+      /* faktur yang pernah diubah di aplikasi */
+      const diubah = [];
+      const jenis = [[batalMap, 'dibatalkan'], [editMap, 'jumlah diubah'], [payMap, 'Cash/Tempo diubah']];
+      new Set(jenis.flatMap(x => Object.keys(x[0]))).forEach(k => {
+        if (!isiBaru[k]) return;
+        const apa = jenis.filter(x => x[0][k]).map(x => x[1]).join(', ');
+        const berubah = !!isiLama[k] && isiLama[k].sort().join() !== isiBaru[k].sort().join();
+        diubah.push({ k, apa, berubah });
+      });
+      return { tambah, sama, beda, hilang, tertutup, diubah };
+    }
+
     async function handleFiles(fileList) {
       for (const file of fileList) {
         if (!file.name.match(/\.(xlsx|xls)$/i)) continue;
         const buffer = await file.arrayBuffer();
+        let c;
+        try { c = cekUpload(file.name, buffer); }
+        catch (e) { alert('Gagal membaca file: ' + file.name + '\n' + e.message); continue; }
+        if (filesMap.size) {
+          let t = 'CEK UPLOAD: ' + file.name +
+            '\n\nFaktur baru: ' + c.tambah +
+            '\nSudah ada, nilai sama: ' + c.sama +
+            '\nSudah ada, nilai BERBEDA: ' + c.beda + (c.beda ? ' (dipakai nilai file baru)' : '');
+          if (filesMap.has(file.name)) t += '\n\nFile dengan nama ini akan DIGANTI.';
+          if (c.hilang) t += '\n\n⚠ PERHATIAN: ' + c.hilang + ' faktur di file lama TIDAK ADA di file baru dan akan hilang. Tekan Batal jika file baru belum lengkap.';
+          if (c.tertutup.length) t += '\n\nFile lama yang sudah tercakup dan akan dihapus:\n' + c.tertutup.join('\n');
+          if (c.diubah.length) {
+            const cek = c.diubah.filter(x => x.berubah);
+            t += '\n\nFaktur yang pernah Anda ubah dan ada di file ini: ' + c.diubah.length;
+            t += cek.length
+              ? '\n⚠ Isinya BERBEDA di file baru (cek lagi): ' + cek.length + '\n' + cek.slice(0, 10).map(x => '- ' + x.k + ' (' + x.apa + ')').join('\n') + (cek.length > 10 ? '\n- dan ' + (cek.length - 10) + ' lainnya' : '')
+              : '\nIsi Excel-nya tidak berubah, perbaikan diterapkan seperti sebelumnya.';
+          }
+          t += '\n\nPerbaikan di aplikasi tetap tersimpan. Lanjutkan?';
+          if (!confirm(t)) continue;
+        }
+        c.tertutup.forEach(n => { filesMap.delete(n); disabledFiles.delete(n); });
+        // file terbaru ditaruh paling depan supaya menang bila ada faktur yang sama
+        const lain = [...filesMap].filter(x => x[0] !== file.name);
+        filesMap.clear();
         filesMap.set(file.name, buffer);
+        lain.forEach(x => filesMap.set(x[0], x[1]));
+        disabledFiles.delete(file.name); saveDisabled();
       }
       renderFileListMenu();
       processAllFiles();
