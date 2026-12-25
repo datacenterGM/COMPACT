@@ -1577,23 +1577,25 @@
       box.style.display = 'grid';
       const rows = tabState[key].filtered || [];
       let omzet = 0, hpp = 0, cash = 0, tempo = 0, n = 0, skipped = 0;
-      const per = new Map();
+      const per = new Map(), perCash = new Map(), perTempo = new Map();
       for (let i = 0; i < rows.length; i++) {
         const r = rows[i], k = fkey(r);
         if (batalMap[k] || r._pair) { skipped++; continue; }
         const t = Number(r.Total) || 0;
         omzet += t;
         hpp += (Number(r['Harga Beli']) || 0) * (Number(r.Jumlah) || 0);
-        if (r.Pembayaran === 'Cash') cash += t; else if (r.Pembayaran === 'Tempo') tempo += t;
+        if (r.Pembayaran === 'Cash') { cash += t; perCash.set(k, (perCash.get(k) || 0) + t); }
+        else if (r.Pembayaran === 'Tempo') { tempo += t; perTempo.set(k, (perTempo.get(k) || 0) + t); }
         per.set(k, (per.get(k) || 0) + t);
         n++;
       }
       let nFak = 0;
       per.forEach(v => { if (Math.abs(v) >= 1) nFak++; });
+      const hitung = m => [...m.values()].filter(v => Math.abs(v) >= 1).length.toLocaleString('id-ID');
       const R = v => 'Rp ' + Math.round(v).toLocaleString('id-ID');
       const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
       set('kpiFaktur', nFak.toLocaleString('id-ID'));
-      set('kpiFakturSub', n.toLocaleString('id-ID') + ' baris item' + (skipped ? ' • ' + skipped.toLocaleString('id-ID') + ' baris batal tidak dihitung' : ''));
+      set('kpiFakturSub', 'Cash: ' + hitung(perCash) + ' • Tempo: ' + hitung(perTempo) + ' faktur • ' + n.toLocaleString('id-ID') + ' baris item' + (skipped ? ' • ' + skipped.toLocaleString('id-ID') + ' baris batal tidak dihitung' : ''));
       set('kpiJual', R(omzet));
       set('kpiJualSub', 'Cash: ' + Math.round(cash).toLocaleString('id-ID') + ' • Tempo: ' + Math.round(tempo).toLocaleString('id-ID'));
       set('kpiModal', R(hpp));
