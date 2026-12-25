@@ -63,6 +63,9 @@ html[data-theme=dark] #detail{background:#1e293b;color:#f1f5f9}
 #detail[open]{min-height:60vh;max-height:90vh;min-width:min(520px,94vw)}
 #isiDTH td.belum{color:#dc2626;font-weight:600}
 html[data-theme=dark] #isiDTH td.belum{color:#f87171}
+#isiDTH tr[data-k]{cursor:pointer}
+#detail .geser{overflow-x:auto}
+#detail p{margin:6px 0;max-width:640px}
 .anom{display:block;color:#dc2626;font-weight:600;font-size:11px;max-width:190px;white-space:normal}
 html[data-theme=dark] .anom{color:#f87171}
 #metaDTH,#metaPJ{flex-basis:100%}
@@ -451,7 +454,7 @@ function cariPJ() {
   kanan.forEach(r => { const k = String(r.no_faktur).trim().toUpperCase(); (perFaktur.get(k) || perFaktur.set(k, []).get(k)).push(r); });
   const barisDTH = list => { // beberapa tanggal ditumpuk dalam satu baris
     const urutLama = [...list].reverse(), kol = f => urutLama.map(r => esc(f(r))).join('<br>');
-    return `<tr><td>${kol(r => r.tanggal_dropping)}</td><td>${esc(list[0].no_faktur)}${yatim.has(String(list[0].no_faktur).trim().toUpperCase()) ? '<span class="anom">Tidak ada di penjualan (salah nomor / batal?)</span>' : ''}</td><td>${esc(list[0].nama_outlet)}</td><td>${kol(r => r.salesman)}</td><td>${kol(r => rp(r.tagihan))}</td></tr>`;
+    return `<tr data-k="${esc(String(list[0].no_faktur).trim().toUpperCase())}" title="Klik untuk periksa"><td>${kol(r => r.tanggal_dropping)}</td><td>${esc(list[0].no_faktur)}${yatim.has(String(list[0].no_faktur).trim().toUpperCase()) ? '<span class="anom">Tidak ada di penjualan (salah nomor / batal?)</span>' : ''}</td><td>${new Set(list.map(r => polos(r.nama_outlet))).size > 1 ? kol(r => r.nama_outlet) : esc(list[0].nama_outlet)}</td><td>${kol(r => r.salesman)}</td><td>${kol(r => rp(r.tagihan))}</td></tr>`;
   };
   let htmlDTH = kiri.map(([k]) => perFaktur.has(k) ? barisDTH(perFaktur.get(k))
     : `<tr><td colspan="5" class="belum">${diDTH.has(k) ? 'Tidak ada catatan di bulan DTH terpilih' : 'Belum Ditemukan catatan di DTH'}</td></tr>`).join('');
@@ -521,6 +524,53 @@ el('isiPJ').onclick = e => {
     <button>Tutup</button></form>`;
   el('detail').showModal();
 };
+// ===== Periksa satu faktur DTH: dugaan kesalahan dan perbaikannya =====
+function periksa(k) {
+  const rp = n => Math.round(n || 0).toLocaleString('id-ID');
+  const tglSama = t => { const x = String(t || ''); return x.includes('/') ? iso(x.replace(/\/(\d\d)$/, '/20$1')) : x.slice(0, 10); };
+  const faktur = new Map();
+  pj.forEach(r => { const n = noF(r); if (!n) return; const f = faktur.get(n) || faktur.set(n, {r, total: 0}).get(n); f.total += Number(r.Total) || 0; });
+  const f = faktur.get(k);
+  const drops = allData.filter(r => String(r.no_faktur).trim().toUpperCase() === k)
+    .sort((a, b) => urut(a.tanggal_dropping).localeCompare(urut(b.tanggal_dropping)));
+  const bayar = um.get(k) || [];
+  let wajar = f ? [f.total] : [];
+  bayar.forEach(u => { if (u.cash + u.tf) wajar = [...new Set([...wajar, ...wajar.map(x => x - u.cash - u.tf)])]; });
+
+  const saran = [];
+  drops.forEach(d => {
+    const o = polos(d.nama_outlet), c = f ? polos(f.r.Customer) : '';
+    const namaBeda = !!(f && o && c && !o.includes(c) && !c.includes(o));
+    const nilaiBeda = !!f && !wajar.some(x => Math.abs(d.tagihan - x) < TOLERANSI);
+    if (f && !namaBeda && !nilaiBeda) return;
+    // calon nomor yang benar: nama toko dan nilainya cocok, tanggal nota sama didahulukan
+    const calon = [...faktur].filter(([n, x]) => n !== k && o && polos(x.r.Customer) === o && Math.abs(x.total - d.tagihan) < TOLERANSI)
+      .map(([n, x]) => ({n, x, sama: tglSama(x.r.Tanggal) === tglSama(d.tgl_nota)}))
+      .sort((a, b) => b.sama - a.sama).slice(0, 3);
+    const judul = `<b>Catatan ${esc(d.tanggal_dropping)} (${esc(d.nama_outlet)}, ${rp(d.tagihan)})</b><br>`;
+    if ((namaBeda || !f) && calon.length) saran.push(judul + 'Kemungkinan salah ketik No. Faktur. Calon yang benar:<br>' +
+      calon.map(({n, x, sama}) => `<b>${esc(n)}</b>: ${esc(x.r.Customer)}, ${esc(x.r.Tanggal)}, ${rp(x.total)}${sama ? ' (tgl nota sama)' : ''}`).join('<br>') +
+      '<br>Perbaikan: ganti nomornya di Excel DTH tanggal tersebut, lalu upload ulang.');
+    else if (!f) saran.push(judul + 'Nomor ini tidak ada di penjualan. Perbaikan: cocokkan dengan nota asli, atau cek apakah fakturnya batal.');
+    else if (namaBeda) saran.push(judul + `Nama toko beda dengan penjualan (${esc(f.r.Customer)}). Perbaikan: cek nota asli, lalu betulkan nomor atau nama di Excel DTH.`);
+    else saran.push(judul + `Tagihan tidak cocok dengan Rp Faktur ${rp(f.total)} maupun sisa setelah titipan. Perbaikan: cek retur, potongan, titipan yang belum tercatat di UM, atau salah ketik angka.`);
+  });
+  if (f) cekAnomali(k, f, drops).forEach(a => {
+    if (a.startsWith('Tgl DTH')) saran.push('<b>' + esc(a) + '</b><br>Cek tanggal di judul Excel DTH dan tanggal faktur di penjualan.');
+    else if (a.startsWith('Dobel')) saran.push('<b>' + esc(a) + '</b><br>Hapus baris ganda di Excel DTH.');
+    else if (a.startsWith('Bayar') || a.startsWith('Ditulis')) saran.push('<b>' + esc(a) + '</b><br>Cocokkan data UM dengan bukti setoran.');
+  });
+
+  const tabel = (judul, baris) => `<div class="geser"><table><tr>${judul.map(x => `<th>${x}</th>`).join('')}</tr>${baris.map(b => `<tr>${b.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  el('detail').innerHTML = `<form method="dialog"><b>Periksa faktur ${esc(k)}</b>
+    <p>Penjualan: ${f ? `${esc(f.r.Customer)}, ${esc(f.r.Alamat)}, ${esc(f.r.Tanggal)}, ${rp(f.total)}` : 'tidak ditemukan'}</p>
+    ${tabel(['Tgl DTH', 'Outlet', 'Alamat', 'Tgl Nota', 'Tagihan'], drops.map(d => [d.tanggal_dropping, d.nama_outlet, d.alamat, d.tgl_nota, rp(d.tagihan)]))}
+    <p><b>Uang masuk</b></p>${bayar.length ? tabel(['Tgl', 'Ket', 'Cash', 'TF'], bayar.map(u => [u.tgl, u.ket, rp(u.cash), rp(u.tf)])) : '<p>Belum ada</p>'}
+    <p><b>Kemungkinan kesalahan dan perbaikan</b></p>${saran.map(x => `<p>${x}</p>`).join('') || '<p>Tidak ditemukan kesalahan.</p>'}
+    <button>Tutup</button></form>`;
+  el('detail').showModal();
+}
+el('isiDTH').onclick = e => { const tr = e.target.closest('tr[data-k]'); if (tr) periksa(tr.dataset.k); };
 el('hapusQ').onclick = () => { el('q').value = ''; el('q').focus(); cariPJ(); };
 el('unduh').onclick = () => {
   if (!hasilPJ.length) return alert('Tidak ada data untuk diunduh.');
