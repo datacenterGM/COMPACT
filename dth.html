@@ -58,7 +58,7 @@ html[data-theme=dark] #detail{background:#1e293b;color:#f1f5f9}
 .label.LUNAS{background:#e0f2fe;color:#0369a1;border-color:#7dd3fc}
 .label.LAIN{background:#fef3c7;color:#92400e;border-color:#fcd34d}
 #detail{overflow:auto}
-@media(min-width:1201px){.dua{grid-template-columns:minmax(0,12fr) minmax(0,6fr) minmax(0,6fr)}}
+@media(min-width:1201px){.dua{grid-template-columns:minmax(0,11fr) minmax(0,7fr) minmax(0,6fr)}}
 .dua th,.dua td{vertical-align:middle}
 .dua .wrap{overflow-y:hidden}
 #detail[open]{min-height:60vh;max-height:90vh;min-width:min(520px,94vw)}
@@ -71,6 +71,9 @@ html[data-theme=dark] :is(#isiDTH,#isiUM) td.belum{color:#f87171}
 .anom{display:block;color:#dc2626;font-weight:600;font-size:11px;max-width:190px;white-space:normal}
 html[data-theme=dark] .anom{color:#f87171}
 #metaDTH,#metaPJ,#metaUM{flex-basis:100%}
+#subPJ .dua tr.cocok td{background:#d1d5db}
+html[data-theme=dark] #subPJ .dua tr.cocok td{background:#475569}
+#subPJ #isiDTH td:nth-child(3){overflow-wrap:normal}
 </style></head><body>
 <div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">PJ-DTH</button></div>
 <div id="subDTH">
@@ -487,6 +490,8 @@ function cariPJ() {
   const ada = kiri.filter(([k]) => perFaktur.has(k)).length + [...perFaktur.keys()].filter(k => !terkait.has(k)).length;
   const kosongDTH = kiri.filter(([k]) => !perFaktur.has(k)).length;
   el('metaDTH').textContent = `Total Faktur DTH = ${ada + kosongDTH} · Ada Data = ${ada} · Belum Ada Data = ${kosongDTH}`;
+  // abu-abu: penjualan sudah LUNAS di UM, ada atau tidak di DTH (baris ke-i sama di ketiga tabel)
+  kiri.forEach(([k], i) => { if (statusUM(k, kiri[i][1].total)?.lunas) ['isiPJ', 'isiDTH', 'isiUM'].forEach(id => el(id).rows[i].classList.add('cocok')); });
   sejajar();
 }
 
