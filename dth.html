@@ -36,6 +36,13 @@ html[data-theme=dark] #kalender{background:#1e293b;border-color:#475569}
 .dua section{min-width:0}
 .dua .bar{align-items:center}
 @media(max-width:900px){.dua{grid-template-columns:1fr}}
+.produk{cursor:pointer}
+.label{display:inline-block;padding:1px 9px;border-radius:5px;font-size:11px;font-weight:700;border:1px solid}
+.label.FITRI{background:#fef3c7;color:#92400e;border-color:#fcd34d}
+.label.RUPA2{background:#dbeafe;color:#1e40af;border-color:#93c5fd}
+#detail{border:1px solid #94a3b8;border-radius:8px;max-width:94vw}
+#detail table{margin:8px 0}
+html[data-theme=dark] #detail{background:#1e293b;color:#f1f5f9}
 </style></head><body>
 <div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">PJ-DTH</button></div>
 <div id="subDTH">
@@ -53,6 +60,7 @@ html[data-theme=dark] #kalender{background:#1e293b;border-color:#475569}
 <div class="wrap"><table><thead><tr><th>No Faktur</th><th>Nama Outlet</th><th>Alamat</th><th>Salesman</th><th>Tgl Drop</th><th>Tgl Nota</th><th>Tgl Tempo</th><th>Tagihan</th><th>Ket</th></tr></thead><tbody id="isi"></tbody></table></div>
 <div class="bar" style="margin-top:8px"><button onclick="hal--;tampil()">‹ Prev</button><span id="halaman"></span><button onclick="hal++;tampil()">Next ›</button></div>
 </div>
+<dialog id="detail"></dialog>
 <div id="subPJ" hidden>
 <div class="bar"><input id="q" placeholder="Ketik No Faktur / Customer / Alamat" style="flex:1"></div>
 <div class="dua">
@@ -326,8 +334,8 @@ function cariPJ() {
   const faktur = new Map();
   pj.forEach((r, i) => {
     const k = noF(r) || '#' + i;
-    const f = faktur.get(k) || faktur.set(k, {r, produk: new Set(), total: 0}).get(k);
-    f.produk.add(r.Produk); f.total += Number(r.Total) || 0;
+    const f = faktur.get(k) || faktur.set(k, {r, items: [], total: 0}).get(k);
+    f.items.push(r); f.total += Number(r.Total) || 0;
   });
   const kiri = [...faktur.entries()].filter(([, f]) =>
     cocok(f.r['No. Faktur'], f.r.Customer, f.r.Alamat) && (!bp || bulanDari(f.r.Tanggal) === bp) &&
@@ -341,14 +349,28 @@ function cariPJ() {
     .sort((a, b) => urut(b.tanggal_dropping).localeCompare(urut(a.tanggal_dropping)));
 
   const kosong = (n, t) => `<tr><td colspan="${n}">${q.length > 1 ? t : 'Ketik minimal 2 huruf/angka'}</td></tr>`;
-  el('isiPJ').innerHTML = kiri.slice(0, 200).map(([, f]) => '<tr>' + sel([f.r.Tanggal, f.r['No. Faktur'], [...f.produk].join(', '), rp(f.total),
-    f.r.Customer, f.r.Alamat, f.r.Sales, f.r.Pembayaran]) + '</tr>').join('') || kosong(8, pj.length ? 'Tidak ada data penjualan' : 'Data penjualan belum ada di browser ini');
+  el('isiPJ').innerHTML = kiri.slice(0, 200).map(([, f]) => '<tr>' + sel([f.r.Tanggal, f.r['No. Faktur']]) + `<td class="produk" data-i="${pj.indexOf(f.r)}" title="Klik untuk lihat detail produk">${label(f.items)}</td>` +
+    sel([rp(f.total), f.r.Customer, f.r.Alamat, f.r.Sales, f.r.Pembayaran]) + '</tr>').join('') || kosong(8, pj.length ? 'Tidak ada data penjualan' : 'Data penjualan belum ada di browser ini');
   el('isiDTH').innerHTML = kanan.slice(0, 200).map(r => '<tr>' + sel([r.tanggal_dropping, r.no_faktur, r.nama_outlet, r.salesman, rp(r.tagihan)]) + '</tr>').join('')
     || kosong(5, 'Belum tercatat di DTH');
   const batas = n => n > 200 ? ' (tampil 200)' : '';
   el('metaPJ').textContent = `${kiri.length} faktur · Rp ${rp(kiri.reduce((s, [, f]) => s + f.total, 0))}${batas(kiri.length)}`;
   el('metaDTH').textContent = `${kanan.length} catatan${batas(kanan.length)}`;
 }
+// Label produk seperti di tab CARI: FITRI = minyak, RUPA2 = lainnya
+function label(items) {
+  const jenis = new Set(items.map(r => /^FITRI\b/i.test(String(r.Produk || '').trim()) ? 'FITRI' : 'RUPA2'));
+  return ['FITRI', 'RUPA2'].filter(j => jenis.has(j)).map(j => `<span class="label ${j}">${j}</span>`).join(' ');
+}
+el('isiPJ').onclick = e => {
+  const td = e.target.closest('.produk');
+  if (!td) return;
+  const awal = pj[td.dataset.i], items = noF(awal) ? pj.filter(r => noF(r) === noF(awal)) : [awal];
+  el('detail').innerHTML = `<form method="dialog"><b>${esc(awal['No. Faktur'])} — ${esc(awal.Customer)}</b>
+    <table>${items.map(r => `<tr><td>${esc(r.Produk)}</td><td>${esc(r.Jumlah)} ${esc(r.Satuan)}</td><td align="right">${Number(r.Total || 0).toLocaleString('id-ID')}</td></tr>`).join('')}</table>
+    <button>Tutup</button></form>`;
+  el('detail').showModal();
+};
 ['q', 'bayar', 'blnPJ', 'blnDTH'].forEach(id => el(id).oninput = cariPJ);
 
 function subTab(nama) {
