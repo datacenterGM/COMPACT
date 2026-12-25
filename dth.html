@@ -134,7 +134,11 @@ async function simpan(data) {
   const rows = data.map(({id, ...r}) => ({...r, bulan: bulanDari(r.tanggal_dropping)}));
   await db.transaction('rw', db.faktur, async () => { await db.faktur.clear(); await db.faktur.bulkAdd(rows); });
   allData = rows;
+  kabari();
 }
+
+// beri tahu backup.js supaya perubahan dikirim ke cloud
+function kabari() { try { const bc = new BroadcastChannel('laporan-data'); bc.postMessage('dth'); bc.close(); } catch (e) {} }
 
 function teks(v) {
   if (typeof v === 'number' && v > 30000)
@@ -288,7 +292,7 @@ function excel() {
 async function hapus() {
   if (!confirm('Hapus SEMUA data? Tidak bisa dibatalkan.')) return;
   await db.faktur.clear();
-  allData = []; pilihan(); tampil();
+  allData = []; pilihan(); tampil(); kabari();
 }
 
 // Tutup menu setelah memilih atau klik di luar
@@ -735,4 +739,6 @@ function subTab(nama) {
   if (nama === 'pj') muatPJ();
 }
 document.querySelector('.sub').onclick = e => { if (e.target.dataset.s) subTab(e.target.dataset.s); };
-</script></body></html>
+</script>
+<script src="backup.js"></script>
+</body></html>

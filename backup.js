@@ -24,6 +24,7 @@ const DBS = [
   { k: 'ar', db: 'piutangHarianDB', st: 'slots', kp: 'slot' },   /* data AR dari AR.html (slot A & B) */
   { k: 'pjedit', db: 'pjedit-v1', st: 'pjedit-data', opt: true },   /* ubah item faktur (batal per produk / kurangi jumlah) di tab Penjualan */
   { k: 'pjtitip', db: 'pjbayar-v1', st: 'pjbayar-data', key: 'titip', opt: true },   /* faktur Cash yang dikonfirmasi 'titip' (satu store dengan pjbayar, kunci berbeda) */
+  { k: 'dth', db: 'DTHDatabase', st: 'faktur', kp: 'id', open: () => openDTH(), skipEmpty: true },   /* data tab DTH (dth.html). Bila kosong tidak ikut disimpan, supaya tidak menghapus DTH di device lain */
   { k: 'pjrev', ls: 'pjum_review_v1' },   /* tanda "Sudah dicek & Lunas" + catatan dari tab PJvsUM (disimpan di localStorage, bukan IndexedDB) */
 ];
 let QUIET = false;
@@ -83,6 +84,29 @@ const idb = (d, s, kp) => new Promise((ok, no) => {
   };
   open(false);
 });
+/* Database DTH dibuat oleh Dexie (dth.html, versi 2 = versi IndexedDB 20). Bila belum ada di device ini, buat dengan struktur yang persis sama. */
+function openDTH() {
+  return new Promise((ok, no) => {
+    const good = db => { db.onversionchange = () => db.close(); ok(db); };
+    const create = () => {
+      const r = indexedDB.open('DTHDatabase', 20);
+      r.onupgradeneeded = () => {
+        const s = r.result.createObjectStore('faktur', { keyPath: 'id', autoIncrement: true });
+        ['no_faktur', 'salesman', 'tanggal_dropping', 'ket', 'tagihan', 'bulan'].forEach(i => s.createIndex(i, i));
+        s.createIndex('[bulan+salesman]', ['bulan', 'salesman']);
+        s.createIndex('[bulan+ket]', ['bulan', 'ket']);
+        r.result.createObjectStore('metadata', { keyPath: 'key' });
+      };
+      r.onsuccess = () => good(r.result);
+      r.onerror = () => no(r.error);
+    };
+    let baru = false;
+    const r = indexedDB.open('DTHDatabase');
+    r.onupgradeneeded = () => { baru = true; r.transaction.abort(); };
+    r.onsuccess = () => good(r.result);
+    r.onerror = e => { e.preventDefault(); if (baru) create(); else no(r.error); };
+  });
+}
 const utf8 = s => new TextEncoder().encode(s);
 /* Data biner (file Excel Penjualan = ArrayBuffer) HARUS ikut tersimpan utuh. JSON.stringify biasa mengubahnya jadi {} (kosong). */
 const bytesOf = x => x instanceof ArrayBuffer ? new Uint8Array(x) : new Uint8Array(x.buffer, x.byteOffset, x.byteLength);
@@ -123,14 +147,18 @@ const unb64 = async s => new Uint8Array(await (await fetch('data:application/oct
 /* ---------- snapshot / apply ---------- */
 async function readOne(c) {
   if (c.ls) { try { return JSON.parse(LS.getItem(c.ls) || 'null'); } catch (e) { return null; } }
-  const db = await idb(c.db, c.st, c.kp);
+  const db = c.open ? await c.open() : await idb(c.db, c.st, c.kp);
   try { const s = db.transaction(c.st).objectStore(c.st); if (c.all) { const rk = s.getAllKeys(), rv = s.getAll(); const [ks, vs] = await Promise.all([rq(rk), rq(rv)]); return ks.map((k, i) => ({ key: k, val: vs[i] })); }
     return await rq(c.kp ? s.getAll() : s.get(c.key || 'latest')); }
   finally { db.close(); }
 }
 async function snap() {
   const o = { v: 1, at: new Date().toISOString(), d: {} };
-  for (const c of DBS) o.d[c.k] = await readOne(c);
+  for (const c of DBS) {
+    const v = await readOne(c);
+    if (c.skipEmpty && !(v && v.length)) continue;
+    o.d[c.k] = v;
+  }
   return o;
 }
 /* ---------- sidik jari ringan ----------
@@ -179,6 +207,7 @@ const cntOf = (k, v) => {
   if (k === 'penjualan') return v.files ? v.files.length : 0;
   if (k === 'um2') return Array.isArray(v) ? v.filter(x => x && /^month:/.test(x.key)).length : 0;
   if (k === 'uangmasuk') return v.records ? v.records.length : 0;
+  if (k === 'dth') return Array.isArray(v) ? v.length : 0;
   if (k === 'ar') return Array.isArray(v) ? v.length : 0;
   if (k === 'pjrev') return typeof v === 'object' ? Object.values(v).filter(x => x && x.st === 'lunas').length : 0;   /* jumlah faktur bertanda dicek & lunas */
   /* pjbatal / pjharga / cekmanual = keputusan manual (faktur batal, perubahan harga beli, konfirmasi cek):
@@ -192,6 +221,7 @@ async function quick() {
   for (const c of DBS) {
     let v = await readOne(c);
     if (c.opt && !(v && v.items && Object.keys(v.items).length)) continue;   /* entri opsional kosong: sidik jari tetap seperti sebelum fitur ini */
+    if (c.skipEmpty && !(v && v.length)) continue;
     if (c.ls && !(v && Object.keys(v).length)) continue;   /* belum ada tanda dicek: sidik jari tetap seperti sebelum fitur ini, device lama tidak dianggap berubah */
     await fpWalk(c.k, st); await fpWalk(v, st);
     if (!c.ls && !c.opt) n += cntOf(c.k, v); v = null;   /* tanda dicek tidak dihitung: device baru tetap dianggap kosong & otomatis ambil dari cloud */
@@ -201,7 +231,7 @@ async function quick() {
 /* Sidik jari dari snapshot yang SUDAH ada (dipakai setelah upload; tidak membaca ulang database). */
 async function fpOfSnap(o) {
   const st = fpNew();
-  for (const c of DBS) { if (c.opt && !(o.d[c.k] && o.d[c.k].items && Object.keys(o.d[c.k].items).length)) continue; if (c.ls && !(o.d[c.k] && Object.keys(o.d[c.k]).length)) continue; await fpWalk(c.k, st); await fpWalk(o.d[c.k], st); }
+  for (const c of DBS) { if (c.skipEmpty && !(o.d[c.k] && o.d[c.k].length)) continue; if (c.opt && !(o.d[c.k] && o.d[c.k].items && Object.keys(o.d[c.k].items).length)) continue; if (c.ls && !(o.d[c.k] && Object.keys(o.d[c.k]).length)) continue; await fpWalk(c.k, st); await fpWalk(o.d[c.k], st); }
   return fpEnd(st);
 }
 
@@ -237,7 +267,8 @@ async function apply(o) {
       if (Object.keys(m).some(k => m[k] !== inc[k])) revDirty = true;
       continue;
     }
-    const db = await idb(c.db, c.st, c.kp);
+    if (c.skipEmpty && !(o.d[c.k] && o.d[c.k].length)) continue;
+    const db = c.open ? await c.open() : await idb(c.db, c.st, c.kp);
     try {
       const tx = db.transaction(c.st, 'readwrite'), s = tx.objectStore(c.st), v = o.d[c.k];
       try {
@@ -252,17 +283,17 @@ async function apply(o) {
 }
 function cnt(o) {
   const d = o.d || {};
-  return { p: cntOf('penjualan', d.penjualan), u: cntOf('uangmasuk', d.uangmasuk), u2: cntOf('um2', d.um2), a: cntOf('ar', d.ar),
+  return { p: cntOf('penjualan', d.penjualan), u: cntOf('uangmasuk', d.uangmasuk), u2: cntOf('um2', d.um2), a: cntOf('ar', d.ar), d: cntOf('dth', d.dth),
     b: cntOf('pjbatal', d.pjbatal), h: cntOf('pjharga', d.pjharga), m: cntOf('cekmanual', d.cekmanual), r: cntOf('pjrev', d.pjrev), e: cntOf('pjedit', d.pjedit), t: cntOf('pjtitip', d.pjtitip) };
 }
 const sum = o => {
   const c = cnt(o), f = x => x.toLocaleString("id-ID"), man = c.b + c.h + c.m + c.r + c.e + c.t;
-  return `Penjualan: ${f(c.p)} file • Uang Masuk: ${f(c.u2)} bulan • AR: ${f(c.a)} file` + (man ? ` • Keputusan manual: ${f(man)} (batal ${f(c.b)}, harga ${f(c.h)}, cek ${f(c.m)}, dicek ${f(c.r)}, ubah item ${f(c.e)}, titip ${f(c.t)})` : '');
+  return `Penjualan: ${f(c.p)} file • Uang Masuk: ${f(c.u2)} bulan • AR: ${f(c.a)} file • DTH: ${f(c.d)} catatan` + (man ? ` • Keputusan manual: ${f(man)} (batal ${f(c.b)}, harga ${f(c.h)}, cek ${f(c.m)}, dicek ${f(c.r)}, ubah item ${f(c.e)}, titip ${f(c.t)})` : '');
 };
 /* Kosong = TIDAK ADA data apa pun, termasuk keputusan manual. */
-const isEmpty = o => { const c = cnt(o); return !(c.p || c.u || c.u2 || c.a || c.b || c.h || c.m); };
+const isEmpty = o => { const c = cnt(o); return !(c.p || c.u || c.u2 || c.a || c.d || c.b || c.h || c.m); };
 /* Data inti (hasil upload Excel/AR). Device yang hanya punya keputusan manual tidak boleh diam-diam menimpa cloud. */
-const coreEmpty = o => { const c = cnt(o); return !(c.p || c.u || c.u2 || c.a); };
+const coreEmpty = o => { const c = cnt(o); return !(c.p || c.u || c.u2 || c.a || c.d); };
 async function pack(o) {
   const j = enc(o);
   if (!HAS_GZ) return utf8(j);
