@@ -635,7 +635,7 @@ function cekIdent(e, recs) {
     if (cekAlamatBeda(e.alamat, r.alamat)) { o.alamat = true; add(o.msgs, 'Alamat di UM <b>' + pe(r.alamat) + '</b> beda dengan alamat faktur <b>' + pe(e.alamat) + '</b>. Bisa jadi toko lain yang namanya sama.'); add(o.teks, 'ALAMAT UM: ' + r.alamat); }
     if (cekSalesBeda(e.sales, r.sales)) { o.sales = true; add(o.msgs, 'Sales di UM <b>' + pe(r.sales) + '</b> beda dengan sales faktur <b>' + pe(e.sales) + '</b>.'); add(o.teks, 'SALES UM: ' + r.sales); }
   });
-  o.any = o.toko || o.alamat || o.sales;
+  o.any = o.toko || o.alamat;   // beda sales wajar (sales lain boleh menagih): hanya jadi keterangan
   return o;
 }
 /* Cash: bandingkan STATUS di Excel UM (apa adanya: LUNAS / TITIP / kosong) dengan analisa aplikasi (nominal UM vs faktur) */
@@ -660,6 +660,7 @@ function cashStatusKet(e, u) {
   }
   if (e.flag === 'nomor') ket += ' — nomor faktur di UM: ' + u.fk0;
   if (e.idn && e.idn.any) { ket = ket.replace(/^COCOK/, 'NOMINAL & STATUS COCOK') + ' ⚠ DATA BEDA: ' + e.idn.teks.join('; '); beda = true; }
+  if (e.idn && !e.idn.any && e.idn.sales) ket += ' — ' + e.idn.teks.join('; ');
   e.statusUM = raw; e.ket = ket; e.cashBeda = beda;
 }
 function cekDays(a, b) {
@@ -1037,7 +1038,7 @@ function tempoPay(e, um, m1, m2, byPay) {
     const dt = e.idn.teks.join('; ');
     if (e.flag === 'ok' || e.flag === 'nomor') { e.flagBase = e.flag; e.flag = 'ident'; e.ket = 'NOMINAL COCOK TAPI DATA BEDA — ' + dt + (e.flagBase === 'nomor' ? ' (nomor faktur di UM juga beda ketik)' : ''); }
     else if (e.ket) e.ket += ' ⚠ ' + dt;
-  }
+  } else if (e.idn.sales && e.ket) e.ket += ' — ' + e.idn.teks.join('; ');
   /* Aturan tampilan: COCOK = tanpa selisih apa pun. Selisih APA PUN (nominal, titip, kelebihan, nomor beda ketik, data toko/alamat/sales) → keterangan diawali "BEDA" */
   if (e.ket && ['nol', 'cicil', 'lebih', 'nomor', 'ident'].indexOf(e.flag) >= 0 && !/^BEDA\b/.test(e.ket)) e.ket = 'BEDA ' + e.ket;
 }
