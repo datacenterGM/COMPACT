@@ -96,6 +96,12 @@ html[data-theme=dark] #blnPJ :is(summary,div){background:#1e293b;border-color:#4
 /* Tempo Dobel: warna selang-seling per toko */
 #subPJ .dua tr.grp td{background:#dce6f1}
 html[data-theme=dark] #subPJ .dua tr.grp td{background:#1c2b40}
+/* tabel DTH dilebarkan; area tiga tabel bisa digeser ke kanan */
+@media(min-width:1201px){
+.dua:not(.tanpaDTH){grid-template-columns:minmax(660px,12fr) minmax(640px,max-content) minmax(360px,6fr);overflow-x:auto;min-height:340px;padding-bottom:8px}
+#subPJ .dua #isiDTH td:nth-child(3){white-space:nowrap}
+.dua section:nth-child(2) :is(th,td){padding-left:10px;padding-right:10px}
+}
 </style></head><body>
 <div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">Cek PJ-DTH-UM</button></div>
 <div id="subDTH">
