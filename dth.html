@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Data DTH</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dexie/3.2.4/dexie.min.js"></script>
+<style>
+body{margin:0;padding:10px;font:13px system-ui,sans-serif;background:#f1f5f9;color:#1e293b}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+select,input,button{font:inherit;padding:4px 8px;border:1px solid #cbd5e1;border-radius:5px;background:#fff;color:inherit}
+input#cari{flex:1;min-width:180px}
+.wrap{overflow-x:auto;background:#fff;border:1px solid #e2e8f0;border-radius:6px}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{padding:5px 8px;text-align:left;border-bottom:1px solid #e2e8f0}
+th{color:#64748b;font-size:11px}
+#menu{position:relative}
+summary{list-style:none;cursor:pointer;padding:4px 12px;border-radius:5px;background:#1e293b;color:#fff}
+summary::-webkit-details-marker{display:none}
+#menu div{position:absolute;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:4px;z-index:5;box-shadow:0 4px 12px #0002}
+#menu button{display:block;width:100%;border:0;text-align:left;white-space:nowrap}
+#menu button:hover{background:#f1f5f9}
+html[data-theme=dark] body{background:#0f172a;color:#f1f5f9;color-scheme:dark}
+html[data-theme=dark] :is(select,input,button,.wrap,#menu div){background:#1e293b;border-color:#475569}
+html[data-theme=dark] :is(th,td){border-color:#334155}
+html[data-theme=dark] #menu button:hover{background:#334155}
+</style></head><body>
+<div class="bar">
+<select id="bulan"></select><select id="tanggal"></select><select id="salesman"></select>
+<select id="ket"><option value="">Semua Kategori</option><option>MINYAK</option><option>RUPA2</option></select>
+<input id="cari" placeholder="Cari No Faktur / Outlet / Alamat">
+<details id="menu"><summary title="Menu" aria-label="Menu">☰</summary><div>
+<button onclick="el('file').click()">Upload Excel / JSON</button>
+<button onclick="backup()">Backup</button><button onclick="excel()">Excel</button><button onclick="hapus()">Hapus semua</button>
+</div></details>
+<input type="file" id="file" accept=".xlsx,.xls,.json" multiple hidden>
+</div>
+<p id="info">Memuat...</p>
+<div class="wrap"><table><thead><tr><th>No Faktur</th><th>Nama Outlet</th><th>Alamat</th><th>Salesman</th><th>Tgl Drop</th><th>Tgl Nota</th><th>Tgl Tempo</th><th>Tagihan</th><th>Ket</th></tr></thead><tbody id="isi"></tbody></table></div>
+<div class="bar" style="margin-top:8px"><button onclick="hal--;tampil()">‹ Prev</button><span id="halaman"></span><button onclick="hal++;tampil()">Next ›</button></div>
+<script>
+const db = new Dexie('DTHDatabase');
+db.version(1).stores({faktur:'++id,no_faktur,salesman,tanggal_dropping,ket,tagihan', metadata:'key'});
+db.version(2).stores({faktur:'++id,no_faktur,salesman,tanggal_dropping,ket,tagihan,bulan,[bulan+salesman],[bulan+ket]', metadata:'key'});
+// Ikuti tema dari index.html
+document.documentElement.dataset.theme = localStorage.getItem('um_theme') || localStorage.getItem('theme') || 'dark';
+let allData = [], hasil = [], hal = 1, siap = false;
+window.__DTH_DATA_READY = false;
+const el = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+const bulanDari = t => String(t || '').split('/').slice(1).join('/');
+const urut = t => String(t).split('/').reverse().join('');
+
+const gabung = (lama, baru) => [...new Map([...lama, ...baru].filter(r => String(r.no_faktur ?? '').trim())
+  .map(r => [String(r.no_faktur).trim().toUpperCase() + '|' + String(r.tanggal_dropping || '').trim(), r])).values()];
+
+async function simpan(data) {
+  const rows = data.map(({id, ...r}) => ({...r, bulan: bulanDari(r.tanggal_dropping)}));
+  await db.transaction('rw', db.faktur, async () => { await db.faktur.clear(); await db.faktur.bulkAdd(rows); });
+  allData = rows;
+}
+
+function teks(v) {
+  if (typeof v === 'number' && v > 30000)
+    return new Date(Date.UTC(1899, 11, 30) + Math.floor(v) * 864e5).toISOString().slice(0, 10);
+  return String(v || '').replace(/:/g, '').trim();
+}
+
+function bacaExcel(buf) {
+  const wb = XLSX.read(new Uint8Array(buf), {type:'array'}), out = [];
+  wb.SheetNames.forEach(sheet => {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], {header:1, defval:'', raw:true});
+    rows.forEach((row, i) => {
+      if (!String(row[0]).includes('SALESMAN/DROPING')) return;
+      const salesman = teks(row[3]);
+      if (!salesman) return;
+      const t = rows.slice(i + 1, i + 5).find(x => String(x[0]).includes('TANGGAL'));
+      const h = rows.findIndex((x, n) => n >= i + 2 && n < i + 10 && String(x[1]).includes('NO FAKTUR'));
+      if (h < 0) return;
+      for (const d of rows.slice(h + 1)) {
+        const awal = String(d[0] || ''), faktur = String(d[1] || '').trim();
+        if (awal.includes('TOTAL') || String(d[2]).includes('TOTAL')) break;
+        const tagihan = parseInt(String(d[7]).replace(/,/g, '')) || 0;
+        if (!awal.trim() || !faktur || faktur === 'NO FAKTUR' || faktur.includes('SALESMAN') || tagihan <= 0) continue;
+        out.push({sheet, salesman, tanggal_dropping: t ? teks(t[3]) : '', no: awal, no_faktur: faktur,
+          nama_outlet: String(d[2]), alamat: String(d[3]), salesman_row: String(d[4] || salesman),
+          tgl_nota: teks(d[5]), tgl_tempo: teks(d[6]), tagihan, ket: String(d[10] || '')});
+      }
+    });
+  });
+  return out;
+}
+
+function isiPilihan(id, label, nilai) {
+  const lama = el(id).value;
+  el(id).innerHTML = `<option value="">${label}</option>` + nilai.map(v => `<option>${esc(v)}</option>`).join('');
+  el(id).value = nilai.includes(lama) ? lama : '';
+}
+
+function pilihan() {
+  const unik = f => [...new Set(allData.map(f).filter(Boolean))];
+  isiPilihan('bulan', 'Semua Bulan', unik(r => bulanDari(r.tanggal_dropping)).sort((a, b) => urut(a).localeCompare(urut(b))));
+  isiPilihan('tanggal', 'Semua Tanggal', unik(r => r.tanggal_dropping).sort((a, b) => urut(a).localeCompare(urut(b))));
+  isiPilihan('salesman', 'Semua Salesman', unik(r => r.salesman).sort());
+}
+
+function tampil() {
+  const q = el('cari').value.trim().toLowerCase(), b = el('bulan').value,
+    t = el('tanggal').value, s = el('salesman').value, k = el('ket').value;
+  hasil = allData.filter(r =>
+    (q || !b || bulanDari(r.tanggal_dropping) === b) && (!t || r.tanggal_dropping === t) &&
+    (!s || r.salesman === s) && (!k || r.ket === k) &&
+    (!q || `${r.no_faktur} ${r.nama_outlet} ${r.alamat}`.toLowerCase().includes(q))
+  ).sort((x, y) => urut(y.tanggal_dropping).localeCompare(urut(x.tanggal_dropping)));
+  const total = Math.max(1, Math.ceil(hasil.length / 25));
+  hal = Math.min(total, Math.max(1, hal));
+  el('halaman').textContent = hal + ' / ' + total;
+  el('info').textContent = hasil.length ? `${hasil.length} catatan ditampilkan, ${allData.length} tersimpan`
+    : q ? 'Belum tercatat (cek juga filter tanggal, salesman, kategori)' : 'Tidak ada data';
+  el('isi').innerHTML = hasil.slice((hal - 1) * 25, hal * 25).map(r => '<tr>' +
+    [r.no_faktur, r.nama_outlet, r.alamat, r.salesman, r.tanggal_dropping, r.tgl_nota, r.tgl_tempo,
+     'Rp ' + Number(r.tagihan).toLocaleString('id-ID'), r.ket].map(v => `<td>${esc(v)}</td>`).join('') + '</tr>').join('');
+}
+['bulan', 'tanggal', 'salesman', 'ket', 'cari'].forEach(id => el(id).oninput = () => { hal = 1; tampil(); });
+
+el('file').onchange = async e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!siap) return alert('Data belum termuat. Muat ulang halaman.');
+  for (const f of files) {
+    try {
+      let baru;
+      if (/\.json$/i.test(f.name)) { const j = JSON.parse(await f.text()); baru = Array.isArray(j) ? j : j.data; }
+      else baru = bacaExcel(await f.arrayBuffer());
+      if (!baru || !baru.length) throw new Error('tidak ada data yang terbaca');
+      const awal = allData.length;
+      await simpan(gabung(allData, baru));
+      alert(`${f.name}: ${allData.length - awal} catatan baru disimpan.`);
+    } catch (err) { alert(`Gagal membaca ${f.name}: ${err.message}`); }
+  }
+  pilihan(); tampil();
+};
+
+function backup() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({data: allData})], {type:'application/json'}));
+  a.download = 'DTH_backup_' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+}
+
+function excel() {
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(hasil.map(({id, bulan, ...r}) => r)), 'Data DTH');
+  XLSX.writeFile(wb, 'DTH.xlsx');
+}
+
+async function hapus() {
+  if (!confirm('Hapus SEMUA data? Tidak bisa dibatalkan.')) return;
+  await db.faktur.clear();
+  allData = []; pilihan(); tampil();
+}
+
+// Tutup menu setelah memilih atau klik di luar
+document.addEventListener('click', e => { if (!e.target.closest('summary')) el('menu').open = false; });
+
+window.__SCAN_GET_DTH = () => allData.map(x => ({faktur: String(x.no_faktur || '').trim(), tanggal: x.tanggal_dropping || '',
+  salesman: x.salesman || '', nama_outlet: x.nama_outlet || '', tagihan: Number(x.tagihan) || 0, ket: x.ket || ''}));
+
+db.faktur.toArray().then(d => { allData = d; siap = true; pilihan(); tampil(); })
+  .catch(err => el('info').textContent = 'Gagal memuat data: ' + err.message)
+  .finally(() => window.__DTH_DATA_READY = true);
+</script></body></html>
