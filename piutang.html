@@ -233,6 +233,29 @@ td.or{background:#fca5a5;color:#7f1d1d;font-weight:800}
 #ptBody table.nb2 td.kt{width:220px;min-width:220px;max-width:220px}
 #ptBody table.nb1 td.kt{width:340px;min-width:340px;max-width:340px}
 }
+/* warna dilembutkan: badge K Produk dan kolom OD */
+.kat.rupa{background:#f3f7fd;border-color:#dbe6f5;color:#47628f}
+.kat.fitri{background:#fdfaf0;border-color:#efe6c8;color:#85682f}
+td.oy,.cd .od.oy{background:#fefbe8;color:#854d0e;font-weight:600}
+td.or,.cd .od.or{background:#fdecec;color:#a13a3a;font-weight:600}
+:root[data-theme="dark"] .kat.rupa{background:#17212f;border-color:#2b3a52;color:#a9bfe0}
+:root[data-theme="dark"] .kat.fitri{background:#24201a;border-color:#433a28;color:#d6c394}
+:root[data-theme="dark"] td.oy,:root[data-theme="dark"] .cd .od.oy{background:#2a2614;color:#e8d99a}
+:root[data-theme="dark"] td.or,:root[data-theme="dark"] .cd .od.or{background:#331c1e;color:#efb4b4}
+/* header tabel dan garis kartu ringkasan dibuat kalem */
+:root{--hl:#c5cfdd;--hpj:#e4eaf3;--hum:#e6efe8;--tpj:#1e3a5f;--tum:#24492f}
+:root[data-theme="dark"]{--hl:#3a434f;--hpj:#1c2637;--hum:#1a2a22;--tpj:#c4d5ee;--tum:#c2dfcb}
+th.pj,th.um{border-color:var(--hl)}
+th.pj{background:var(--hpj);color:var(--tpj)}
+th.um{background:var(--hum);color:var(--tum)}
+#ptBody thead tr:nth-child(2) th:nth-child(5),#ptBody thead tr:nth-child(2) th:nth-child(8){box-shadow:inset 0 1px 0 var(--hl),inset 0 -1px 0 var(--hl),inset 1px 0 0 var(--hl),inset -1px 0 0 var(--hl)}
+#ptBody thead tr:nth-child(2) th:nth-child(8){box-shadow:inset 0 1px 0 var(--hl),inset 0 -1px 0 var(--hl),inset 1px 0 0 var(--hl),inset -1px 0 0 var(--hl),2px 0 0 var(--line),4px 0 6px -2px rgba(15,23,42,.18)}
+.kpi.blue,.kpi.green,.kpi.amber,.kpi.teal{--accent:#a8b3c2}
+.kpi.active{border-color:var(--pri)}
+.kpi.red.active{border-color:var(--accent)}
+.kpi-row>.st:before{background:#a8b3c2}
+.kpi-row>.st.lama:before{background:#dc2626}
+.kpi-row>.st.muat:before{background:#f59e0b}
 </style>
 </head>
 <body>
