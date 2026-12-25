@@ -633,7 +633,7 @@ function cekIdent(e, recs) {
   (recs || []).forEach(r => {
     if (cekTokoBeda(e.cust, r.toko)) { o.toko = true; add(o.msgs, 'Toko di UM <b>' + pe(r.toko) + '</b> beda dengan customer faktur <b>' + pe(e.cust) + '</b>.'); add(o.teks, 'TOKO UM: ' + r.toko); }
     if (cekAlamatBeda(e.alamat, r.alamat)) { o.alamat = true; add(o.msgs, 'Alamat di UM <b>' + pe(r.alamat) + '</b> beda dengan alamat faktur <b>' + pe(e.alamat) + '</b>. Bisa jadi toko lain yang namanya sama.'); add(o.teks, 'ALAMAT UM: ' + r.alamat); }
-    if (cekSalesBeda(e.sales, r.sales)) o.salesLain = true;   // sales beda dengan penerima uang itu wajar: tidak dianggap perbedaan
+    if (cekSalesBeda(e.sales, r.sales)) { o.sales = true; add(o.msgs, 'Sales di UM <b>' + pe(r.sales) + '</b> beda dengan sales faktur <b>' + pe(e.sales) + '</b>.'); add(o.teks, 'SALES UM: ' + r.sales); }
   });
   o.any = o.toko || o.alamat || o.sales;
   return o;
@@ -1150,9 +1150,7 @@ function applyReview(e) {
   const rv = e.k ? reviews[e.k] : null;
   e.rv = rv || null;
   if (!rv || rv.st !== 'lunas') return;
-  /* tanda dicek lama (dibuat saat beda sales masih dianggap beda) tetap berlaku */
-  const lama = e.idn && e.idn.salesLain && !e.idn.any && rv.sig === revSig(Object.assign({}, e, { flag: 'ident' }));
-  if (rv.sig !== e.sig && !lama) { e.stale = true; if (e.ket) e.ket += ' ⚠ data berubah sejak dicek'; return; }
+  if (rv.sig !== e.sig) { e.stale = true; if (e.ket) e.ket += ' ⚠ data berubah sejak dicek'; return; }
   e.reviewed = rv; e.flagAsli = e.flag; e.ketAsli = e.ket;
   e.flag = 'dicek';
   if (e.sisa !== undefined) { e.sisaAsli = e.sisa; e.sisa = 0; }
@@ -1439,7 +1437,7 @@ function openDetail(e) {
   }
   if (e.idn && e.idn.msgs) e.idn.msgs.forEach(m => A.push(['w', m + ' Cocokkan dengan nota asli.']));
   if (e.tokoBeda) A.push(['w', 'Ada <b>' + e.tokoBeda.n + '</b> pembayaran Piutang di UM senilai <b>' + R(e.tokoBeda.sum) + '</b> yang nama tokonya <b>' + e.tokoBeda.toko.map(pe).join(', ') + '</b>, tidak mirip customer faktur <b>' + pe(e.cust) + '</b>. Nominal ini ikut terhitung sebagai terbayar untuk faktur ini. Cocokkan dengan nota asli.']);
-  if (!A.length && Math.abs(diff) < 1) A.push(['o', 'Tidak ada perbedaan: pembayaran di UM sama dengan total faktur; toko dan alamat cocok (yang terisi di UM).']);
+  if (!A.length && Math.abs(diff) < 1) A.push(['o', 'Tidak ada perbedaan: pembayaran di UM sama dengan total faktur; toko, alamat dan sales cocok (yang terisi di UM).']);
 
   const SV = d => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
   const ICO = {
@@ -1493,7 +1491,7 @@ function openDetail(e) {
       const L = [];
       if (um.some(r => r.noBeda || r.mv)) L.push('Beda No Faktur');
       if (um.some(r => r.beda) || e.tokoBeda) L.push('Beda Toko');
-      /* beda sales tidak dianggap perbedaan */
+      if (um.some(r => cekSalesBeda(e.sales, r.sales))) L.push('Beda Sales');
       if (um.some(r => cekAlamatBeda(e.alamat, r.alamat))) L.push('Beda Alamat');
       const lunas = kurang && tulisLunas ? '<div style="font-size:14px;font-weight:700;line-height:2">Di UM tertulis LUNAS,<br>perhitungan aplikasi <i>Belum Lunas</i>. <span style="white-space:nowrap;margin-left:12px">Cek Ulang</span></div>' : '';
       if (!L.length && !lunas) return '';
