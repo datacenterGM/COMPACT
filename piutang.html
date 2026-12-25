@@ -527,6 +527,8 @@ function filtered(tanpaUmur, tanpaStatus) {
     return true;
   });
   rows.sort(function (a, b) { return (b.lewat == null ? -999 : b.lewat) - (a.lewat == null ? -999 : a.lewat) || a.cust.localeCompare(b.cust, 'id') || String(a.no).localeCompare(String(b.no)); });
+  /* Filter Titip: tanggal titip (bayar pertama) paling lama di atas; tanggal sama tetap memakai urutan di atas */
+  if (st === 'TITIP') rows.sort(function (a, b) { return String(a.p1 ? a.p1.tgl : '9999').localeCompare(String(b.p1 ? b.p1.tgl : '9999')); });
   return rows;
 }
 var SISA_KECIL = 10000;   /* sisa di bawah / sama dengan angka ini: baris diberi warna merah muda */
