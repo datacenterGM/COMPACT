@@ -279,7 +279,7 @@ th.um{background:var(--hum);color:var(--tum)}
   </label>
   <label class="f">SALES<select id="ptSales"><option value="">Semua Sales</option></select></label>
   <label class="f">K PRODUK<select id="ptKat"><option value="">Semua</option><option value="MINYAK">Minyak</option><option value="RUPA2">Rupa2</option><option value="CAMPUR">Campur</option></select></label>
-  <label class="f">STATUS<select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="KURANG">Kurang Bayar / Rp 0</option><option value="BELUM+TITIP" selected>Semua Piutang (Belum + Titip + Kurang)</option><option value="LUNAS">Lunas</option><option value="CEK">⚠ Perlu dicek (semua yang janggal)</option></select></label>
+  <label class="f">STATUS<select id="ptSt"><option value="">Semua</option><option value="BELUM BAYAR">Belum Bayar</option><option value="TITIP">Titip</option><option value="KURANG">Kurang Bayar / Rp 0</option><option value="BELUM+TITIP" selected>Semua Piutang (Belum + Titip + Kurang)</option><option value="DOBEL">Tempo Dobel (toko sama, belum lunas)</option><option value="LUNAS">Lunas</option><option value="CEK">⚠ Perlu dicek (semua yang janggal)</option></select></label>
   <label class="f">UMUR<select id="ptAge"><option value="">Semua</option><option value="0">Belum jatuh tempo</option><option value="1">Sudah jatuh tempo</option><option value="3">Lewat JT, OD &lt; 30 hari</option><option value="2">OD ≥ 1 bulan (30+ hari)</option></select></label>
   <div class="f msw" id="ptMonW">BULAN FAKTUR<button type="button" class="msbtn" id="ptMonBtn">Semua Bulan</button><div class="mspanel" id="ptMon" hidden></div></div>
   <button class="btn" id="ptReset">✕ Reset</button>
@@ -533,13 +533,22 @@ function janggal(e) {
   /* UM menulis LUNAS (alasan) = sudah jelas, tidak perlu dicek walau nominal selisihnya tidak disebut */
   return { cek: !!(CEK_FLAG[e.flag] || e.noBeda || e.idn || e.dobel || e.stale || t.length), tambah: t.join(' ') };
 }
+/* Tempo Dobel: satu toko punya faktur belum lunas dari 2 tanggal berbeda atau lebih (dihitung dari SEMUA bulan) */
+function tokoKey(r) { return String(r.kd || r.cust).trim().toUpperCase(); }
+function tokoDobel() {
+  var tgl = new Map(), out = new Set();
+  S.recs.forEach(function (r) { if (r.lunas) return; var k = tokoKey(r); if (!k) return; if (!tgl.has(k)) tgl.set(k, r.tgl); else if (tgl.get(k) !== r.tgl) out.add(k); });
+  return out;
+}
 function filtered(tanpaUmur, tanpaStatus) {
   var q = $('ptQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean), sl = $('ptSales').value, ag = tanpaUmur ? '' : $('ptAge').value, kt = $('ptKat').value, st = tanpaStatus ? '' : $('ptSt').value;
+  var dbl = st === 'DOBEL' ? tokoDobel() : null;
   var rows = S.recs.filter(function (r) {
     if (sl && r.sales.toUpperCase() !== sl) return false;
-    if (MON.length && MON.indexOf(r.mk) < 0) return false;
+    if (!dbl && MON.length && MON.indexOf(r.mk) < 0) return false;   /* Tempo Dobel: faktur lama tetap tampil */
     if (kt && r.kat !== kt) return false;
-    if (st === 'CEK') { if (!r.cek) return false; }   /* semua hal janggal, lihat janggal() */
+    if (dbl) { if (r.lunas || !dbl.has(tokoKey(r))) return false; }
+    else if (st === 'CEK') { if (!r.cek) return false; }   /* semua hal janggal, lihat janggal() */
     else if (st === 'BELUM+TITIP') { if (r.lunas) return false; }   /* semua yang masih punya sisa tagihan: Belum Bayar (sisa = total faktur) + Titip (sisa = total − yang sudah dibayar) */
     else if (st && r.st !== st) return false;
     if (ag === '0' && r.b !== 0) return false;
@@ -552,6 +561,8 @@ function filtered(tanpaUmur, tanpaStatus) {
   rows.sort(function (a, b) { return (b.lewat == null ? -999 : b.lewat) - (a.lewat == null ? -999 : a.lewat) || a.cust.localeCompare(b.cust, 'id') || String(a.no).localeCompare(String(b.no)); });
   /* Filter Titip: tanggal titip (bayar pertama) paling lama di atas; tanggal sama tetap memakai urutan di atas */
   if (st === 'TITIP') rows.sort(function (a, b) { return String(a.p1 ? a.p1.tgl : '9999').localeCompare(String(b.p1 ? b.p1.tgl : '9999')); });
+  /* Tempo Dobel: faktur satu toko berurutan, tanggal paling lama di atas */
+  if (dbl) { var iso = function (r) { return String(r.tgl).split('/').reverse().join('-'); }; rows.sort(function (a, b) { return a.cust.localeCompare(b.cust, 'id') || tokoKey(a).localeCompare(tokoKey(b)) || iso(a).localeCompare(iso(b)); }); }
   return rows;
 }
 var SISA_KECIL = 10000;   /* sisa di bawah / sama dengan angka ini: baris diberi warna merah muda */
@@ -681,7 +692,7 @@ async function exportXls() {
     var rows = S.view, HR = 5, C0 = 2;               /* tabel mulai kolom B, header di baris 5 (kolom A & baris 1-2 kosong) */
     var stv = selTxt('ptSt'), q = $('ptQ').value.trim();
     var judul = 'DATA PIUTANG TEMPO PER FAKTUR' + (stv ? ' — ' + stv.toUpperCase() : '');
-    var bulan = MON.length ? bulanRingkas(MON) : 'Semua Bulan';
+    var bulan = MON.length && $('ptSt').value !== 'DOBEL' ? bulanRingkas(MON) : 'Semua Bulan';
     var now = new Date(), cetak = now.toLocaleString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     var totF = 0, totS = 0; rows.forEach(function (r) { totF += r.awal; totS += r.lunas ? 0 : r.sisa; });
     var pad2 = function (n) { return String(n).padStart(2, '0'); };
