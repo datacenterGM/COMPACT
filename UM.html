@@ -1160,6 +1160,7 @@
       </p>
       <div class="month-grid" id="monthGrid"></div>
       <div id="uploadLog" style="margin-top:22px"></div>
+      <div id="selisihLog" style="margin-top:22px"></div>
 
       <div style="margin-top:16px">
         <button class="btn btn-ghost btn-sm" onclick="selectAllMonths(true)">Pilih Semua</button>
@@ -1336,6 +1337,7 @@
         days: (m.days || []).map(d => ({
           tgl: d.tgl,
           mc: d.mc || 0, mt: d.mt || 0, rc: d.rc || 0, rt: d.rt || 0,
+          ...(d.sel ? { sel: d.sel } : {}),
           txns: [] // txns dimuat on-demand
         }))
       };
@@ -1397,6 +1399,7 @@
           mc: d.mc || 0, mt: d.mt || 0, rc: d.rc || 0, rt: d.rt || 0,
           ...(d.up ? { up: d.up } : {}),
           ...(d.xl ? { xl: d.xl } : {}),
+          ...(d.sel ? { sel: d.sel } : {}),
           txns: Array.isArray(d.txns)
             ? d.txns.map(t => {
                 if (!t || typeof t !== 'object') return t;
@@ -3615,7 +3618,22 @@ function toggleMenu(e) {
     }
 
     // ===================== MANAGE =====================
+    // Daftar selisih yang tersimpan per tanggal (ikut hilang bila tanggalnya dihapus)
+    function renderSelisihLog() {
+      const box = document.getElementById('selisihLog');
+      if (!box) return;
+      const rows = monthKeys().slice().sort().reverse().flatMap(k =>
+        (store[k].days || []).filter(d => d.sel).map(d => ({ bln: store[k].label, tgl: d.tgl, ...d.sel })));
+      box.innerHTML = '<div class="section-title">⚠️ Selisih Total Sheet vs Jumlah Faktur</div>' + (!rows.length
+        ? '<p style="color:var(--muted);font-size:0.85rem">Belum ada selisih yang tercatat.</p>'
+        : '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:0.85rem;text-align:right">' +
+          '<tr><th style="text-align:left">Bulan</th><th style="text-align:left">Tanggal</th><th>Total sheet</th><th>Jumlah faktur</th><th>Selisih</th></tr>' +
+          rows.map(r => '<tr><td style="text-align:left">' + esc(r.bln) + '</td><td style="text-align:left">' + esc(r.tgl) + '</td><td>' + fmt(r.sheetTotal) + '</td><td>' + fmt(r.txnTotal) + '</td><td><strong>' + fmt(r.diff) + '</strong></td></tr>').join('') +
+          '</table></div>');
+    }
+
     function renderManage() {
+      renderSelisihLog();
       const grid = document.getElementById('monthGrid');
       const keys = monthKeys();
       if (!keys.length) {
@@ -3911,7 +3929,7 @@ function toggleMenu(e) {
             const ws = wb.Sheets[name];
             const data = extractFromSheet(ws);
             if (data) {
-              days.push({ tgl, mc: data.mc, mt: data.mt, rc: data.rc, rt: data.rt, txns: data.txns || [], ...(data.xl ? { xl: data.xl } : {}) });
+              days.push({ tgl, mc: data.mc, mt: data.mt, rc: data.rc, rt: data.rt, txns: data.txns || [], ...(data.xl ? { xl: data.xl } : {}), ...(data.warning ? { sel: data.warning } : {}) });
               if (data.warning) warnings.push({ tgl, ...data.warning });
             }
           }
