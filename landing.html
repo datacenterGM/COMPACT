@@ -81,11 +81,6 @@ body {
   animation: gridMove 8s linear infinite; pointer-events: none;
 }
 @keyframes gridMove { to { background-position: 0 58px, 0 58px; } }
-.horizon {
-  position: absolute; z-index: -1; left: 0; right: 0; top: 54%; height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(65,135,255,.48), rgba(120,205,255,.75), rgba(65,135,255,.48), transparent);
-  box-shadow: 0 0 28px 3px rgba(45,115,255,.22); opacity: .65;
-}
 
 /* Holographic energy core */
 .core-wrap {
@@ -229,7 +224,6 @@ h1 {
 <section class="hero-section">
   <div class="stars" aria-hidden="true"></div>
   <div class="grid-floor" aria-hidden="true"></div>
-  <div class="horizon" aria-hidden="true"></div>
   <div class="core-wrap" aria-hidden="true">
     <div class="core-halo"></div>
     <div class="orbit one"></div>
