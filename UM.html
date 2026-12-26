@@ -843,7 +843,7 @@
           <button class="um-only menu-item" onclick="document.getElementById('fileInput').click(); closeMenu();">
             ⬆️ Upload Data Baru
           </button>
-          <button type="button" class="um-only menu-item danger" id="btnDelete" onclick="handleDeleteClick(); closeMenu();">🗑️ Hapus Bulan Terpilih</button>
+          <button type="button" class="um-only menu-item danger" id="btnDelete" onclick="handleDeleteClick(); closeMenu();">🗑️ Hapus Bulan yang Dicentang</button>
           <div class="menu-divider um-only"></div>
           <button class="um-only menu-item" onclick="switchTab('manage'); closeMenu();">
             🗂️ Kelola Bulan
@@ -3726,7 +3726,7 @@ function toggleMenu(e) {
       const n = document.querySelectorAll('.month-check:checked').length;
       const btn = document.getElementById('btnDelete');
       if (btn) {
-        btn.textContent = n ? `🗑️ Hapus ${n} Bulan` : '🗑️ Hapus Bulan Terpilih';
+        btn.textContent = n ? `🗑️ Hapus ${n} Bulan` : '🗑️ Hapus Bulan yang Dicentang';
       }
     }
 
@@ -3740,7 +3740,7 @@ function toggleMenu(e) {
       }
       if (keys.length === 1) { confirmDelete(keys); return; }
       switchTab('manage');
-      toast('Centang bulan yang ingin dihapus, lalu buka menu ☰ → Hapus Bulan Terpilih (atau klik 🗑️ di kanan)', 'error');
+      toast('Centang bulan yang ingin dihapus, lalu buka menu ☰ → Hapus Bulan yang Dicentang (atau klik 🗑️ di kanan)', 'error');
     }
 
     function confirmDelete(selected) {
@@ -3865,6 +3865,29 @@ function toggleMenu(e) {
     }
 
     // Perbaikan #6: yield per sheet — perbaikan #1: saveMonthAsync
+    // ===== Jendela hasil upload: tanggal ditambah, dilewati, dan selisih total =====
+    function showHasilUpload(label, added, skipped, warns) {
+      document.getElementById('hasilUpload')?.remove();
+      const daftar = a => a.length ? esc(a.slice().sort().join(', ')) : 'tidak ada';
+      const selisih = !warns.length ? '' :
+        '<h4 style="color:#dc2626;margin:0 0 6px">⚠️ Total sheet berbeda dengan jumlah faktur</h4>' +
+        '<div style="overflow-x:auto;margin-bottom:16px"><table style="width:100%;border-collapse:collapse;font-size:0.85rem;text-align:right">' +
+        '<tr><th style="text-align:left">Tanggal</th><th>Total sheet</th><th>Jumlah faktur</th><th>Selisih</th></tr>' +
+        warns.map(w => '<tr><td style="text-align:left">' + esc(w.tgl) + '</td><td>' + fmt(w.sheetTotal) + '</td><td>' + fmt(w.txnTotal) + '</td><td><strong>' + fmt(w.diff) + '</strong></td></tr>').join('') +
+        '</table></div>';
+      const el = document.createElement('div');
+      el.id = 'hasilUpload';
+      el.className = 'modal-overlay show';
+      el.innerHTML = '<div class="modal" role="dialog" aria-modal="true" style="max-height:90vh;overflow:auto">' +
+        '<h3>Hasil upload ' + esc(label) + '</h3>' +
+        '<p style="margin-bottom:8px"><strong>Ditambahkan (' + added.length + '):</strong> ' + daftar(added) + '</p>' +
+        '<p><strong>Dilewati karena sudah ada (' + skipped.length + '):</strong> ' + daftar(skipped) + '</p>' +
+        selisih +
+        '<div class="modal-actions"><button type="button" class="btn btn-ghost">Tutup</button></div></div>';
+      el.querySelector('button').onclick = () => el.remove();
+      document.body.appendChild(el);
+    }
+
     async function processFile(file) {
       showProgress(5);
       try {
@@ -3930,6 +3953,7 @@ function toggleMenu(e) {
           if (!newDays.length) {
             toast(`Tidak ada tanggal baru. Semua tanggal di file (${skippedTgl.join(', ')}) sudah ada, data lama dipertahankan.`);
             showProgress(100);
+            showHasilUpload(label, [], skippedTgl, []);
             return;
           }
           finalDays = existing.concat(newDays).sort((a, b) => String(a.tgl).localeCompare(String(b.tgl)));
@@ -3959,12 +3983,8 @@ function toggleMenu(e) {
 
         bridgeSync([yearMonth], []);               // kirim bulan ini ke CEK
         showProgress(100);
-        if (warnings.length) {
-          console.warn('[parse] selisih total sheet vs faktur:', warnings);
-          toast(`Berhasil import ${days.length} hari — ${label}. Perhatian: ${warnings.length} hari punya selisih total sheet vs jumlah faktur (lihat console).`, 'error');
-        } else {
-          toast(skippedTgl.length ? `Berhasil menambah ${addedCount} hari baru — ${label}. ${skippedTgl.length} tanggal lama dilewati (data Anda tidak diubah).` : `Berhasil import ${days.length} hari — ${label}`);
-        }
+        const skipSet = new Set(skippedTgl);
+        showHasilUpload(label, days.map(d => d.tgl).filter(t => !skipSet.has(t)), skippedTgl, warnings.filter(w => !skipSet.has(w.tgl)));
 
         populateMonthSelectsIfNeeded();            // pastikan <option> bulan baru sudah ada
         const fm = document.getElementById('filterMonth');
