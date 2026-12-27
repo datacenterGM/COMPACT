@@ -920,7 +920,7 @@ function cekDTHUM() {
         hasil = 'Lunas belakangan';
         ket = `Lunas tgl ${tampilTgl(susulan.map(r => r.iso).sort().pop())}`;
       } else if (hasil === 'Kurang' && susulan.length) {
-        ket = `Kurang ${rp(sisa)} (sudah dicicil lagi ${rp(total(susulan))})`;
+        ket = `Kurang ${rp(sisa)}`;
       }
     }
     // Titip = belum ada pembayaran yang ditulis LUNAS (cicilan). Kurang = sudah ditulis LUNAS tapi uangnya tidak cukup
