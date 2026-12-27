@@ -111,6 +111,9 @@ html[data-theme=dark] #subPJ .dua tr.grp td{background:#1c2b40}
 #subCek table{font-size:12px}
 #subCek th,#subCek td{padding:4px 5px}
 #subCek .lipat{white-space:normal}
+/* judul tabel tetap di atas saat digulir */
+#subCek .wrap{overflow:auto;max-height:calc(100vh - 150px);min-height:300px}
+#subCek thead{position:sticky;top:0;z-index:1}
 #subCek tr.kurang td{background:#fef9c3}
 #subCek tr.aneh td{background:#fce7f3}
 html[data-theme=dark] #subCek tr.kurang td{background:#57491a}
