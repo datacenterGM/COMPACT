@@ -107,6 +107,10 @@ html[data-theme=dark] #subPJ .dua tr.grp td{background:#1c2b40}
 #filterPJ :is(select,button){font-size:12px;padding-left:5px;padding-right:5px}
 #subCek .batas{border-left:3px solid #2563eb}
 #subCek td{vertical-align:top}
+/* rapat supaya kolom Hasil tetap terlihat: nama, alamat & hasil boleh turun baris */
+#subCek table{font-size:12px}
+#subCek th,#subCek td{padding:4px 5px}
+#subCek .lipat{white-space:normal}
 /* warna header: DTH oranye, Uang Masuk hijau, Hasil abu-abu (sama dengan file Excel) */
 #subCek thead th{color:#1e293b;background:#d9d9d9}
 #subCek thead tr:first-child th:nth-child(1){background:#f4b183}
@@ -859,15 +863,16 @@ function cekDTHUM() {
   }).filter(b => (!sales || b.d.some(r => r.salesman === sales)) && (!status || b.hasil === status))
     .sort((a, b) => !a.d.length - !b.d.length || String(a.d[0]?.salesman).localeCompare(String(b.d[0]?.salesman)) || a.k.localeCompare(b.k));
   const gab = (list, f) => [...new Set(list.map(f))].map(esc).join('<br>');
+  const pendek = v => tglPanjang(v).replace(/\/20(\d\d)$/, '/$1'); // 05/09/2026 -> 05/09/26
   // alamat: dari data UM, kalau kosong dari penjualan, lalu dari DTH tanggal mana pun (No. Faktur sama)
   const almPJ = new Map(pj.map(r => [noF(r), r.Alamat])), almDTH = new Map(allData.map(r => [kunci(r.no_faktur), r.alamat]));
   const alamat = b => b.u.find(r => r.alamat)?.alamat || (b.k && (almPJ.get(b.k) || almDTH.get(b.k))) || '';
   el('isiCek').innerHTML = baris.map(b => `<tr class="${b.hasil === 'Cocok' ? 'cocok' : ''}">` + (b.d.length
-    ? `<td>${esc(b.k)}${b.d.length > 1 ? ` (${b.d.length} baris)` : ''}</td><td>${gab(b.d, r => r.nama_outlet)}</td><td>${gab(b.d, r => r.alamat)}</td><td>${gab(b.d, r => r.salesman)}</td><td>${gab(b.d, r => r.tanggal_dropping)}</td><td>${gab(b.d, r => tglPanjang(r.tgl_nota))}</td><td align="right">${rp(b.tagihan)}</td>`
+    ? `<td>${esc(b.k)}${b.d.length > 1 ? ` (${b.d.length} baris)` : ''}</td><td>${gab(b.d, r => r.nama_outlet)}</td><td class="lipat">${gab(b.d, r => r.alamat)}</td><td>${gab(b.d, r => r.salesman)}</td><td>${gab(b.d, r => pendek(r.tanggal_dropping))}</td><td>${gab(b.d, r => pendek(r.tgl_nota))}</td><td align="right">${rp(b.tagihan)}</td>`
     : '<td colspan="7" class="belum">Tidak ada di DTH tanggal ini</td>') + (b.u.length
-    ? `<td class="batas">${gab(b.u, r => tglPanjang(r.tglFaktur))}</td><td>${esc(b.k || 'Tanpa nomor')}</td><td>${gab(b.u, r => r.toko)}</td><td>${esc(alamat(b))}</td><td align="right">${rp(b.cash)}</td><td align="right">${rp(b.tf)}</td><td>${gab(b.u, r => r.ket)}</td>`
+    ? `<td class="batas">${gab(b.u, r => pendek(r.tglFaktur))}</td><td>${esc(b.k || 'Tanpa nomor')}</td><td>${gab(b.u, r => r.toko)}</td><td class="lipat">${esc(alamat(b))}</td><td align="right">${rp(b.cash)}</td><td align="right">${rp(b.tf)}</td><td>${gab(b.u, r => r.ket)}</td>`
     : '<td colspan="7" class="batas belum">Tidak ada uang masuk tanggal ini</td>') +
-    `<td class="${b.hasil === 'Cocok' ? '' : 'belum'}">${esc(b.ket)}</td></tr>`).join('') || '<tr><td colspan="15">Tidak ada data</td></tr>';
+    `<td class="lipat ${b.hasil === 'Cocok' ? '' : 'belum'}">${esc(b.ket)}</td></tr>`).join('') || '<tr><td colspan="15">Tidak ada data</td></tr>';
   const jml = (list, f) => rp(list.reduce((n, b) => n + f(b), 0));
   const di = baris.filter(b => b.d.length), luar = baris.filter(b => !b.d.length);
   el('cekInfo').textContent = `Tagihan DTH Rp ${jml(di, b => b.tagihan)} (${di.length} faktur) · Uang masuk dari DTH Rp ${jml(di, b => b.cash + b.tf)} · Uang masuk di luar DTH Rp ${jml(luar, b => b.cash + b.tf)} (${luar.length}) · Total uang masuk Rp ${jml(baris, b => b.cash + b.tf)} (Cash ${jml(baris, b => b.cash)}, TF ${jml(baris, b => b.tf)}) · Cocok ${baris.filter(b => b.hasil === 'Cocok').length}, belum setor ${baris.filter(b => b.hasil === 'Belum setor').length}`;
