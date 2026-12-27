@@ -857,6 +857,33 @@ function cekDTHUM() {
   const dth = kelompok(allData.filter(r => tglBaku(r.tanggal_dropping) === t));
   const masuk = kelompok(umSemua.filter(r => r.iso === t));
   const lain = (list, tgl) => [...new Set(list.map(tgl).filter(x => x && x !== t))].map(tampilTgl).join(', ');
+  const faktur = new Map();
+  pj.forEach(r => { const n = noF(r); if (!n) return; const f = faktur.get(n) || faktur.set(n, {r, total: 0}).get(n); f.total += Number(r.Total) || 0; });
+  // No. Faktur di DTH salah: cari faktur yang benar lewat nama toko + nilai tagihan,
+  // dipakai hanya kalau tepat satu calon (ada uang masuk hari ini, atau Tgl Nota sama)
+  // alamat dianggap sama walau ejaannya sedikit beda (TENGOK/THENGOK, PUCANGAN/PUNCANGAN)
+  const alamatSama = (a, b) => {
+    const [x, y] = [a, b].map(v => String(v || '').toUpperCase().replace(/\b(JL|JLN|JALAN)\b/g, '').replace(/[^A-Z0-9]/g, ''));
+    if (!x || !y || x.includes(y) || y.includes(x)) return true;
+    if (x.replace(/\d/g, '') !== x || y.replace(/\d/g, '') !== y) return false; // alamat bernomor harus persis
+    let lalu = [...Array(y.length + 1).keys()];
+    for (let i = 1; i <= x.length; i++) { const kini = [i]; for (let j = 1; j <= y.length; j++) kini[j] = Math.min(kini[j - 1] + 1, lalu[j] + 1, lalu[j - 1] + (x[i - 1] !== y[j - 1])); lalu = kini; }
+    return lalu[y.length] <= (Math.min(x.length, y.length) < 8 ? 1 : 2);
+  };
+  const alias = new Map(), dipakai = new Set();
+  dth.forEach((d, k) => {
+    if (masuk.has(k)) return;
+    const alamatCocok = f => d.some(r => alamatSama(r.alamat, f.r.Alamat));
+    const nama = d.map(r => polos(r.nama_outlet)).filter(Boolean), cocokNama = f => nama.some(o => { const c = polos(f.r.Customer); return c && (o.includes(c) || c.includes(o)); }) && alamatCocok(f);
+    if (!nama.length || (faktur.has(k) && cocokNama(faktur.get(k)))) return;
+    const tagihan = d.reduce((n, r) => n + (Number(r.tagihan) || 0), 0), nota = new Set(d.map(r => tglBaku(r.tgl_nota)).filter(Boolean));
+    let calon = [...faktur].filter(([n, f]) => !dth.has(n) && !dipakai.has(n) && nama.includes(polos(f.r.Customer)) && alamatCocok(f) && Math.abs(f.total - tagihan) < TOLERANSI);
+    for (const lebih of [([n]) => masuk.has(n), ([, f]) => nota.has(tglBaku(f.r.Tanggal))]) { const x = calon.filter(lebih); if (x.length) calon = x; }
+    if (calon.length !== 1 || !(masuk.has(calon[0][0]) || nota.has(tglBaku(calon[0][1].r.Tanggal)))) return;
+    const n = calon[0][0];
+    alias.set(k, n); dipakai.add(n);
+  });
+  alias.forEach((n, k) => { if (masuk.has(n)) { masuk.set(k, masuk.get(n)); masuk.delete(n); } });
   const baris = [...new Set([...dth.keys(), ...masuk.keys()])].map(k => {
     const d = dth.get(k) || [], u = masuk.get(k) || [];
     const tagihan = d.reduce((n, r) => n + (Number(r.tagihan) || 0), 0);
@@ -864,9 +891,10 @@ function cekDTHUM() {
     const hasil = !d.length ? 'Tidak ada di DTH' : !bayar ? 'Belum setor'
       : bayar < tagihan - TOLERANSI ? 'Kurang' : bayar > tagihan + TOLERANSI ? 'Lebih' : 'Cocok';
     let ket = hasil === 'Kurang' || hasil === 'Lebih' ? `${hasil} ${rp(Math.abs(bayar - tagihan))}` : hasil;
-    if (hasil === 'Belum setor' && um.has(k)) { const x = lain(um.get(k), r => r.iso); if (x) ket += ` (ada UM tgl ${x})`; }
+    const kf = alias.get(k), nomor = kf || k;
+    if (hasil === 'Belum setor' && um.has(nomor)) { const x = lain(um.get(nomor), r => r.iso); if (x) ket += ` (ada UM tgl ${x})`; }
     if (!d.length) { const x = lain(allData.filter(r => kunci(r.no_faktur) === k), r => tglBaku(r.tanggal_dropping)); if (x) ket += ` (DTH tgl ${x})`; }
-    return {k, d, u, tagihan, cash, tf, hasil, ket};
+    return {k, kf, d, u, tagihan, cash, tf, hasil, ket};
   }).filter(b => (!sales || b.d.some(r => r.salesman === sales)) && (!status || b.hasil === status))
     .sort((a, b) => !a.d.length - !b.d.length || String(a.d[0]?.salesman).localeCompare(String(b.d[0]?.salesman)) || a.k.localeCompare(b.k));
   const gab = (list, f) => [...new Set(list.map(f))].map(esc).join('<br>');
@@ -875,19 +903,19 @@ function cekDTHUM() {
   const ketBayar = r => [String(r.ket || 'BAYAR').toUpperCase().replace(/\b(CASH|TUNAI|TRANSFER|TF)\b/g, '').replace(/^[\s+\/&-]+|[\s+\/&-]+$/g, ''),
     [r.cash ? 'CASH' : '', r.tf ? 'TF' : ''].filter(Boolean).join('+')].filter(Boolean).join(' ');
   // bandingkan dengan data penjualan (No. Faktur sama)
-  const faktur = new Map();
-  pj.forEach(r => { const n = noF(r); if (!n) return; const f = faktur.get(n) || faktur.set(n, {r, total: 0}).get(n); f.total += Number(r.Total) || 0; });
   const seri = new Set([...faktur.keys()].map(k => k.slice(0, 10))); // awalan nomor = bulan penjualan yang sudah diupload
   baris.forEach(b => {
-    const f = faktur.get(b.k), m = b.masalah = [];
+    const nomor = b.kf || b.k, f = faktur.get(nomor), m = b.masalah = [];
+    if (b.kf) m.push(`No. Faktur di DTH beda: tertulis ${b.k}, seharusnya ${b.kf}`);
     b.rpFaktur = f ? f.total : null;
     b.tglJual = f ? pendek(f.r.Tanggal) : '';
     if (!f) return m.push(!pj.length ? 'Data penjualan belum ada' : !b.k ? 'Tanpa No. Faktur'
       : seri.has(b.k.slice(0, 10)) ? 'Tidak ada di penjualan' : 'Penjualan bulan ini belum diupload');
     const toko = polos(f.r.Customer), beda = v => { const o = polos(v); return o && toko && !o.includes(toko) && !toko.includes(o); };
     if (b.d.some(r => beda(r.nama_outlet))) m.push(`Nama toko DTH beda (penjualan: ${f.r.Customer})`);
+    if (b.d.some(r => !alamatSama(r.alamat, f.r.Alamat))) m.push(`Alamat DTH beda (penjualan: ${f.r.Alamat})`);
     if (b.u.some(r => beda(r.toko))) m.push(`Nama toko UM beda (penjualan: ${f.r.Customer})`);
-    const semua = um.get(b.k) || [], jumlah = list => list.reduce((n, r) => n + r.cash + r.tf, 0);
+    const semua = um.get(nomor) || [], jumlah = list => list.reduce((n, r) => n + r.cash + r.tf, 0);
     if (b.d.length) {
       // tagihan wajar: Rp Faktur penuh, atau sisa setelah titipan sebelum tanggal ini
       const sisa = f.total - jumlah(semua.filter(r => r.iso && r.iso < t));
@@ -897,17 +925,17 @@ function cekDTHUM() {
     }
     const bayar = jumlah(semua);
     if (bayar - f.total >= TOLERANSI) m.push(`Bayar lebih ${rp(bayar - f.total)} (nilai faktur ${rp(f.total)}, total bayar ${rp(bayar)})`);
-    else if (bayar > 0 && f.total - bayar >= TOLERANSI && statusUM(b.k, f.total)?.lunas) m.push(`Ditulis LUNAS, kurang ${rp(f.total - bayar)} (nilai faktur ${rp(f.total)}, total bayar ${rp(bayar)})`);
+    else if (bayar > 0 && f.total - bayar >= TOLERANSI && statusUM(nomor, f.total)?.lunas) m.push(`Ditulis LUNAS, kurang ${rp(f.total - bayar)} (nilai faktur ${rp(f.total)}, total bayar ${rp(bayar)})`);
     // datanya sama dengan penjualan: tulis nama & alamat dari penjualan
     if (!m.length) b.info = [[f.r.Customer, f.r.Alamat].filter(Boolean).join(', ')];
   });
   // alamat: dari data UM, kalau kosong dari penjualan, lalu dari DTH tanggal mana pun (No. Faktur sama)
   const almPJ = new Map(pj.map(r => [noF(r), r.Alamat])), almDTH = new Map(allData.map(r => [kunci(r.no_faktur), r.alamat]));
-  const alamat = b => b.u.find(r => r.alamat)?.alamat || (b.k && (almPJ.get(b.k) || almDTH.get(b.k))) || '';
+  const alamat = b => b.u.find(r => r.alamat)?.alamat || (b.k && (almPJ.get(b.kf || b.k) || almDTH.get(b.k))) || '';
   el('isiCek').innerHTML = baris.map(b => `<tr class="${b.hasil === 'Cocok' ? 'cocok' : b.hasil === 'Kurang' ? 'kurang' : 'aneh'}${b.hasil === 'Cocok' && b.masalah.length ? ' aneh' : ''}">` + (b.d.length
     ? `<td>${esc(b.k)}${b.d.length > 1 ? ` (${b.d.length} baris)` : ''}</td><td>${gab(b.d, r => r.nama_outlet)}</td><td class="lipat">${gab(b.d, r => r.alamat)}</td><td>${gab(b.d, r => r.salesman)}</td><td>${gab(b.d, r => pendek(r.tanggal_dropping))}</td><td>${gab(b.d, r => pendek(r.tgl_nota))}</td><td align="right">${rp(b.tagihan)}</td>`
     : '<td colspan="7" class="belum">Tidak ada di DTH tanggal ini</td>') + (b.u.length
-    ? `<td class="batas">${gab(b.u, r => pendek(r.tglFaktur))}</td><td>${esc(b.k || 'Tanpa nomor')}</td><td>${gab(b.u, r => r.toko)}</td><td class="lipat">${esc(alamat(b))}</td><td align="right">${rp(b.cash + b.tf)}</td><td>${gab(b.u, ketBayar)}</td>`
+    ? `<td class="batas">${gab(b.u, r => pendek(r.tglFaktur))}</td><td>${esc(b.kf || b.k || 'Tanpa nomor')}</td><td>${gab(b.u, r => r.toko)}</td><td class="lipat">${esc(alamat(b))}</td><td align="right">${rp(b.cash + b.tf)}</td><td>${gab(b.u, ketBayar)}</td>`
     : '<td colspan="6" class="batas belum">Tidak ada uang masuk tanggal ini</td>') +
     `<td class="lipat ${b.hasil === 'Cocok' ? '' : 'belum'}">${esc(b.ket.replace('Belum setor', '-'))}</td><td>${esc(b.tglJual || '')}</td><td align="right">${b.rpFaktur === null ? '' : rp(b.rpFaktur)}</td><td style="text-align:center;font-weight:700;color:${b.masalah.length ? '#dc2626' : '#16a34a'}${b.masalah.length && !/belum (ada|diupload)/.test(b.masalah[0]) ? ';background:#fde047' : ''}">${/belum (ada|diupload)/.test(b.masalah[0]) ? '-' : b.masalah.length ? '✗' : '✓'}</td><td class="lipat${b.masalah.length ? ' belum' : ''}" style="min-width:160px">${(b.masalah.length ? b.masalah : b.info || []).map(esc).join('<br>')}</td></tr>`).join('') || '<tr><td colspan="18">Tidak ada data</td></tr>';
   const jml = (list, f) => rp(list.reduce((n, b) => n + f(b), 0));
