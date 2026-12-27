@@ -895,8 +895,7 @@ function cekDTHUM() {
     if (bayar - f.total >= TOLERANSI) m.push(`Bayar lebih ${rp(bayar - f.total)} (nilai faktur ${rp(f.total)}, total bayar ${rp(bayar)})`);
     else if (bayar > 0 && f.total - bayar >= TOLERANSI && statusUM(b.k, f.total)?.lunas) m.push(`Ditulis LUNAS, kurang ${rp(f.total - bayar)} (nilai faktur ${rp(f.total)}, total bayar ${rp(bayar)})`);
     // belum beres tetapi datanya sama dengan penjualan: tulis rinciannya
-    if (b.hasil !== 'Cocok' && !m.length) b.info = [`Penjualan: ${f.r.Customer}, faktur ${rp(f.total)} (sama)`,
-      `Total bayar ${rp(bayar)}, ${f.total - bayar >= TOLERANSI ? `sisa ${rp(f.total - bayar)}` : 'sudah lunas'}`];
+    if (b.hasil !== 'Cocok' && !m.length) b.info = [[f.r.Customer, f.r.Alamat].filter(Boolean).join(', '), `faktur ${rp(f.total)} (sama)`];
   });
   // alamat: dari data UM, kalau kosong dari penjualan, lalu dari DTH tanggal mana pun (No. Faktur sama)
   const almPJ = new Map(pj.map(r => [noF(r), r.Alamat])), almDTH = new Map(allData.map(r => [kunci(r.no_faktur), r.alamat]));
@@ -906,7 +905,7 @@ function cekDTHUM() {
     : '<td colspan="7" class="belum">Tidak ada di DTH tanggal ini</td>') + (b.u.length
     ? `<td class="batas">${gab(b.u, r => pendek(r.tglFaktur))}</td><td>${esc(b.k || 'Tanpa nomor')}</td><td>${gab(b.u, r => r.toko)}</td><td class="lipat">${esc(alamat(b))}</td><td align="right">${rp(b.cash)}</td><td align="right">${rp(b.tf)}</td><td>${gab(b.u, r => r.ket)}</td>`
     : '<td colspan="7" class="batas belum">Tidak ada uang masuk tanggal ini</td>') +
-    `<td class="lipat ${b.hasil === 'Cocok' ? '' : 'belum'}">${esc(b.ket)}</td><td align="right">${b.rpFaktur === null ? '' : rp(b.rpFaktur)}</td><td class="lipat${b.masalah.length ? ' belum' : ''}" style="min-width:230px">${(b.masalah.length ? b.masalah : b.info || []).map(esc).join('<br>')}</td></tr>`).join('') || '<tr><td colspan="17">Tidak ada data</td></tr>';
+    `<td class="lipat ${b.hasil === 'Cocok' ? '' : 'belum'}">${esc(b.ket)}</td><td align="right">${b.rpFaktur === null ? '' : rp(b.rpFaktur)}</td><td class="lipat${b.masalah.length ? ' belum' : ''}" style="min-width:180px">${(b.masalah.length ? b.masalah : b.info || []).map(esc).join('<br>')}</td></tr>`).join('') || '<tr><td colspan="17">Tidak ada data</td></tr>';
   const jml = (list, f) => rp(list.reduce((n, b) => n + f(b), 0));
   const di = baris.filter(b => b.d.length), luar = baris.filter(b => !b.d.length);
   el('cekInfo').textContent = `Tagihan DTH Rp ${jml(di, b => b.tagihan)} (${di.length} faktur) · Uang masuk dari DTH Rp ${jml(di, b => b.cash + b.tf)} · Uang masuk di luar DTH Rp ${jml(luar, b => b.cash + b.tf)} (${luar.length}) · Total uang masuk Rp ${jml(baris, b => b.cash + b.tf)} (Cash ${jml(baris, b => b.cash)}, TF ${jml(baris, b => b.tf)}) · Cocok ${baris.filter(b => b.hasil === 'Cocok').length}, belum setor ${baris.filter(b => b.hasil === 'Belum setor').length} · Cek Penjualan bermasalah ${baris.filter(b => b.masalah.length).length}`;
