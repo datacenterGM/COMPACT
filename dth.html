@@ -126,6 +126,8 @@ html[data-theme=dark] #subCek tr.aneh td{background:#5b2340}
 #subCek thead tr:first-child th:nth-child(2){background:#8db4e2}
 #subCek thead tr:nth-child(2) th:nth-child(-n+7){background:#fbe5d6}
 #subCek thead tr:nth-child(2) th:nth-child(n+8):nth-child(-n+13){background:#dce6f1}
+/* layar lebar: tampilan DTH seukuran zoom browser 75% */
+@media(min-width:901px){body{zoom:.75}#subCek .wrap{max-height:calc(100vh / .75 - 150px)}}
 </style></head><body>
 <div class="bar sub"><button data-s="dth" class="aktif">DTH</button><button data-s="pj">Cari PJ-DTH-UM</button><button data-s="cek">Cek DTH-UM</button></div>
 <div id="subDTH">
@@ -609,7 +611,7 @@ function sejajar() {
   // ukur semua dulu, baru ubah, supaya browser tidak menghitung ulang tata letak per baris
   const baris = Array.from({length: Math.max(...tabel.map(t => t.length))}, (_, i) => tabel.map(t => t[i]).filter(Boolean));
   const pasangan = [bar, ...baris];
-  const ukuran = pasangan.map(list => Math.max(...list.map(x => x.getBoundingClientRect().height)));
+  const ukuran = pasangan.map(list => Math.max(...list.map(x => x.offsetHeight)));
   pasangan.forEach((list, i) => list.forEach(x => x.style.height = ukuran[i] + 'px'));
 }
 addEventListener('resize', sejajar);
