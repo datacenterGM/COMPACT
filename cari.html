@@ -261,6 +261,8 @@
     tr.linked td { background: rgba(59,130,246,.18); }          /* faktur ini ada di KEDUA tabel (penjualan & uang masuk) */
     tr.linked:hover td { background: rgba(59,130,246,.28); }
     /* faktur cocok tapi nama toko di Uang Masuk beda dengan Penjualan = kemungkinan salah ketik di UM */
+    tr.total-row td.beda { background: #fde047 !important; }       /* total Tagihan beda dengan total bayar */
+    html[data-theme="dark"] tr.total-row td.beda { background: #713f12 !important; }
     tr.nol-bayar td { background: #fef9c3 !important; }          /* Minyak & Rupa sama-sama 0 */
     html[data-theme="dark"] tr.nol-bayar td { background: rgba(250,204,21,.18) !important; }
     tr.mismatch td { background: rgba(244,114,182,.30) !important; }
@@ -1469,12 +1471,13 @@
           </tr>`;
         }).join('');
         html += moreRow('um', Math.min(limUM, umHit.length), umHit.length, 10);
+        const beda = ringkas.total !== smc + smt + src + srt ? ' beda' : '';
         html += `<tr class="total-row">
           <td colspan="3">TOTAL (${ringkas.jumlah} faktur)</td>
-          <td class="num" data-label="Tagihan">${fmt(ringkas.total)}</td>
+          <td class="num${beda}" data-label="Tagihan">${fmt(ringkas.total)}</td>
           <td colspan="3"></td>
-          <td class="num" data-label="Minyak">${fmt(smc + smt)}</td>
-          <td class="num" data-label="Rupa">${fmt(src + srt)}</td>
+          <td class="num${beda}" data-label="Minyak">${fmt(smc + smt)}</td>
+          <td class="num${src + srt ? beda : ''}" data-label="Rupa">${fmt(src + srt)}</td>
           <td></td>
         </tr>`;
         bodyUM.innerHTML = html;
