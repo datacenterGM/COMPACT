@@ -901,6 +901,11 @@ function cekDTHUM() {
     let ket = hasil === 'Kurang' || hasil === 'Lebih' ? `${hasil} ${rp(Math.abs(bayar - tagihan))}` : hasil;
     const kf = alias.get(k), nomor = kf || k;
     if (hasil === 'Belum setor' && um.has(nomor)) { const x = lain(um.get(nomor), r => r.iso); if (x) ket += ` (ada UM tgl ${x})`; }
+    // Kurang: sebutkan uang masuk faktur ini di tanggal lain, mis. sisa yang dibayar belakangan
+    if (hasil === 'Kurang' && um.has(nomor)) {
+      const x = um.get(nomor).filter(r => r.iso && r.iso !== t).reduce((m, r) => m.set(r.iso, (m.get(r.iso) || 0) + r.cash + r.tf), new Map());
+      if (x.size) ket += ` (ada UM ${[...x].sort().map(([tg, n]) => `tgl ${tampilTgl(tg)}: ${rp(n)}`).join(', ')})`;
+    }
     if (!d.length) { const x = lain(allData.filter(r => kunci(r.no_faktur) === k), r => tglBaku(r.tanggal_dropping)); if (x) ket += ` (DTH tgl ${x})`; }
     return {k, kf, d, u, tagihan, cash, tf, hasil, ket};
   }).filter(b => (!sales || b.d.some(r => r.salesman === sales)) && (!status || b.hasil === status)
