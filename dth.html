@@ -111,6 +111,10 @@ html[data-theme=dark] #subPJ .dua tr.grp td{background:#1c2b40}
 #subCek table{font-size:12px}
 #subCek th,#subCek td{padding:4px 5px}
 #subCek .lipat{white-space:normal}
+#subCek tr.kurang td{background:#fef9c3}
+#subCek tr.aneh td{background:#fce7f3}
+html[data-theme=dark] #subCek tr.kurang td{background:#57491a}
+html[data-theme=dark] #subCek tr.aneh td{background:#5b2340}
 /* warna header: DTH oranye, Uang Masuk hijau, Hasil abu-abu (sama dengan file Excel) */
 #subCek thead th{color:#1e293b;background:#d9d9d9}
 #subCek thead tr:first-child th:nth-child(1){background:#f4b183}
@@ -867,7 +871,7 @@ function cekDTHUM() {
   // alamat: dari data UM, kalau kosong dari penjualan, lalu dari DTH tanggal mana pun (No. Faktur sama)
   const almPJ = new Map(pj.map(r => [noF(r), r.Alamat])), almDTH = new Map(allData.map(r => [kunci(r.no_faktur), r.alamat]));
   const alamat = b => b.u.find(r => r.alamat)?.alamat || (b.k && (almPJ.get(b.k) || almDTH.get(b.k))) || '';
-  el('isiCek').innerHTML = baris.map(b => `<tr class="${b.hasil === 'Cocok' ? 'cocok' : ''}">` + (b.d.length
+  el('isiCek').innerHTML = baris.map(b => `<tr class="${b.hasil === 'Cocok' ? 'cocok' : b.hasil === 'Kurang' ? 'kurang' : 'aneh'}">` + (b.d.length
     ? `<td>${esc(b.k)}${b.d.length > 1 ? ` (${b.d.length} baris)` : ''}</td><td>${gab(b.d, r => r.nama_outlet)}</td><td class="lipat">${gab(b.d, r => r.alamat)}</td><td>${gab(b.d, r => r.salesman)}</td><td>${gab(b.d, r => pendek(r.tanggal_dropping))}</td><td>${gab(b.d, r => pendek(r.tgl_nota))}</td><td align="right">${rp(b.tagihan)}</td>`
     : '<td colspan="7" class="belum">Tidak ada di DTH tanggal ini</td>') + (b.u.length
     ? `<td class="batas">${gab(b.u, r => pendek(r.tglFaktur))}</td><td>${esc(b.k || 'Tanpa nomor')}</td><td>${gab(b.u, r => r.toko)}</td><td class="lipat">${esc(alamat(b))}</td><td align="right">${rp(b.cash)}</td><td align="right">${rp(b.tf)}</td><td>${gab(b.u, r => r.ket)}</td>`
