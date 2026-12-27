@@ -1167,9 +1167,9 @@
             { label: 'TOTAL (' + expPJ.length + ' faktur)', vals: { 3: sum } });
         }
         if (expUM.length) {
-          const sT = expUM.reduce((t, r) => t + r.tagihan, 0), sM = expUM.reduce((t, r) => t + (r.minyak || 0), 0), sR = expUM.reduce((t, r) => t + (r.rupa || 0), 0);
+          const ringkas = ringkasTagihan(expUM), sT = ringkas.total, sM = expUM.reduce((t, r) => t + (r.minyak || 0), 0), sR = expUM.reduce((t, r) => t + (r.rupa || 0), 0);
           makeSheet('Uang Masuk', 'DATA UANG MASUK' + (q ? ' — ' + q : ''),
-            'Bulan: ' + bUM + '  |  ' + expUM.length + ' faktur',
+            'Bulan: ' + bUM + '  |  ' + ringkas.jumlah + ' faktur',
             [
               { h: 'Tgl', w: 8, v: r => r.tgl },
               { h: 'Tgl Faktur', w: 12, v: r => r.tglFaktur },
@@ -1183,7 +1183,7 @@
               { h: 'Section', w: 10, v: r => r.section },
               { h: 'Cek', w: 6, v: r => '' }
             ], expUM, 6,
-            { label: 'TOTAL (' + expUM.length + ' faktur)', vals: { 6: sT, 7: sM, 8: sR } });
+            { label: 'TOTAL (' + ringkas.jumlah + ' faktur)', vals: { 6: sT, 7: sM, 8: sR } });
         }
 
         const buf = await wb.xlsx.writeBuffer();
@@ -1216,6 +1216,17 @@
       tops.forEach(([w, t]) => w.scrollTop = t);
     });
     /* baris yang fakturnya ada di kedua tabel diberi latar biru */
+    /* TOTAL Tagihan: satu faktur dihitung sekali (tagihan terbesar = tagihan awal), baris sisa titipan tidak ikut dijumlah.
+       Baris tanpa No. Faktur dihitung sendiri-sendiri. */
+    function ringkasTagihan(list) {
+      const per = new Map();
+      list.forEach((r, i) => {
+        const k = String(r.faktur ?? r.fk ?? '').trim().toUpperCase() || '#' + i;
+        per.set(k, Math.max(per.get(k) || 0, Number(r.tagihan) || 0));
+      });
+      return { jumlah: per.size, total: [...per.values()].reduce((t, n) => t + n, 0) };
+    }
+
     function markLinked() {
       const fk = t => t.dataset.fk || '';
       const pj = [...document.querySelectorAll('#bodyPJ tr[data-fk]')], um = [...document.querySelectorAll('#bodyUM tr[data-fk]')];
@@ -1437,9 +1448,9 @@
         bodyUM.innerHTML = `<tr><td colspan="10" class="empty-msg"><div class="icon">📭</div>Tidak ada data uang masuk yang cocok</td></tr>`;
         metaUM.textContent = '0 faktur';
       } else {
-        let st = 0, smc = 0, smt = 0, src = 0, srt = 0;
+        const ringkas = ringkasTagihan(umHit);
+        let smc = 0, smt = 0, src = 0, srt = 0;
         let html = umHit.map((r, i) => {
-          st += r.tagihan || 0;
           smc += r.mCash || 0; smt += r.mTf || 0;
           src += r.rCash || 0; srt += r.rTf || 0;
           if (i >= limUM) return '';
@@ -1459,15 +1470,15 @@
         }).join('');
         html += moreRow('um', Math.min(limUM, umHit.length), umHit.length, 10);
         html += `<tr class="total-row">
-          <td colspan="3">TOTAL (${umHit.length} faktur)</td>
-          <td class="num" data-label="Tagihan">${fmt(st)}</td>
+          <td colspan="3">TOTAL (${ringkas.jumlah} faktur)</td>
+          <td class="num" data-label="Tagihan">${fmt(ringkas.total)}</td>
           <td colspan="3"></td>
           <td class="num" data-label="Minyak">${fmt(smc + smt)}</td>
           <td class="num" data-label="Rupa">${fmt(src + srt)}</td>
           <td></td>
         </tr>`;
         bodyUM.innerHTML = html;
-        metaUM.textContent = `${umHit.length.toLocaleString('id-ID')} faktur`;
+        metaUM.textContent = `${ringkas.jumlah.toLocaleString('id-ID')} faktur`;
       }
     }
 
