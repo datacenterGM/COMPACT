@@ -842,9 +842,10 @@ const bulanCek = t => tampilTgl(t).slice(3); // yyyy-mm-dd -> mm/yyyy
 function isiTglCek() {
   const bln = el('cekBln').value, daftar = cekTanggal.filter(t => !bln || bulanCek(t) === bln), lama = el('cekTgl').value;
   el('cekTgl').innerHTML = daftar.map(t => `<option value="${t}">${tampilTgl(t)}</option>`).join('');
+  el('cekTgl').insertAdjacentHTML('afterbegin', '<option value="semua">Semua Tanggal</option>');
   // awal: tanggal terbaru yang punya DTH dan uang masuk
   const adaUM = new Set(umSemua.map(r => r.iso)), adaDTH = new Set(allData.map(r => tglBaku(r.tanggal_dropping)));
-  el('cekTgl').value = daftar.includes(lama) ? lama : daftar.find(t => adaUM.has(t) && adaDTH.has(t)) || daftar[0] || '';
+  el('cekTgl').value = lama === 'semua' || daftar.includes(lama) ? lama : daftar.find(t => adaUM.has(t) && adaDTH.has(t)) || daftar[0] || '';
 }
 async function muatCek() {
   el('cekInfo').textContent = 'Memuat...';
@@ -859,12 +860,9 @@ async function muatCek() {
   cekDTHUM();
 }
 function cekDTHUM() {
-  const cari = el('cekCari').value.trim().toUpperCase(), t = el('cekTgl').value, sales = el('cekSales').value, status = el('cekStatus').value;
+  const cari = el('cekCari').value.trim().toUpperCase(), pilih = el('cekTgl').value, bln = el('cekBln').value, sales = el('cekSales').value, status = el('cekStatus').value;
   const rp = n => Math.round(n).toLocaleString('id-ID');
   const kelompok = list => list.reduce((m, r) => { const k = kunci(r.no_faktur ?? r.faktur); (m.get(k) || m.set(k, []).get(k)).push(r); return m; }, new Map());
-  const dth = kelompok(allData.filter(r => tglBaku(r.tanggal_dropping) === t));
-  const masuk = kelompok(umSemua.filter(r => r.iso === t));
-  const lain = (list, tgl) => [...new Set(list.map(tgl).filter(x => x && x !== t))].map(tampilTgl).join(', ');
   const faktur = new Map();
   pj.forEach(r => { const n = noF(r); if (!n) return; const f = faktur.get(n) || faktur.set(n, {r, total: 0}).get(n); f.total += Number(r.Total) || 0; });
   // No. Faktur di DTH salah: cari faktur yang benar lewat nama toko + nilai tagihan,
@@ -878,6 +876,11 @@ function cekDTHUM() {
     for (let i = 1; i <= x.length; i++) { const kini = [i]; for (let j = 1; j <= y.length; j++) kini[j] = Math.min(kini[j - 1] + 1, lalu[j] + 1, lalu[j - 1] + (x[i - 1] !== y[j - 1])); lalu = kini; }
     return lalu[y.length] <= (Math.min(x.length, y.length) < 8 ? 1 : 2);
   };
+  // pencocokan selalu per tanggal; "Semua Tanggal" menggabungkan hasil tiap tanggal
+  const cocokkan = t => {
+  const dth = kelompok(allData.filter(r => tglBaku(r.tanggal_dropping) === t));
+  const masuk = kelompok(umSemua.filter(r => r.iso === t));
+  const lain = (list, tgl) => [...new Set(list.map(tgl).filter(x => x && x !== t))].map(tampilTgl).join(', ');
   const alias = new Map(), dipakai = new Set();
   dth.forEach((d, k) => {
     if (masuk.has(k)) return;
@@ -892,7 +895,7 @@ function cekDTHUM() {
     alias.set(k, n); dipakai.add(n);
   });
   alias.forEach((n, k) => { if (masuk.has(n)) { masuk.set(k, masuk.get(n)); masuk.delete(n); } });
-  const baris = [...new Set([...dth.keys(), ...masuk.keys()])].map(k => {
+  return [...new Set([...dth.keys(), ...masuk.keys()])].map(k => {
     const d = dth.get(k) || [], u = masuk.get(k) || [];
     const tagihan = d.reduce((n, r) => n + (Number(r.tagihan) || 0), 0);
     const cash = u.reduce((n, r) => n + r.cash, 0), tf = u.reduce((n, r) => n + r.tf, 0), bayar = cash + tf;
@@ -907,10 +910,12 @@ function cekDTHUM() {
       if (x.size) ket += ` (ada UM ${[...x].sort().map(([tg, n]) => `tgl ${tampilTgl(tg)}: ${rp(n)}`).join(', ')})`;
     }
     if (!d.length) { const x = lain(allData.filter(r => kunci(r.no_faktur) === k), r => tglBaku(r.tanggal_dropping)); if (x) ket += ` (DTH tgl ${x})`; }
-    return {k, kf, d, u, tagihan, cash, tf, hasil, ket};
-  }).filter(b => (!sales || b.d.some(r => r.salesman === sales)) && (!status || b.hasil === status)
+    return {t, k, kf, d, u, tagihan, cash, tf, hasil, ket};
+  });
+  };
+  const baris = (pilih === 'semua' ? cekTanggal.filter(x => !bln || bulanCek(x) === bln).sort() : [pilih]).flatMap(cocokkan).filter(b => (!sales || b.d.some(r => r.salesman === sales)) && (!status || b.hasil === status)
     && (!cari || [b.k, b.kf, ...b.d.flatMap(r => [r.nama_outlet, r.alamat]), ...b.u.flatMap(r => [r.toko, r.alamat])].join(' ').toUpperCase().includes(cari)))
-    .sort((a, b) => !a.d.length - !b.d.length || String(a.d[0]?.salesman).localeCompare(String(b.d[0]?.salesman)) || a.k.localeCompare(b.k));
+    .sort((a, b) => a.t.localeCompare(b.t) || !a.d.length - !b.d.length || String(a.d[0]?.salesman).localeCompare(String(b.d[0]?.salesman)) || a.k.localeCompare(b.k));
   const gab = (list, f) => [...new Set(list.map(f))].map(esc).join('<br>');
   const pendek = v => tglPanjang(v).replace(/\/20(\d\d)$/, '/$1'); // 05/09/2026 -> 05/09/26
   // keterangan + cara bayar, mis. LUNAS CASH / LUNAS TF
@@ -937,7 +942,7 @@ function cekDTHUM() {
     let sudahTotal = false;
     if (b.d.length) {
       // tagihan wajar: Rp Faktur penuh, atau sisa setelah titipan sebelum tanggal ini
-      const sisa = f.total - jumlah(semua.filter(r => r.iso && r.iso < t));
+      const sisa = f.total - jumlah(semua.filter(r => r.iso && r.iso < b.t));
       if (![f.total, sisa].some(x => Math.abs(b.tagihan - x) < TOLERANSI)) {
         m.push(`Tagihan beda: **DTH ${rp(b.tagihan)}**, nilai faktur penjualan **${rp(f.total)}**,` +
           (sisa !== f.total ? `\nsisa setelah titipan seharusnya **${rp(sisa)}**` : '') + (bayar > 0 ? `\n${totalBayar}` : ''));
@@ -956,9 +961,9 @@ function cekDTHUM() {
   const alamat = b => b.u.find(r => r.alamat)?.alamat || (b.k && (almPJ.get(b.kf || b.k) || almDTH.get(b.k))) || '';
   el('isiCek').innerHTML = baris.map(b => `<tr class="${b.hasil === 'Cocok' ? 'cocok' : b.hasil === 'Kurang' ? 'kurang' : 'aneh'}${b.hasil === 'Cocok' && b.masalah.length ? ' aneh' : ''}">` + (b.d.length
     ? `<td>${esc(b.k)}${b.d.length > 1 ? ` (${b.d.length} baris)` : ''}</td><td>${gab(b.d, r => r.nama_outlet)}</td><td class="lipat">${gab(b.d, r => r.alamat)}</td><td>${gab(b.d, r => r.salesman)}</td><td>${gab(b.d, r => pendek(r.tanggal_dropping))}</td><td>${gab(b.d, r => pendek(r.tgl_nota))}</td><td align="right">${rp(b.tagihan)}</td>`
-    : '<td colspan="7" class="belum">Tidak ada di DTH tanggal ini</td>') + (b.u.length
+    : `<td colspan="7" class="belum">Tidak ada di DTH ${pilih === 'semua' ? 'tgl ' + tampilTgl(b.t) : 'tanggal ini'}</td>`) + (b.u.length
     ? `<td class="batas">${gab(b.u, r => pendek(r.tglFaktur))}</td><td>${esc(b.kf || b.k || 'Tanpa nomor')}</td><td>${gab(b.u, r => r.toko)}</td><td class="lipat">${esc(alamat(b))}</td><td align="right">${rp(b.cash + b.tf)}</td><td>${gab(b.u, ketBayar)}</td>`
-    : '<td colspan="6" class="batas belum">Tidak ada uang masuk tanggal ini</td>') +
+    : `<td colspan="6" class="batas belum">Tidak ada uang masuk ${pilih === 'semua' ? 'tgl ' + tampilTgl(b.t) : 'tanggal ini'}</td>`) +
     `<td class="lipat ${b.hasil === 'Cocok' ? '' : 'belum'}"><div style="width:max-content;min-width:90px;max-width:260px">${esc(b.ket.replace('Belum setor', '-'))}</div></td><td>${esc(b.tglJual || '')}</td><td align="right">${b.rpFaktur === null ? '' : rp(b.rpFaktur)}</td><td style="text-align:center;font-weight:700;color:${b.masalah.length ? '#dc2626' : '#16a34a'}${b.masalah.length && !/belum (ada|diupload)/.test(b.masalah[0]) ? ';background:#fde047' : ''}">${/belum (ada|diupload)/.test(b.masalah[0]) ? '-' : b.masalah.length ? '✗' : '✓'}</td><td class="lipat" style="min-width:240px;white-space:pre-wrap">${(b.masalah.length ? b.masalah : b.info || []).map(x => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')).join('<br>')}</td></tr>`).join('') || '<tr><td colspan="18">Tidak ada data</td></tr>';
   const jml = (list, f) => rp(list.reduce((n, b) => n + f(b), 0));
   const di = baris.filter(b => b.d.length), luar = baris.filter(b => !b.d.length);
@@ -966,7 +971,7 @@ function cekDTHUM() {
 }
 ['cekTgl', 'cekSales', 'cekStatus', 'cekCari'].forEach(id => el(id).oninput = cekDTHUM);
 el('cekBln').oninput = () => { isiTglCek(); cekDTHUM(); };
-const geserTgl = n => { const s = el('cekTgl'), i = s.selectedIndex + n; if (i >= 0 && i < s.options.length) { s.selectedIndex = i; cekDTHUM(); } };
+const geserTgl = n => { const s = el('cekTgl'), i = s.selectedIndex + n; if (i >= 1 && i < s.options.length) /* 0 = Semua Tanggal */ { s.selectedIndex = i; cekDTHUM(); } };
 el('cekMundur').onclick = () => geserTgl(1);
 el('cekMaju').onclick = () => geserTgl(-1);
 
