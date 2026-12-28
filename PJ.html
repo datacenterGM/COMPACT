@@ -1736,7 +1736,7 @@
           if (batalMap[fk]) totTxt += '<span class="bd bd-batal">BATAL</span>';
           else if (invKind[fk] === 'NOL') totTxt += '<span class="bd bd-nol" title="Total faktur nol — lihat tab Pelacak Batal">NOL</span>';
           else if (invKind[fk] === 'PARSIAL') totTxt += '<span class="bd bd-parsial" title="Ada item yang dibatalkan (dicoret). Total sudah bersih.">ITEM BATAL</span>';
-          if (!batalMap[fk] && editMap[fk] && !editMap[fk]._redundant) totTxt += '<span class="bd bd-edit" title="Faktur diedit manual (jumlah/item dikurangi). Klik baris untuk melihat / mengembalikan.">DIEDIT</span>';
+          if (!batalMap[fk] && editMap[fk] && !editMap[fk]._redundant) totTxt += '<span class="bd bd-edit" title="Faktur diedit manual (jumlah/item diubah). Klik baris untuk melihat / mengembalikan.">DIEDIT</span>';
         }
         html += '<td class="num' + (show ? ' total-faktur-cell' : '') + '">' + totTxt + '</td>';
         html += '<td class="center">' + (show ? (r.Sales || '') : '') + '</td>';
@@ -2865,7 +2865,7 @@
         ent._redundant = false;
         (ent.lines || []).forEach(l => {
           const r = pool.get(l.k), q0 = r ? Number(r.Jumlah) : 0, d = q0 - Number(l.q1);
-          if (!r || !(d > 1e-9) || !(Number(l.q1) >= 0)) { ent._stale = true; return; }
+          if (!r || !(Math.abs(d) > 1e-9) || !(Number(l.q1) >= 0)) { ent._stale = true; return; }
           /* Bila data Excel SUDAH memuat baris pengurangan yang sama (sistem ikut mengoreksi faktur ini setelah edit manual dibuat),
              edit manual tidak ditambahkan lagi — kalau tidak, item yang sama terpotong dua kali dan total faktur jadi minus. */
           const occN = Number(String(l.k).split('|').pop()) || 1, expT = -(Number(r.Total) || 0) * d / q0;
@@ -2904,7 +2904,7 @@
         if (x.locked) return;
         const el = document.querySelector('.bm-qty[data-i="' + i + '"]'); if (!el) return;
         let q = bmQtyOf(i);
-        const ok = !isNaN(q) && q >= 0 && q <= x.q0 + 1e-9;
+        const ok = !isNaN(q) && q >= 0;
         if (!ok) { bad = true; q = x.cur; }
         delta += x.unit * (q - x.cur);
         if (Math.abs(q - x.cur) > 1e-9) dirty = true;
@@ -2959,7 +2959,7 @@
           const r = x.r, un = pe(r.Satuan || '');
           if (x.locked) b += '<tr class="bm-lock"><td>' + pe(r.Produk) + '</td><td class="r">' + formatNum(x.q0) + ' ' + un + '</td><td class="r" colspan="2" style="text-align:center;text-decoration:none;color:var(--muted)">sudah batal (dari Excel)</td><td class="r">' + formatNum(r.Total) + '</td><td></td></tr>';
           else b += '<tr><td class="bm-nm">' + pe(r.Produk) + '</td><td class="r">' + formatNum(x.q0) + ' ' + un + '</td>' +
-            '<td class="r"><input type="number" class="bm-qty" data-i="' + i + '" min="0" max="' + x.q0 + '" step="any" value="' + x.cur + '"></td>' +
+            '<td class="r"><input type="number" class="bm-qty" data-i="' + i + '" min="0" step="any" value="' + x.cur + '"></td>' +
             '<td class="r">' + formatNum(r['Harga Jual']) + '</td><td class="r bm-lt">' + formatNum(x.unit * x.cur) + '</td>' +
             '<td><button type="button" class="bm-x" data-i="' + i + '">✖ Batal</button></td></tr>';
         });
@@ -2969,7 +2969,7 @@
         b += '</tbody></table></div>';
         if (ed && ed._stale) b += '<div class="pm-note" style="background:#fee2e2;border-color:#fca5a5;color:#991b1b">⚠ Sebagian perubahan lama tidak cocok lagi dengan data Excel (mungkin Excel sudah diperbarui) dan <b>diabaikan</b>. Periksa total faktur, lalu simpan ulang atau kembalikan ke data asli.</div>';
         if (ed) b += '<div class="pm-note">✎ Faktur ini sudah diedit pada <b>' + pe(new Date(ed.at || Date.now()).toLocaleString('id-ID')) + '</b>.' + (ed.note ? '<br>Alasan: <i>' + pe(ed.note) + '</i>' : '') + '</div>';
-        b += '<div class="pm-note">Ubah <b>Jumlah sekarang</b> untuk mengurangi barang, atau klik <b>✖ Batal</b> untuk membatalkan satu produk saja. Total, margin, PJvsUM dan Crosscheck ikut menyesuaikan. Perubahan tersimpan terpisah dari file Excel (tetap berlaku walau di-upload ulang) dan bisa dikembalikan kapan saja. Untuk membatalkan <b>seluruh</b> faktur, pakai tombol merah di bawah.</div>' +
+        b += '<div class="pm-note">Ubah <b>Jumlah sekarang</b> untuk mengurangi atau menambah barang, atau klik <b>✖ Batal</b> untuk membatalkan satu produk saja. Total, margin, PJvsUM dan Crosscheck ikut menyesuaikan. Perubahan tersimpan terpisah dari file Excel (tetap berlaku walau di-upload ulang) dan bisa dikembalikan kapan saja. Untuk membatalkan <b>seluruh</b> faktur, pakai tombol merah di bawah.</div>' +
           '<label for="bmNote" style="display:block;font-size:.78rem;color:var(--muted);margin-bottom:3px">Alasan (wajib untuk batal / ubah item) — mis. "Dicek nota asli: 2 krt tidak jadi dikirim"</label>' +
           '<textarea class="bm-note" id="bmNote">' + pe((ed && ed.note) || '') + '</textarea>';
       }
