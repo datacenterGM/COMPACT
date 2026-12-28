@@ -1773,18 +1773,35 @@ function rwScan(um) {
     await rwDB('readwrite', s => s.put(now, 'state'));
   }).then(() => { if (document.body.classList.contains('inrw')) rwMuat(); });
 }
+/* Hapus lalu upload ulang pada hari yang sama: data sama = bukan perubahan, nominal beda = "Bayar diubah" */
+function rwRapikan(log) {
+  const out = log.slice().reverse(), hapus = new Map();   // urut dari yang terlama
+  const tgl = x => x.ket.slice(0, x.ket.indexOf(': Rp '));
+  out.forEach((x, i) => {
+    if (x.jenis !== 'Bayar dihapus' && x.jenis !== 'Bayar baru') return;
+    const key = x.k + '|' + tgl(x) + '|' + new Date(x.at).toDateString();
+    if (x.jenis === 'Bayar dihapus') { hapus.set(key, i); return; }
+    const j = hapus.get(key);
+    if (j === undefined) return;
+    const lama = out[j], isi = e => e.ket.slice(tgl(e).length + 2);
+    out[i] = lama.ket === x.ket ? null : Object.assign({}, x, { jenis: 'Bayar diubah', ket: tgl(x) + ': ' + isi(lama) + ' → ' + isi(x) });
+    out[j] = null; hapus.delete(key);
+  });
+  return out.filter(Boolean).reverse();
+}
+const rwTglData = x => { const m = String(x.ket).match(/^(\d{4})-(\d\d)-(\d\d)/); return m ? m[3] + '/' + m[2] + '/' + m[1] : '-'; };
 let rwLog = [], rwMax = 500;
 function rwIsi() {
   const q = $('rwQ').value.trim().toLowerCase(), jenis = $('rwJenis').value, baru = $('rwBaru').checked;
   const L = rwLog.filter(x => (jenis ? x.jenis === jenis : (baru || q || x.jenis !== 'Bayar baru')) && (!q || (x.k + ' ' + x.c).toLowerCase().includes(q)));
   $('rwJml').textContent = L.length.toLocaleString('id-ID') + ' perubahan' + (L.length > rwMax ? ' (tampil ' + rwMax.toLocaleString('id-ID') + ')' : '');
-  $('rwBody').innerHTML = L.slice(0, rwMax).map(x => '<tr><td>' + pe(new Date(x.at).toLocaleString('id-ID')) + '</td><td>' + pe(x.k) + '</td><td>' + pe(x.c) + '</td><td><b>' + pe(x.jenis) + '</b></td><td>' + pe(x.ket) + '</td></tr>').join('') ||
-    '<tr><td colspan="5">' + (rwLog.length ? 'Tidak ada yang cocok dengan filter.' : 'Belum ada perubahan tercatat. Pencatatan dimulai sejak fitur ini dipasang.') + '</td></tr>';
+  $('rwBody').innerHTML = L.slice(0, rwMax).map(x => '<tr><td>' + pe(new Date(x.at).toLocaleString('id-ID')) + '</td><td>' + rwTglData(x) + '</td><td>' + pe(x.k) + '</td><td>' + pe(x.c) + '</td><td><b>' + pe(x.jenis) + '</b></td><td>' + pe(x.ket) + '</td></tr>').join('') ||
+    '<tr><td colspan="6">' + (rwLog.length ? 'Tidak ada yang cocok dengan filter.' : 'Belum ada perubahan tercatat. Pencatatan dimulai sejak fitur ini dipasang.') + '</td></tr>';
   $('rwLagi').hidden = L.length <= rwMax;
 }
 async function rwMuat() {
   await rwAntre;
-  try { rwLog = (await rwDB('readonly', s => s.get('log'))) || []; }
+  try { rwLog = rwRapikan((await rwDB('readonly', s => s.get('log'))) || []); }
   catch (e) { rwLog = []; toast('Riwayat gagal dibaca'); }
   rwIsi();
 }
@@ -1792,7 +1809,7 @@ $('rwView').innerHTML = '<div class="rw-bar"><input id="rwQ" type="search" place
   '<select id="rwJenis"><option value="">Semua perubahan</option>' +
   ['Faktur hilang', 'Total faktur', 'Jenis bayar', 'Bayar baru', 'Bayar diubah', 'Bayar dihapus', 'Toko diubah'].map(j => '<option>' + j + '</option>').join('') + '</select>' +
   '<label><input id="rwBaru" type="checkbox"> tampilkan juga pembayaran baru</label><span id="rwJml"></span></div>' +
-  '<div class="rw-scroll"><table class="mt um"><thead><tr><th>Waktu tercatat</th><th>No. faktur</th><th>Toko</th><th>Perubahan</th><th>Rincian</th></tr></thead><tbody id="rwBody"></tbody></table>' +
+  '<div class="rw-scroll"><table class="mt um"><thead><tr><th>Perubahan diketahui</th><th>Tanggal uang masuk</th><th>No. faktur</th><th>Toko</th><th>Perubahan</th><th>Rincian</th></tr></thead><tbody id="rwBody"></tbody></table>' +
   '<button type="button" class="btn btn-g" id="rwLagi" hidden>Tampilkan lebih banyak</button></div>';
 ['rwQ', 'rwJenis', 'rwBaru'].forEach(id => $(id).addEventListener('input', () => { rwMax = 500; rwIsi(); }));
 $('rwLagi').onclick = () => { rwMax += 500; rwIsi(); };
