@@ -1343,6 +1343,9 @@ function render() {
     else if (e.flag === 'belum') { cls = ' belum'; txt = 'BELUM ADA'; }
     else if (e.flag === 'laporan') { cls = ' laporan'; txt = 'BELUM ADA LAPORAN UM'; }
     const blank = cls;
+    /* belum ada pembayaran: Tgl Faktur, No. Faktur, Toko, Alamat diisi dari data penjualan (abu-abu miring) */
+    if (!u) { tfC = pe(e.Tanggal); noC = pe(e.no); tokoC = pe(e.cust); alC = pe(e.alamat || ''); }
+    const dariPJ = v => u ? v : '<span style="color:#8a8a8a;font-style:italic" title="Dari data penjualan, belum ada pembayaran di UM">' + v + '</span>';
     const totCls = (e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol') ? ' beda' : (e.flag === 'cicil' ? ' cicil' : blank);
     const nb = e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol';
     const ib = (e.idn && e.idn.any && !e.reviewed) ? e.idn : {};
@@ -1351,10 +1354,10 @@ function render() {
       '<td class="r f">' + fmt(e.tot) + '</td><td class="c' + (ib.sales ? ' cek' : '') + '">' + pe(e.sales) + '</td><td' + ((nb || ib.toko) ? ' class="cek"' : '') + '>' + (e.reviewed ? '✔ ' : (e.rv && e.rv.note ? '📝 ' : '')) + pe(e.cust) + '</td><td' + (ib.alamat ? ' class="cek"' : '') + '>' + pe(e.alamat) + '</td><td class="c od' + (odOf(e) !== '' && odOf(e) >= 15 ? ' odred' : '') + '">' + odOf(e) + '</td>' +
       '<td class="gap"></td>' +
       '<td class="c' + blank + '">' + tglC + '</td>' +
-      '<td class="c' + blank + '">' + tfC + '</td>' +
-      '<td class="c' + (isNoBeda(e) ? ' nomor' : blank) + '">' + noC + '</td>' +
-      '<td class="' + ((nb || ib.toko) ? 'cek' : (blank ? blank.trim() : '')) + '">' + (txt || tokoC) + '</td>' +
-      '<td class="' + (ib.alamat ? 'cek' : (blank ? blank.trim() : '')) + '">' + alC + '</td>' +
+      '<td class="c' + blank + '">' + dariPJ(tfC) + '</td>' +
+      '<td class="c' + (isNoBeda(e) ? ' nomor' : blank) + '">' + dariPJ(noC) + '</td>' +
+      '<td class="' + ((nb || ib.toko) ? 'cek' : (blank ? blank.trim() : '')) + '">' + dariPJ(tokoC) + '</td>' +
+      '<td class="' + (ib.alamat ? 'cek' : (blank ? blank.trim() : '')) + '">' + dariPJ(alC) + '</td>' +
       '<td class="r' + blank + '">' + mC + '</td><td class="r' + blank + '">' + rC + '</td>' +
       '<td class="r b' + totCls + '">' + tC + '</td>';
     /* sudah ditandai lunas tetapi nominal beda: selisihnya tetap ditulis di kolom Sisa / Status UM */
@@ -1368,7 +1371,7 @@ function render() {
     } else {
       const sCls = e.cashBeda && !e.reviewed ? ' class="beda"' : '';
       const kCls = e.flag === 'dicek' ? 'dicek' : ((e.cashBeda || e.flag === 'beda') ? 'beda' : (e.flag === 'nomor' ? 'nomor' : ''));
-      h += (dsTd || '<td class="c' + (sCls ? ' beda' : blank) + '">' + (u ? pe(e.statusUM || '') : '') + '</td>') +
+      h += (dsTd || '<td class="c' + (sCls ? ' beda' : blank) + '">' + (u ? pe(e.statusUM || '') : txt) + '</td>') +
         '<td class="' + kCls + '">' + (u ? pe(selTxt(e) + (e.ket || '')) : '') + '</td>';
     }
     h += '</tr>';
