@@ -5702,7 +5702,7 @@ function toggleMenu(e) {
       const days = lvSorted(key);
       if (!keep || ds.dataset.reset === '1' || ds.dataset.key !== key) {
         ds.innerHTML = '<option value="all">Semua Tanggal</option>' + days.map(d => `<option value="${esc(d.tgl)}">${esc(lvDayInfo(key, d).label)}</option>`).join('');
-        ds.value = days.length ? days[days.length - 1].tgl : 'all'; ds.dataset.reset = ''; ds.dataset.key = key;
+        ds.value = 'all'; ds.dataset.reset = ''; ds.dataset.key = key;
       }
       let show = ds.value === 'all' ? days : days.filter(d => d.tgl === ds.value), nBad = 0;
       const an = new Map(days.map(d => [d, lvAnalyze(d)]));
