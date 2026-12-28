@@ -594,6 +594,12 @@ function cekBuildUM(v) {
   });
   return { dropRecs, piut, precs, recs, moved: [], last, n: recs.length, at: v.updatedAt || 0 };
 }
+/* Tagihan menurut UM: kalau ada beberapa pembayaran, diambil tagihan terbesar (tagihan awal), tidak dijumlahkan */
+function umTag(e) {
+  if (!e.um) return 0;
+  const t = (e.umRecs || []).map(r => Number(r.tag) || 0);
+  return t.length ? Math.max(...t) : (Number(e.um.tag) || 0);
+}
 function cekPJFak() {
   const m = new Map();
   for (const r of allData) {
@@ -1338,13 +1344,13 @@ function render() {
   const pages = Math.max(1, Math.ceil(list.length / PAGE));
   if (curPage > pages) curPage = pages;
   const start = (curPage - 1) * PAGE;
-  const NU = 10, SELV = $('fStat').value === 'SELISIH';
+  const NU = 11, SELV = $('fStat').value === 'SELISIH';
   const selTxt = e => { const d = realDiff(e); return (SELV && Math.abs(d) > 1) ? '⚖ ' + (d > 0 ? 'KURANG ' : 'LEBIH ') + 'Rp ' + Math.round(Math.abs(d)).toLocaleString('id-ID') + ' — ' : ''; };
   let h = '<table><thead>' +
     '<tr class="g1"><th class="pj" colspan="8">DATA PENJUALAN</th><th class="gap"></th><th class="um" colspan="' + NU + '">DATA UANG MASUK' + (curBy ? ' (MENURUT TANGGAL BAYAR)' : '') + '</th></tr>' +
     '<tr class="g2"><th class="pj">Tanggal</th><th class="pj">No. Faktur</th><th class="pj">Produk</th><th class="pj">TOTAL FAKTUR</th><th class="pj">Sales</th><th class="pj">Customer</th><th class="pj">Alamat</th><th class="pj" title="Umur faktur (hari)">OD</th>' +
     '<th class="gap"></th>' +
-    '<th class="um">Tgl UM</th><th class="um">Tgl Faktur</th><th class="um">No. Faktur UM</th><th class="um">Toko (UM)</th><th class="um">Alamat UM</th><th class="um">Minyak</th><th class="um">Rupa2</th><th class="um">Total</th>' +
+    '<th class="um">Tgl UM</th><th class="um">Tgl Faktur</th><th class="um">No. Faktur UM</th><th class="um">Toko (UM)</th><th class="um">Alamat UM</th><th class="um" title="Tagihan yang tercatat di Uang Masuk. Kuning = beda dengan Total Faktur">Tagihan</th><th class="um">Minyak</th><th class="um">Rupa2</th><th class="um">Total</th>' +
     (ALL ? '<th class="um" title="Tempo: sisa piutang · Cash: status UM">Sisa / Status UM</th><th class="um">Keterangan</th>' : T ? '<th class="um">Sisa Piutang</th><th class="um">Keterangan</th>' : '<th class="um">Status UM</th><th class="um">Ket</th>') + '</tr></thead><tbody>';
   for (let ii = start; ii < Math.min(list.length, start + PAGE); ii++) {
     const e = list[ii];
@@ -1369,6 +1375,7 @@ function render() {
       '<td class="c' + (isNoBeda(e) ? ' nomor' : blank) + '">' + dariPJ(noC) + '</td>' +
       '<td class="' + ((nb || ib.toko) ? 'cek' : (blank ? blank.trim() : '')) + '">' + dariPJ(tokoC) + '</td>' +
       '<td class="' + (ib.alamat ? 'cek' : (blank ? blank.trim() : '')) + '">' + dariPJ(alC) + '</td>' +
+      '<td class="r' + (umTag(e) && Math.abs(umTag(e) - e.tot) >= 1 ? ' cek' : blank) + '">' + (umTag(e) ? fmt(umTag(e)) : '') + '</td>' +
       '<td class="r' + blank + '">' + mC + '</td><td class="r' + blank + '">' + rC + '</td>' +
       '<td class="r b' + totCls + '">' + tC + '</td>';
     /* sudah ditandai lunas tetapi nominal beda: selisihnya tetap ditulis di kolom Sisa / Status UM */
@@ -1389,6 +1396,7 @@ function render() {
   }
   h += '</tbody><tfoot><tr><td colspan="3" style="text-align:left">TOTAL (' + list.length.toLocaleString('id-ID') + ' faktur, semua halaman)</td>' +
     '<td class="r">' + fmt(sPJ) + '</td><td colspan="4"></td><td class="gap"></td><td colspan="5"></td>' +
+    '<td class="r">' + (cekUM ? fmt(list.reduce((a, e) => a + umTag(e), 0)) : '') + '</td>' +
     '<td class="r">' + (cekUM ? fmt(sM) : '') + '</td><td class="r">' + (cekUM ? fmt(sR) : '') + '</td><td class="r">' + (cekUM ? fmt(sU) : '') + '</td>' +
     ($('fStat').value === 'PIUTANG' && cekUM ? '<td colspan="2" style="text-align:left">TOTAL PIUTANG: ' + R(P.s) + '</td>' : T ? '<td class="r">' + (cekUM ? fmt(sSisa) : '') + '</td><td></td>' : '<td></td><td></td>') + '</tr></tfoot></table>';
   wrap.innerHTML = h;
@@ -2377,12 +2385,12 @@ window.reloadAll = reloadAll;
 
 /* ===================== SIMPAN EXCEL (siap print) ===================== */
 const XL_PJ_COLS = [['Tanggal', 10, 'c'], ['No. Faktur', 17, 'c'], ['Produk', 16, 'l'], ['TOTAL FAKTUR', 14, 'r'], ['Sales', 9, 'c'], ['Customer', 26, 'l'], ['Alamat', 20, 'l'], ['OD', 6, 'c']];
-const XL_UM_COLS = [['Tgl UM', 10, 'c'], ['Tgl Faktur', 11, 'c'], ['No. Faktur UM', 17, 'c'], ['Toko (UM)', 24, 'l'], ['Alamat UM', 24, 'l'], ['Minyak', 12, 'r'], ['Rupa2', 12, 'r'], ['Total', 13, 'r']];
+const XL_UM_COLS = [['Tgl UM', 10, 'c'], ['Tgl Faktur', 11, 'c'], ['No. Faktur UM', 17, 'c'], ['Toko (UM)', 24, 'l'], ['Alamat UM', 24, 'l'], ['Tagihan', 13, 'r'], ['Minyak', 12, 'r'], ['Rupa2', 12, 'r'], ['Total', 13, 'r']];
 function buildSubWorkbook(ExcelJS, c) {
   const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet(c.name.replace(/[\\\/?*\[\]:]/g, '-').slice(0, 31));
   const UMC = c.isTmp ? XL_UM_COLS.concat([['+/-', 6, 'c'], ['Rp', 13, 'r'], ['Keterangan', 40, 'l']]) : XL_UM_COLS.concat([['Status UM', 12, 'c'], ['+/-', 6, 'c'], ['Rp', 13, 'r'], ['Ket', 46, 'l']]);
   const NP = XL_PJ_COLS.length, SP = NP + 1, U0 = NP + 2, N = NP + 1 + UMC.length;
-  const iTot = U0 + 7;
+  const iTot = U0 + 8;
   const HR = 7, AL = { c: 'center', l: 'left', r: 'right' };
   ws.columns = [...XL_PJ_COLS.map(x => ({ width: x[1] })), { width: 2.5 }, ...UMC.map(x => ({ width: x[1] }))];
   const line = (rn, txt, bold, size, color) => {
@@ -2420,8 +2428,8 @@ function buildSubWorkbook(ExcelJS, c) {
     const u = e.um; if (u) { sMny += u.mny || 0; sRpa += u.rpa || 0; sUM += u.tot || 0; }
     if (c.isTmp && e.sisa > 1) sSisa += e.sisa;
     const vals = [e.Tanggal, e.no, pendekProduk(e.produk), e.tot, e.sales, e.cust, e.alamat, odOf(e), ''];
-    if (u) vals.push(u.tgl, umTglFak(u), u.no, u.toko, u.alamat || '', u.mny || '', u.rpa || '', u.tot);
-    else vals.push('', '', '', e.flag === 'belum' ? 'BELUM ADA' : e.flag === 'laporan' ? 'BELUM ADA LAPORAN UM' : '', '', '', '', '');
+    if (u) vals.push(u.tgl, umTglFak(u), u.no, u.toko, u.alamat || '', umTag(e) || '', u.mny || '', u.rpa || '', u.tot);
+    else vals.push('', '', '', e.flag === 'belum' ? 'BELUM ADA' : e.flag === 'laporan' ? 'BELUM ADA LAPORAN UM' : '', '', '', '', '', '');
     if (c.isTmp) {
       const ket = e.ket ? e.ket + ((e.pays && e.pays.length && (e.flag === 'cicil' || e.pays.length > 1)) ? ' → ' + e.detail : '') : '';
       const pm = xlsAngka(e); net += pm[1] || 0; vals.push(...pm, ket);
@@ -2443,13 +2451,14 @@ function buildSubWorkbook(ExcelJS, c) {
     if (isNoBeda(e)) row.getCell(U0 + 2).fill = fill('FFFFF59D');
     if (e.idn && e.idn.any && !e.reviewed) { if (e.idn.sales) row.getCell(5).fill = fill('FFFFF59D'); if (e.idn.toko) { row.getCell(6).fill = fill('FFFFF59D'); row.getCell(U0 + 3).fill = fill('FFFFF59D'); } if (e.idn.alamat) row.getCell(U0 + 4).fill = fill('FFFFF59D'); if (e.idn.alamat) row.getCell(7).fill = fill('FFFFF59D'); }
     if (e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol') row.getCell(iTot).fill = fill('FFFFCC80');
+    if (umTag(e) && Math.abs(umTag(e) - e.tot) >= 1) row.getCell(U0 + 5).fill = fill('FFFFF59D');
     if (c.isTmp && e.flag === 'cicil') for (let ci = 1; ci <= N; ci++) { if (ci === SP || (ci === NP && odOf(e) !== '' && odOf(e) >= 15)) continue; row.getCell(ci).fill = fill('FFE0E7FF'); }
     if (c.isTmp && e.flag === 'tbelum') row.getCell(N).fill = fill('FFEEEEEE');
     if (c.isTmp && (e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident')) row.getCell(N).fill = fill('FFFFCC80');
     if (c.isTmp && e.flag === 'dicek') row.getCell(N).fill = fill('FFC8E6C9');
     if (!c.isTmp && u) { if (e.flag === 'dicek') row.getCell(N).fill = fill('FFC8E6C9'); else if (e.cashBeda || e.flag === 'beda') { row.getCell(N).fill = fill('FFFFCC80'); if (e.cashBeda) row.getCell(N - 3).fill = fill('FFFFCC80'); } }
   });
-  const tv = ['TOTAL (' + c.list.length.toLocaleString('id-ID') + ' faktur)', '', '', sumTot, '', '', '', '', '', '', '', '', '', c.um ? sMny : '', c.um ? sRpa : '', c.um ? sUM : ''];
+  const tv = ['TOTAL (' + c.list.length.toLocaleString('id-ID') + ' faktur)', '', '', sumTot, '', '', '', '', '', '', '', '', '', c.um ? c.list.reduce((a, e) => a + umTag(e), 0) : '', c.um ? sMny : '', c.um ? sRpa : '', c.um ? sUM : ''];
   tv.splice(U0 - 1, 0, '');
   if (c.isTmp) tv.push('', net, ''); else tv.push('', '', net, '');
   const tr = ws.addRow(tv);
@@ -2484,7 +2493,7 @@ function buildSubWorkbook(ExcelJS, c) {
 /* Excel khusus tabel DATA UANG MASUK (untuk cek manual, siap print) */
 function buildUMWorkbook(ExcelJS, c) {
   const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Data Uang Masuk');
-  const cols = [['No', 5, 'c'], ['Tgl UM', 11, 'c'], ['Tgl Faktur', 11, 'c'], ['No. Faktur UM', 19, 'c'], ['Toko (UM)', 28, 'l'], ['Alamat UM', 30, 'l'], ['Minyak', 13, 'r'], ['Rupa2', 13, 'r'], ['Total', 14, 'r']]
+  const cols = [['No', 5, 'c'], ['Tgl UM', 11, 'c'], ['Tgl Faktur', 11, 'c'], ['No. Faktur UM', 19, 'c'], ['Toko (UM)', 28, 'l'], ['Alamat UM', 30, 'l'], ['Tagihan', 14, 'r'], ['Minyak', 13, 'r'], ['Rupa2', 13, 'r'], ['Total', 14, 'r']]
     .concat(c.isTmp ? [['+/-', 6, 'c'], ['Rp', 13, 'r'], ['Keterangan', 58, 'l']] : [['Status UM', 12, 'c'], ['+/-', 6, 'c'], ['Rp', 13, 'r'], ['Ket', 62, 'l']])
     .concat([['Cek', 7, 'c']]);
   const N = cols.length, HR = 6, AL = { c: 'center', l: 'left', r: 'right' };
@@ -2522,26 +2531,27 @@ function buildUMWorkbook(ExcelJS, c) {
     if (c.isTmp) {
       const ket = e.ket ? e.ket + ((e.pays && e.pays.length && (e.flag === 'cicil' || e.pays.length > 1)) ? ' → ' + e.detail : '') : '';
       const pm = xlsAngka(e); net += pm[1] || 0;
-      vals = [i + 1, u.tgl, umTglFak(u), u.no, u.toko, u.alamat || '', u.mny || '', u.rpa || '', u.tot, ...pm, ket, ''];
-    } else { const pm = xlsAngka(e); net += pm[1] || 0; vals = [i + 1, u.tgl, umTglFak(u), u.no, u.toko, u.alamat || '', u.mny || '', u.rpa || '', u.tot, e.statusUM || '', ...pm, e.ket || '', '']; }
+      vals = [i + 1, u.tgl, umTglFak(u), u.no, u.toko, u.alamat || '', umTag(e) || '', u.mny || '', u.rpa || '', u.tot, ...pm, ket, ''];
+    } else { const pm = xlsAngka(e); net += pm[1] || 0; vals = [i + 1, u.tgl, umTglFak(u), u.no, u.toko, u.alamat || '', umTag(e) || '', u.mny || '', u.rpa || '', u.tot, e.statusUM || '', ...pm, e.ket || '', '']; }
     const row = ws.addRow(vals);
     const iKet = N - 1, iRp = N - 2, iSt = c.isTmp ? N - 2 : N - 4;
     for (let ci = 1; ci <= N; ci++) {
       const cell = row.getCell(ci);
-      cell.font = { size: 10, bold: ci === 9 };
+      cell.font = { size: 10, bold: ci === 10 };
       cell.alignment = { horizontal: AL[cols[ci - 1][2]], vertical: 'middle', wrapText: ci === 5 || ci === 6 || ci === iKet };
       cell.border = { top: thin('FF999999'), bottom: thin('FF999999'), left: thin('FF999999'), right: thin('FF999999') };
-      if (ci >= 7 && ci <= 9 || ci === iRp) cell.numFmt = '#,##0';
+      if (ci >= 7 && ci <= 10 || ci === iRp) cell.numFmt = '#,##0';
     }
     if (isNoBeda(e)) row.getCell(4).fill = fill('FFFFF59D');
     const warn = e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident' || (!c.isTmp && e.cashBeda);
     if (e.flag === 'dicek') { row.getCell(iKet).fill = fill('FFC8E6C9'); if (!c.isTmp) row.getCell(iSt).fill = fill('FFC8E6C9'); }
-    else if (warn) { row.getCell(iKet).fill = fill('FFFFCC80'); row.getCell(iSt).fill = fill('FFFFCC80'); row.getCell(9).fill = fill('FFFFCC80'); }
+    else if (warn) { row.getCell(iKet).fill = fill('FFFFCC80'); row.getCell(iSt).fill = fill('FFFFCC80'); row.getCell(10).fill = fill('FFFFCC80'); }
+    if (umTag(e) && Math.abs(umTag(e) - e.tot) >= 1) row.getCell(7).fill = fill('FFFFF59D');
     else if (c.isTmp && e.flag === 'cicil') row.getCell(iKet).fill = fill('FFE0E7FF');
     if (e.idn && e.idn.any && !e.reviewed && e.idn.toko) row.getCell(5).fill = fill('FFFFF59D');
     if (warn || isNoBeda(e)) row.getCell(iKet).font = { size: 10, bold: true };
   });
-  const tv = ['TOTAL', '', '', '', '', '', sM, sR, sU]; if (c.isTmp) tv.push('', net, '', ''); else tv.push('', '', net, '', '');
+  const tv = ['TOTAL', '', '', '', '', '', rows.reduce((a, e) => a + umTag(e), 0), sM, sR, sU]; if (c.isTmp) tv.push('', net, '', ''); else tv.push('', '', net, '', '');
   const tr = ws.addRow(tv);
   ws.mergeCells(tr.number, 1, tr.number, 5);
   for (let ci = 1; ci <= N; ci++) {
@@ -2549,7 +2559,7 @@ function buildUMWorkbook(ExcelJS, c) {
     cell.font = { bold: true, size: 10 }; cell.fill = fill('FFE8F5E9');
     cell.border = { top: thin('FF000000'), bottom: { style: 'double', color: { argb: 'FF000000' } } };
     cell.alignment = { horizontal: ci === 1 ? 'left' : 'right', vertical: 'middle' };
-    if (ci >= 7 && ci <= 9 || ci === N - 2) cell.numFmt = '#,##0';
+    if (ci >= 7 && ci <= 10 || ci === N - 2) cell.numFmt = '#,##0';
   }
   ws.views = [{ state: 'frozen', ySplit: HR }];
   ws.pageSetup = {
