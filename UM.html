@@ -5766,7 +5766,7 @@ function toggleMenu(e) {
     // ===== Sub tab: Keterangan Anomali (semua kartu keterangan dalam satu bulan) =====
     const anMsg = m => String(m).replace(/\s*—\s*kemungkinan pembulatan/i, '').replace(/selisih kecil/i, 'selisih');
     let anLv = 'all';
-    const anCocok = z => anLv === 'all' || (anLv === 'dobel' ? !!z.dobel : anLv === 'pj' ? !!z.pj : z.lv === anLv);
+    const anCocok = z => anLv === 'all' || (anLv === 'dobel' ? !!z.dobel : anLv === 'pj' ? !!z.pj : anLv === 'ganda' ? !!z.ganda : z.lv === anLv);
     function anSetLv(v) { anLv = v; anRender(); }
     // ----- Pemeriksaan terhadap data penjualan (hanya tab Anomali, hanya membaca) -----
     function anBaca(dbName, st, key) {
@@ -5828,6 +5828,23 @@ function toggleMenu(e) {
       if (f && tglBayar && tglBayar < f) out.push(`Tanggal bayar sebelum tanggal faktur (${e.tgl})`);
       return out;
     }
+    // ----- No faktur yang sama dipakai toko / alamat lain -----
+    const anAlm = v => String(v || '').toUpperCase().replace(/\b(JALAN|JLN|JL)\b/g, '').replace(/[^A-Z0-9]/g, '');
+    // pakai = pemakaian sebelumnya untuk nomor ini
+    function anCekGanda(x, pakai) {
+      const t = anNama(x.toko), a = anAlm(x.alamat), tokoLain = new Map(), alamatLain = new Map();
+      pakai.forEach(p => {
+        const pt = anNama(p.toko), pa = anAlm(p.alamat), k = pt + '|' + pa;
+        if (t && pt && t !== pt) { if (!tokoLain.has(k)) tokoLain.set(k, p); }
+        else if (a && pa && !a.includes(pa) && !pa.includes(a)) { if (!alamatLain.has(k)) alamatLain.set(k, p); }
+      });
+      const siapa = (toko, alamat) => (toko || '(tanpa nama)') + ', ' + (alamat || '(tanpa alamat)');
+      const tulis = (lv, judul, M) => ({ lv, x, ganda: true, msg: judul + ': ' + [...M.values()].slice(0, 3).map(p => p.label + ' oleh ' + siapa(p.toko, p.alamat)).join('; ') + (M.size > 3 ? '; dan lainnya' : '') + '. Sekarang: ' + siapa(x.toko, x.alamat) });
+      const out = [];
+      if (tokoLain.size) out.push(tulis('err', 'No faktur sudah dipakai TOKO LAIN', tokoLain));
+      if (alamatLain.size) out.push(tulis('warn', 'No faktur sudah dipakai dengan ALAMAT LAIN', alamatLain));
+      return out;
+    }
     let anAdaPJ = true;
     async function anData() {
       const key = document.getElementById('lvMonth').value;
@@ -5836,11 +5853,18 @@ function toggleMenu(e) {
       for (const k of dipakai) await ensureMonthLoaded(k);
       lvBuildPrior(dipakai);
       const PJ = await anPJ(); anAdaPJ = PJ.M.size > 0;
-      const sudah = {}, dulu = new WeakMap();
+      const sudah = {}, dulu = new WeakMap(), pakai = new Map(), ganda = new WeakMap();
       dipakai.forEach(k => lvSorted(k).forEach(d => {
         const tx = d.txns || [];
         tx.forEach(x => dulu.set(x, sudah[anNo(x.faktur)] || 0));
         tx.forEach(x => { sudah[anNo(x.faktur)] = (sudah[anNo(x.faktur)] || 0) + lvPaid(x); });
+        tx.forEach(x => {
+          const no = anNo(x.faktur); if (!no) return;
+          const L = pakai.get(no) || [];
+          ganda.set(x, anCekGanda(x, L));
+          L.push({ toko: x.toko, alamat: x.alamat, label: lvDayInfo(k, d).label });
+          pakai.set(no, L);
+        });
       }));
       const days = lvSorted(key).map(d => {
         const label = lvDayInfo(key, d).label, list = lvAnalyze(d).list;
@@ -5848,6 +5872,7 @@ function toggleMenu(e) {
         (d.txns || []).forEach(x => { jml[anNo(x.faktur)] = (jml[anNo(x.faktur)] || 0) + (Number(x.tagihan) || 0); });
         const tagHari = x => { const k = anNo(x.faktur); if (sudahCek[k]) return 0; sudahCek[k] = true; return jml[k]; };
         (d.txns || []).forEach(x => anCekPJ(x, anIso(label), dulu.get(x) || 0, PJ, tagHari(x)).forEach(msg => list.push({ lv: 'warn', x, msg, pj: true })));
+        (d.txns || []).forEach(x => list.push(...(ganda.get(x) || [])));
         return { d, label, list };
       });
       const pick = document.getElementById('lvDate').value, satu = pick && pick !== 'all' && days.find(x => x.d.tgl === pick);
@@ -5886,7 +5911,7 @@ function toggleMenu(e) {
         ws['!autofilter'] = { ref: 'A3:J' + (rows.length + 3) };
         Object.keys(ws).forEach(k => { if (/^[FGI]\d+$/.test(k) && ws[k].t === 'n') ws[k].z = '#,##0'; });
         const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Anomali');
-        X.writeFile(wb, 'Anomali_UM_' + String(D.label).replace(/[^\w]+/g, '-') + (anLv === 'all' ? '' : anLv === 'err' ? '_SALAH' : anLv === 'dobel' ? '_DOBEL' : anLv === 'pj' ? '_VS-PENJUALAN' : '_CEK') + '.xlsx');
+        X.writeFile(wb, 'Anomali_UM_' + String(D.label).replace(/[^\w]+/g, '-') + (anLv === 'all' ? '' : anLv === 'err' ? '_SALAH' : anLv === 'dobel' ? '_DOBEL' : anLv === 'pj' ? '_VS-PENJUALAN' : anLv === 'ganda' ? '_TOKO-ALAMAT-LAIN' : '_CEK') + '.xlsx');
       } catch (e) { alert('Gagal membuat Excel: ' + (e.message || e)); }
     }
     // klik baris -> tab CARI dengan nomor faktur itu (cari.html membaca 'cari_goto')
@@ -5907,7 +5932,7 @@ function toggleMenu(e) {
       const shown = bad.map(x => ({ ...x, list: x.list.filter(z => anCocok(z)) })).filter(x => x.list.length);
       const fb = (v, t) => `<button type="button" class="filter-btn${anLv === v ? ' active' : ''}" onclick="anSetLv('${v}')">${t}</button>`;
       let h = `<div class="an-bar"><div class="an-sum"><b>${esc(D.label)}</b> · <b>${bad.length}</b> dari ${D.days.length} hari ber-anomali · ${cnt.err + cnt.warn} catatan (<span class="t-err" style="color:#dc2626;font-weight:700">${cnt.err} SALAH</span>, <span style="color:#d97706;font-weight:700">${cnt.warn} CEK</span>)</div>` +
-        fb('all', 'Semua') + fb('err', 'SALAH') + fb('warn', 'CEK') + fb('dobel', 'DOBEL (' + D.days.reduce((a, x) => a + x.list.filter(z => z.dobel).length, 0) + ')') + fb('pj', 'vs Penjualan') +
+        fb('all', 'Semua') + fb('err', 'SALAH') + fb('warn', 'CEK') + fb('dobel', 'DOBEL (' + D.days.reduce((a, x) => a + x.list.filter(z => z.dobel).length, 0) + ')') + fb('pj', 'vs Penjualan') + fb('ganda', 'TOKO/ALAMAT LAIN (' + D.days.reduce((a, x) => a + x.list.filter(z => z.ganda).length, 0) + ')') +
         `<button type="button" class="btn btn-ghost btn-sm" onclick="anCopy()">📋 Salin teks</button>` +
         `<button type="button" class="btn btn-ghost btn-sm" onclick="anExcel()">📥 Simpan Excel</button></div>`;
       if (!anAdaPJ) h += '<div class="lv-anom bad">Data penjualan belum terbaca di browser ini, jadi pemeriksaan vs Penjualan belum jalan. Buka tab PJ dulu.</div>';
