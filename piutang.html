@@ -620,6 +620,13 @@ function ketRingkas(k) {
     .replace(/data berubah sejak dicek/, 'cek ulang');
 }
 
+/* kolom Ket: saat filter "Perlu dicek", setiap baris diberi tulisan tebal "Cek Ulang" */
+function ketHtml(r) {
+  var k = ketRingkas(r.ket);
+  if ($('ptSt').value !== 'CEK') return pe(k);
+  return pe(k.replace(/\s*⚠ cek ulang/g, '')) + ' <b>⚠ Cek Ulang</b>';
+}
+
 function render() {
   var rows = S.view = filtered(), T = [0, 0, 0], tot = 0, totF = 0, totP = 0, bar = $('ptBody'), keep = bar.scrollTop;
   rows.forEach(function (r) { T[r.b] += r.sisa; tot += r.sisa; totF += r.awal; totP += r.paid; });
@@ -645,7 +652,7 @@ function render() {
       [r.p1, r.p2, r.p3].slice(0, nb).map(function (q, i) { var t = i === 2 ? t3 : '';
         return '<td class="c"' + t + '>' + (q ? pe(dmy(q.tgl).replace(/\/\d{2}(\d{2})$/, '/$1')) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.bayar) : '') + '</td><td class="r"' + t + '>' + (q ? rp(q.s) : '') + '</td>'; }).join('') +
       '<td class="c"><span class="ket ' + stCls(r) + '">' + r.st + '</span></td>' +
-      '<td class="kt" title="' + pe(r.ket + (r.detail ? ' | Pembayaran: ' + r.detail : '')) + '">' + pe(ketRingkas(r.ket)) + '</td><td class="c">' + pe(r.kd) + '</td></tr>';
+      '<td class="kt" title="' + pe(r.ket + (r.detail ? ' | Pembayaran: ' + r.detail : '')) + '">' + ketHtml(r) + '</td><td class="c">' + pe(r.kd) + '</td></tr>';
   });
   var more = rows.length > lim ? '<button type="button" class="more">Tampilkan lebih banyak (sisa ' + (rows.length - lim) + ')</button>' : '';
   if (more) h += '<tr><td colspan="' + (12 + 3 * nb) + '" class="c">' + more + '</td></tr>';
@@ -657,7 +664,7 @@ function render() {
       '<div class="r2">' + pe(r.no) + ' · ' + pe(r.tgl) + (r.sales ? ' · ' + pe(r.sales) : '') + '</div>' +
       '<div class="r3"><div><span class="lb">Total Faktur</span><span class="am">' + rp(r.awal) + '</span></div><div class="sisa"><span class="lb">Sisa</span><span class="am">' + rp(r.sisa) + '</span></div></div>' +
       '<div class="r4"><span class="od ' + oc + '">OD ' + pe(r.od) + ' hr</span><span class="r2" style="margin:0">JT ' + pe(r.tempo) + '</span><span class="kat ' + (r.kat === 'MINYAK' ? 'fitri' : 'rupa') + '">' + pe(r.kat) + '</span></div>' +
-      (r.ket ? '<div class="kt3">' + pe(ketRingkas(r.ket)) + '</div>' : '') + '</div>';
+      (r.ket || $('ptSt').value === 'CEK' ? '<div class="kt3">' + ketHtml(r) + '</div>' : '') + '</div>';
   });
   if (more) cs += '<div class="mw">' + more + '</div>';
   var tbl = '<div class="tbl">' + h + '</div><div class="cards">' + cs + '</div>';
