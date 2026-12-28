@@ -394,6 +394,7 @@
     <option value="DICEKSELISIH">Sudah dicek &amp; dinyatakan lunas, masih ada selisih</option>
     <option value="TOKOBEDA">Pembayaran dari toko beda (Tempo)</option>
     <option value="SELISIH">Ada selisih (belum dicek &amp; belum dijelaskan, tanpa titip)</option>
+    <option value="RIWAYAT">🕘 Riwayat perubahan data</option>
   </select>
   <select id="fBasis" title="Dasar bulan / tanggal: tanggal faktur atau tanggal uang masuk">
     <option value="FAKTUR">Bulan = tanggal faktur</option>
@@ -907,6 +908,7 @@ async function reloadAll() {
   });
   markPairs();
   cekUM = cekBuildUM(um);
+  rwScan(um);
   computeMatches();
   loaded = true;
   populateMonths();
@@ -1148,6 +1150,13 @@ function cekDobel(e) {
 function isNoBeda(e) { return e.flag !== 'dicek' && (!!e.noBeda || e.flag === 'nomor' || e.flagBase === 'nomor'); }
 function needCek(e) { return e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident' || isNoBeda(e); }
 function revSig(e) { return [Math.round(e.tot), Math.round(e.paid !== undefined ? e.paid : (e.um ? e.um.tot : 0)), e.flag || ''].join('|'); }
+/* isi tanda (sig) dalam bahasa biasa: keadaan faktur saat ditandai / sekarang */
+function sigTeks(sig) {
+  const [tot, paid, flag] = String(sig || '').split('|');
+  const nama = { ok: 'Cocok', nomor: 'Nomor faktur di UM beda ketik', beda: 'Nominal beda', lebih: 'Kelebihan bayar', nol: 'Rp 0 / kurang bayar', ident: 'Nominal cocok, data beda', cicil: 'Titip', tbelum: 'Belum bayar', belum: 'Belum ada di Uang Masuk', laporan: 'Belum ada laporan UM' };
+  const rp = n => 'Rp ' + (Number(n) || 0).toLocaleString('id-ID');
+  return 'faktur ' + rp(tot) + ', dibayar ' + rp(paid) + ', status: ' + (nama[flag] || flag || '-');
+}
 function applyReview(e) {
   e.sig = revSig(e);
   const rv = e.k ? reviews[e.k] : null;
@@ -1507,7 +1516,7 @@ function openDetail(e) {
 
   let rvInfo = '';
   if (e.reviewed) rvInfo = '<div class="hint ok">✔ Sudah dicek &amp; lunas pada <b>' + pe(new Date(rv.at).toLocaleString('id-ID')) + '</b>. Faktur ini tidak lagi muncul di filter "Perlu dicek".</div>';
-  else if (e.stale) rvInfo = '<div class="hint warn">⚠ Pernah ditandai dicek (' + pe(new Date(rv.at).toLocaleString('id-ID')) + '), tetapi data pembayaran/status berubah sejak itu. Periksa lagi, lalu tandai ulang.</div>';
+  else if (e.stale) rvInfo = '<div class="hint warn">⚠ Pernah ditandai dicek (' + pe(new Date(rv.at).toLocaleString('id-ID')) + '), tetapi data pembayaran/status berubah sejak itu. Periksa lagi, lalu tandai ulang.<br>Saat ditandai: <b>' + pe(sigTeks(rv.sig)) + '</b><br>Sekarang: <b>' + pe(sigTeks(e.sig)) + '</b><br>Catatan: <b>' + pe(rv.note || '(kosong)') + '</b></div>';
   if (e.k && payMap[e.k]) rvInfo += '<div class="hint warn">🔁 Jenis pembayaran faktur ini <b>diubah manual</b>: ' + pe(payMap[e.k].orig || '?') + ' → <b>' + pe(payMap[e.k].to) + '</b> (berlaku juga di tab PJ &amp; CEK).</div>';
 
   const itemRows = items.length ? items.map(r => {
@@ -1670,6 +1679,7 @@ function reviewAct(act) {
   else if (act === 'note') { if (!note && !old.st) { toast('Catatan masih kosong'); return; } reviews[e.k] = Object.assign({}, old, { note, st: old.st || 'note', at: old.at || Date.now(), ut: Date.now(), no: e.no, cust: e.cust }); if (!note && old.st === 'note') delete reviews[e.k]; }
   else if (act === 'unmark') reviews[e.k] = Object.assign({}, old, { st: 'note', note, ut: Date.now(), no: e.no, cust: e.cust });
   if (!saveReviews()) return;
+  rwCatat(() => rwTambah([{ k: e.k, c: e.cust, jenis: act === 'ok' ? 'Ditandai lunas' : act === 'unmark' ? 'Tanda dibatalkan' : 'Catatan', ket: note || '(tanpa catatan)' }]));
   try { const bc = new BroadcastChannel('laporan-data'); bc.postMessage('review'); bc.close(); } catch (e2) {}   // beri tahu backup.js (sinkron cloud) & tab Piutang; handler lain mengabaikan pesan ini
   closeDetail();
   const top = $('wrap').scrollTop; render(); $('wrap').scrollTop = top;
@@ -1684,6 +1694,98 @@ $('mdl').addEventListener('click', ev => {
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && $('mdl').classList.contains('show')) closeDetail(); });
 window.addEventListener('storage', ev => { if (ev.key === REV_KEY) { reviews = loadReviews(); render(); } });
+
+/* ===================== RIWAYAT PERUBAHAN ===================== */
+/* Setiap data dimuat, keadaan tiap faktur dibandingkan dengan keadaan sebelumnya. Disimpan di browser ini saja. */
+const RW_MAX = 5000;
+const rwRp = n => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+function rwState(pj, um) {
+  const S = {};
+  const get = k => S[k] || (S[k] = { t: null, j: '', c: '', p: {} });
+  pj.forEach(r => { const k = fkey(r); if (!k) return; const s = get(k); s.t = (s.t || 0) + (Number(r.Total) || 0); s.j = String(r.Pembayaran || ''); s.c = r.Customer || ''; });
+  um.forEach(r => {
+    const k = String(r.no_faktur || '').trim().toUpperCase(); if (!k) return;
+    const s = get(k), d = String(r.tanggal_laporan_str || '') + ' ' + String(r.section || '');
+    const x = s.p[d] || (s.p[d] = [0, r.nama_toko || '']);
+    x[0] += Number(r.total_bayar) || 0;
+    if (!s.c) s.c = r.nama_toko || '';
+  });
+  return S;
+}
+function rwDiff(a, b) {
+  const out = [], kosong = { t: null, j: '', c: '', p: {} };
+  new Set(Object.keys(a).concat(Object.keys(b))).forEach(k => {
+    const x = a[k] || kosong, y = b[k] || kosong, add = (jenis, ket) => out.push({ k, c: y.c || x.c, jenis, ket });
+    if (x.t !== null && y.t === null) add('Faktur hilang', 'Tidak ada lagi di data Penjualan (total ' + rwRp(x.t) + ')');
+    else if (x.t !== null && Math.abs(x.t - y.t) >= 1) add('Total faktur', rwRp(x.t) + ' → ' + rwRp(y.t));
+    if (x.j && y.j && x.j !== y.j) add('Jenis bayar', x.j + ' → ' + y.j);
+    new Set(Object.keys(x.p).concat(Object.keys(y.p))).forEach(d => {
+      const o = x.p[d], n = y.p[d];
+      if (!o) add('Bayar baru', d + ': ' + rwRp(n[0]) + ' (' + n[1] + ')');
+      else if (!n) add('Bayar dihapus', d + ': ' + rwRp(o[0]) + ' (' + o[1] + ')');
+      else if (Math.abs(o[0] - n[0]) >= 1) add('Bayar diubah', d + ': ' + rwRp(o[0]) + ' → ' + rwRp(n[0]));
+      else if (o[1] !== n[1]) add('Toko diubah', d + ': ' + o[1] + ' → ' + n[1]);
+    });
+  });
+  return out;
+}
+function rwDB(mode, fn) {
+  return new Promise((ok, no) => {
+    const q = indexedDB.open('pjum-riwayat-v1', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('s');
+    q.onerror = () => no(q.error);
+    q.onsuccess = () => {
+      const db = q.result, tx = db.transaction('s', mode), r = fn(tx.objectStore('s'));
+      tx.oncomplete = () => { db.close(); ok(r && r.result); };
+      tx.onerror = tx.onabort = () => { db.close(); no(tx.error); };
+    };
+  });
+}
+let rwAntre = Promise.resolve();
+function rwTambah(baru) {
+  return rwDB('readonly', s => s.get('log')).then(log => {
+    const at = Date.now();
+    return rwDB('readwrite', s => s.put(baru.map(x => Object.assign({ at }, x)).concat(log || []).slice(0, RW_MAX), 'log'));
+  });
+}
+function rwCatat(job) { rwAntre = rwAntre.then(job).catch(err => console.warn('Riwayat gagal disimpan:', err)); return rwAntre; }
+function rwScan(um) {
+  const recs = um && um.records;
+  if (!allData.length || !recs || !recs.length) return;   // data belum lengkap: jangan dianggap "terhapus"
+  const now = rwState(allData, recs);
+  rwCatat(async () => {
+    const lama = await rwDB('readonly', s => s.get('state'));
+    if (lama) { const d = rwDiff(lama, now); if (d.length) await rwTambah(d); }
+    await rwDB('readwrite', s => s.put(now, 'state'));
+  });
+}
+async function rwBuka() {
+  await rwAntre;
+  const log = (await rwDB('readonly', s => s.get('log'))) || [];
+  mdItem = null;
+  $('mdBox').className = 'md fk';
+  $('mdBox').innerHTML = '<div class="mh"><b>🕘 Riwayat perubahan data</b><button type="button" class="mx" data-act="close" title="Tutup">×</button></div>' +
+    '<div class="mb" style="overflow:auto"><input id="rwQ" type="search" placeholder="Cari no. faktur / toko" style="width:260px;max-width:100%"> ' +
+    '<label><input id="rwBaru" type="checkbox"> tampilkan juga pembayaran baru</label>' +
+    '<table class="mt um" style="width:100%;margin-top:.4rem"><thead><tr><th>Waktu tercatat</th><th>No. faktur</th><th>Toko</th><th>Perubahan</th><th>Rincian</th></tr></thead><tbody id="rwBody"></tbody></table></div>';
+  const isi = () => {
+    const q = $('rwQ').value.trim().toLowerCase(), baru = $('rwBaru').checked;
+    const L = log.filter(x => (baru || q || x.jenis !== 'Bayar baru') && (!q || (x.k + ' ' + x.c).toLowerCase().includes(q)));
+    $('rwBody').innerHTML = L.slice(0, 500).map(x => '<tr><td>' + pe(new Date(x.at).toLocaleString('id-ID')) + '</td><td>' + pe(x.k) + '</td><td>' + pe(x.c) + '</td><td><b>' + pe(x.jenis) + '</b></td><td>' + pe(x.ket) + '</td></tr>').join('') ||
+      '<tr><td colspan="5">Belum ada perubahan tercatat. Pencatatan dimulai sejak fitur ini dipasang.</td></tr>';
+  };
+  $('rwQ').oninput = isi; $('rwBaru').onchange = isi; isi();
+  $('mdl').classList.add('show');
+}
+{
+  let sebelum = 'ALL';
+  const sel = $('fStat');
+  sel.addEventListener('focus', () => { if (sel.value !== 'RIWAYAT') sebelum = sel.value; });
+  sel.addEventListener('change', ev => {
+    if (sel.value !== 'RIWAYAT') { sebelum = sel.value; return; }
+    ev.stopImmediatePropagation(); sel.value = sebelum; sel.blur(); rwBuka();
+  }, true);
+}
 
 /* ===================== EVENT ===================== */
 function refilter() { curPage = 1; render(); }
