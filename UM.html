@@ -918,6 +918,7 @@
         </div>
         <div class="toolbar-right">
           <span style="color:var(--muted);font-size:0.8rem">Klik baris tanggal untuk lihat rincian faktur</span>
+          <button type="button" class="btn-sm" onclick="exportDetailExcel()" title="Simpan tabel Detail Harian ke Excel siap cetak">📊 Excel siap cetak</button>
         </div>
       </div>
       <div class="table-wrap" data-fit style="min-height: 240px;">
@@ -3118,6 +3119,126 @@ function toggleMenu(e) {
     function closeCekDetail() { document.getElementById('cekModal')?.classList.remove('show'); }
     document.addEventListener('keydown', e => { if (e.key === 'Escape') closeCekDetail(); });
 
+    // ---- Export Excel siap cetak: Detail Harian (bulan yang dipilih, semua tanggal) ----
+    function buildDetailSheet(XL, label, days, tglCetak) {
+      const thin = { style: 'thin', color: { rgb: '000000' } };
+      const box = { top: thin, bottom: thin, left: thin, right: thin };
+      const NUM = '#,##0;-#,##0;"-"';
+      const st = (o) => Object.assign({ font: {}, alignment: { vertical: 'center', horizontal: 'right' } }, o);
+      const font = (o) => Object.assign({ name: 'Arial', sz: 10 }, o);
+      const fill = (rgb) => ({ patternType: 'solid', fgColor: { rgb } });
+      const ws = {}, merges = [], rowH = [];
+      const A = (r, c) => XL.utils.encode_cell({ r, c });
+      const set = (r, c, v, s, f) => {
+        const cell = { t: typeof v === 'number' ? 'n' : 's', v, s };
+        if (f) cell.f = f;
+        ws[A(r, c)] = cell;
+      };
+      const span = (r, c1, c2, v, s, f) => {
+        for (let c = c1; c <= c2; c++) set(r, c, '', s);
+        set(r, c1, v, s, f);
+        merges.push({ s: { r, c: c1 }, e: { r, c: c2 } });
+      };
+      const center = { horizontal: 'center', vertical: 'center', wrapText: true };
+
+      span(0, 0, 10, 'LAPORAN UANG MASUK HARIAN', st({ font: font({ sz: 16, bold: true, color: { rgb: '0F3D99' } }), alignment: center })); rowH[0] = 24;
+      span(1, 0, 10, 'Periode: ' + label, st({ font: font({ sz: 11, bold: true }), alignment: center })); rowH[1] = 17;
+      span(2, 0, 10, 'Dicetak: ' + tglCetak + '   |   Jumlah hari: ' + days.length, st({ font: font({ sz: 8, color: { rgb: '555555' } }), alignment: center }));
+      rowH[3] = 6;
+
+      const HEAD = 7, FIRST = 9, n = days.length, TOT = FIRST + n;   // indeks baris (0 = baris 1)
+      // Ringkasan (mengambil dari baris TOTAL)
+      const cardL = st({ font: font({ sz: 9, bold: true, color: { rgb: '555555' } }), fill: fill('EEF3FB'), border: box, alignment: center });
+      const cardV = st({ font: font({ sz: 14, bold: true }), fill: fill('EEF3FB'), border: box, numFmt: '"Rp "#,##0', alignment: center });
+      const sum = (k) => days.reduce((a, d) => a + (Number(d[k]) || 0), 0);
+      const mc = sum('mc'), mt = sum('mt'), rc = sum('rc'), rt = sum('rt');
+      span(4, 0, 3, 'TOTAL MINYAK', cardL); span(4, 4, 7, 'TOTAL RUPA-RUPA', cardL); span(4, 8, 10, 'GRAND TOTAL', cardL);
+      span(5, 0, 3, mc + mt, cardV, 'E' + (TOT + 1));
+      span(5, 4, 7, rc + rt, cardV, 'H' + (TOT + 1));
+      span(5, 8, 10, mc + mt + rc + rt, cardV, 'K' + (TOT + 1));
+      rowH[4] = 15; rowH[5] = 22; rowH[6] = 8;
+
+      // Header tabel dua baris
+      const head = st({ font: font({ sz: 10, bold: true, color: { rgb: 'FFFFFF' } }), fill: fill('0F3D99'), border: box, alignment: center });
+      [['No', 0], ['Tanggal', 1], ['GRAND TOTAL', 10]].forEach(([v, c]) => {
+        set(HEAD, c, v, head); set(HEAD + 1, c, '', head);
+        merges.push({ s: { r: HEAD, c }, e: { r: HEAD + 1, c } });
+      });
+      span(HEAD, 2, 4, 'MINYAK', head); span(HEAD, 5, 7, 'RUPA-RUPA', head); span(HEAD, 8, 9, 'GABUNGAN', head);
+      ['Cash', 'TF', 'Total', 'Cash', 'TF', 'Total', 'Total Cash', 'Total TF'].forEach((v, i) => set(HEAD + 1, 2 + i, v, head));
+      rowH[HEAD] = 18; rowH[HEAD + 1] = 18;
+
+      const isTot = (c) => c === 4 || c === 7 || c === 10;
+      days.forEach((d, i) => {
+        const r = FIRST + i, x = r + 1;
+        const a = Number(d.mc) || 0, b = Number(d.mt) || 0, c = Number(d.rc) || 0, e = Number(d.rt) || 0;
+        const base = { font: font(), border: box };
+        set(r, 0, i + 1, st({ ...base, alignment: center }));
+        set(r, 1, String(d.tgl), st({ ...base, alignment: center }));
+        const vals = [[a], [b], [a + b, `C${x}+D${x}`], [c], [e], [c + e, `F${x}+G${x}`],
+          [a + c, `C${x}+F${x}`], [b + e, `D${x}+G${x}`], [a + b + c + e, `E${x}+H${x}`]];
+        vals.forEach(([v, f], j) => {
+          const col = j + 2;
+          const s = st({ font: font({ bold: isTot(col) }), border: box, numFmt: NUM });
+          if (isTot(col)) s.fill = fill('FCE9DA');
+          set(r, col, v, s, f);
+        });
+        rowH[r] = 14.5;
+      });
+
+      const tot = st({ font: font({ bold: true }), fill: fill('CDD5E0'), border: { ...box, top: { style: 'medium', color: { rgb: '000000' } } }, numFmt: NUM });
+      span(TOT, 0, 1, 'TOTAL', { ...tot, alignment: center });
+      const totals = [mc, mt, mc + mt, rc, rt, rc + rt, mc + rc, mt + rt, mc + mt + rc + rt];
+      totals.forEach((v, j) => {
+        const col = XL.utils.encode_col(j + 2);
+        set(TOT, j + 2, v, tot, `SUM(${col}${FIRST + 1}:${col}${TOT})`);
+      });
+      rowH[TOT] = 20;
+
+      // Tanda tangan
+      const sign = st({ font: font(), alignment: center });
+      const R = TOT + 2;
+      [[0, 2, 'Dibuat oleh,'], [4, 6, 'Diperiksa oleh,'], [8, 10, 'Diketahui oleh,']].forEach(([a, b, t]) => {
+        span(R, a, b, t, sign);
+        span(R + 4, a, b, '(..............................)', sign);
+      });
+
+      ws['!ref'] = XL.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: R + 4, c: 10 } });
+      ws['!merges'] = merges;
+      ws['!cols'] = [{ wch: 5 }, { wch: 10 }].concat(Array(8).fill({ wch: 13 }), [{ wch: 16 }]);
+      ws['!rows'] = Array.from({ length: R + 5 }, (_, i) => rowH[i] ? { hpt: rowH[i] } : {});
+      ws['!margins'] = { left: 0.3, right: 0.3, top: 0.4, bottom: 0.5, header: 0.2, footer: 0.25 };
+      return ws;
+    }
+
+    async function exportDetailExcel() {
+      const key = document.getElementById('detailMonth')?.value;
+      if (!key || !store[key]) { toast('Pilih bulan yang akan disimpan dulu.', 'error'); return; }
+      const loaded = await ensureMonthLoaded(key);
+      if (!loaded) { toast('Gagal memuat data bulan ini dari storage. Coba reload halaman.', 'error'); return; }
+      const days = (store[key].days || []).slice().sort((a, b) => String(a.tgl).localeCompare(String(b.tgl)));
+      if (!days.length) { toast('Bulan ini belum punya data harian.', 'error'); return; }
+      let XL;
+      try { XL = await ensureXLSXStyle(); }
+      catch (e) { toast(e.message || 'Gagal memuat library Excel', 'error'); return; }
+
+      const label = store[key].label || key;
+      const ws = buildDetailSheet(XL, label, days, new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }));
+      const wb = XL.utils.book_new();
+      XL.utils.book_append_sheet(wb, ws, 'Detail Harian');
+      let bytes = XL.write(wb, { bookType: 'xlsx', type: 'array' });
+      let printOk = true;
+      try { bytes = await patchXlsxForPrint(bytes, 'Laporan Uang Masuk Harian', 1); } catch (e) { printOk = false; }
+
+      const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = `Detail_Harian_${label.replace(/\s+/g, '_')}.xlsx`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      toast(printOk ? 'Excel Detail Harian diunduh — siap cetak'
+                    : 'Excel diunduh. Atur Landscape + Fit to 1 page di Excel sebelum cetak.');
+    }
+
     // ---- Export Excel siap cetak: Cek TITIP (sesuai filter yang sedang aktif) ----
     let _xlsStyleLoading = null;
     function ensureXLSXStyle() {
@@ -3154,13 +3275,13 @@ function toggleMenu(e) {
       const NS = rows.reduce((a, r) => Math.max(a, plMap.get(r).length), CEK_MIN_BAYAR);   // kolom Bayar (min. 3)
       const slotIdx = Array.from({ length: NS }, (_, j) => j);
       const nc = 9 + NS * 3;
-      const thin = { style: 'thin', color: { rgb: '808080' } };
+      const thin = { style: 'thin', color: { rgb: '000000' } };
       const box = { top: thin, bottom: thin, left: thin, right: thin };
       const NUM = '#,##0;-#,##0;"-"';
       const S = {
-        title: { font: { bold: true, sz: 14 }, alignment: { horizontal: 'left', vertical: 'center' } },
+        title: { font: { bold: true, sz: 14, color: { rgb: '0F3D99' } }, alignment: { horizontal: 'left', vertical: 'center' } },
         info: { font: { sz: 9, color: { rgb: '444444' } }, alignment: { horizontal: 'left', vertical: 'center', wrapText: true } },
-        head: { font: { bold: true, sz: 9 }, fill: { fgColor: { rgb: 'D9E1F2' } }, border: box, alignment: { horizontal: 'center', vertical: 'center', wrapText: true } },
+        head: { font: { bold: true, sz: 9 }, fill: { fgColor: { rgb: 'D6E4F7' } }, border: box, alignment: { horizontal: 'center', vertical: 'center', wrapText: true } },
         headMonth: { font: { bold: true, sz: 10 }, fill: { fgColor: { rgb: 'BDD7EE' } }, border: box, alignment: { horizontal: 'center', vertical: 'center' } },
         group: { font: { bold: true, sz: 10 }, fill: { fgColor: { rgb: 'EDEDED' } }, border: box, alignment: { horizontal: 'left', vertical: 'center' } },
         txt: { font: { sz: 9 }, border: box, alignment: { horizontal: 'left', vertical: 'center' } },
@@ -3205,6 +3326,9 @@ function toggleMenu(e) {
 
       let curMonth = null, n = 0;
       const grand = { tag: 0, own: 0, sisa: 0, byS: {} };
+      const fx = new Map(), subRows = [];   // rumus SUM untuk subtotal & total
+      const sumCols = [6].concat(slotIdx.map(j => 8 + j * 3), [nc - 2]);
+      let first = 0;
       const flushSub = (mk) => {
         const g = rec.get(mk); if (!g) return;
         const list = rows.filter(x => x._monthKey === mk);
@@ -3216,6 +3340,8 @@ function toggleMenu(e) {
         });
         row.push(g.sisa, '');
         const r = put(row, 15);
+        sumCols.forEach(c => { const L = XL.utils.encode_col(c); fx.set(r + ',' + c, `SUM(${L}${first + 1}:${L}${r})`); });
+        subRows.push(r);
         for (let c = 0; c < nc; c++) setS(r, c, c < 6 ? S.subL : S.sub);
         merges.push({ s: { r, c: 0 }, e: { r, c: 5 } });
         grand.tag += tag; grand.sisa += g.sisa;
@@ -3229,6 +3355,7 @@ function toggleMenu(e) {
           const gr = put(pad(['Data TITIP ' + (r._monthLabel || curMonth) + ' — dicek ke ' + cekMonthNames(scanned) + ' · ' + g.n + ' faktur']), 18);
           for (let c = 0; c < nc; c++) setS(gr, c, S.group);
           merges.push({ s: { r: gr, c: 0 }, e: { r: gr, c: nc - 1 } });
+          first = gr + 1;
         }
         n++;
         const row = [n, r.tglFaktur || '', r.faktur || '', r.toko || '', r.alamat || '', r.sales || '', cekTagihan(r)];
@@ -3244,7 +3371,7 @@ function toggleMenu(e) {
           const has = !!pl[j];
           setS(ri, 7 + j * 3, has ? S.ctr : S.na); setS(ri, 8 + j * 3, has ? S.num : S.na); setS(ri, 9 + j * 3, has ? S.num : S.na);
         });
-        setS(ri, nc - 2, S.numB);
+        setS(ri, nc - 2, { ...S.numB, fill: { fgColor: { rgb: 'FCE9DA' } } });
         setS(ri, nc - 1, stStyle(r._status));
       });
       if (curMonth !== null) flushSub(curMonth);
@@ -3256,12 +3383,18 @@ function toggleMenu(e) {
       for (let c = 0; c < nc; c++) setS(tr, c, c < 6 ? S.totL : S.tot);
       merges.push({ s: { r: tr, c: 0 }, e: { r: tr, c: 5 } });
 
+      sumCols.forEach(c => { const L = XL.utils.encode_col(c); fx.set(tr + ',' + c, 'SUM(' + subRows.map(r => L + (r + 1)).join(',') + ')'); });
+
       const ws = XL.utils.aoa_to_sheet(aoa);
       for (const [k, sty] of styles) {
         const [r, c] = k.split(',').map(Number);
         const addr = XL.utils.encode_cell({ r, c });
         if (!ws[addr]) ws[addr] = { t: 's', v: '' };
         ws[addr].s = sty;
+      }
+      for (const [k, f] of fx) {
+        const [r, c] = k.split(',').map(Number);
+        ws[XL.utils.encode_cell({ r, c })].f = f;
       }
       ws['!merges'] = merges;
       ws['!cols'] = [{ wch: 4 }, { wch: 11 }, { wch: 17 }, { wch: 22 }, { wch: 19 }, { wch: 10 }, { wch: 12 }]
@@ -3273,7 +3406,7 @@ function toggleMenu(e) {
 
     // Library tidak menulis pengaturan cetak → sisipkan langsung ke XML sheet:
     // A4 landscape, muat 1 halaman lebar, rata tengah, nomor halaman.
-    async function patchXlsxForPrint(bytes) {
+    async function patchXlsxForPrint(bytes, footer = 'Cek TITIP', fitTall = 0) {
       const JSZip = await ensureJSZip();
       const zip = await JSZip.loadAsync(bytes);
       const f = zip.file('xl/worksheets/sheet1.xml');
@@ -3281,8 +3414,8 @@ function toggleMenu(e) {
       let x = await f.async('string');
       if (!x.includes('<sheetPr')) x = x.replace('<dimension', '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension');
       x = x.replace(/<pageMargins[^>]*\/>/, m => '<printOptions horizontalCentered="1"/>' + m +
-        '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' +
-        '<headerFooter><oddFooter>&amp;LCek TITIP&amp;RHalaman &amp;P dari &amp;N</oddFooter></headerFooter>');
+        '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="' + fitTall + '"/>' +
+        '<headerFooter><oddFooter>&amp;L' + footer + '&amp;RHalaman &amp;P dari &amp;N</oddFooter></headerFooter>');
       zip.file('xl/worksheets/sheet1.xml', x);
       return await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
     }
