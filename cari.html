@@ -267,6 +267,9 @@
     html[data-theme="dark"] tr.nol-bayar td { background: rgba(250,204,21,.18) !important; }
     tr.mismatch td { background: rgba(244,114,182,.30) !important; }
     tr.mismatch:hover td { background: rgba(244,114,182,.42) !important; }
+    /* No. Faktur di Data Penjualan yang masih TITIP (belum lunas) */
+    #bodyPJ tr td.fk.fk-titip { background: #fef08a !important; }
+    html[data-theme="dark"] #bodyPJ tr td.fk.fk-titip { background: rgba(250,204,21,.28) !important; }
     tr.total-row td {
       background: rgba(59,130,246,0.1); font-weight: 700;
       border-top: 2px solid var(--accent);
@@ -1240,6 +1243,9 @@
         const bayar = (Number(r.mCash) || 0) + (Number(r.mTf) || 0) + (Number(r.rCash) || 0) + (Number(r.rTf) || 0);
         return String(r.ket || '').toUpperCase().includes('LUNAS') || (Number(r.tagihan) > 0 && bayar >= Number(r.tagihan));
       }).map(r => up(r.faktur)).filter(Boolean));
+      /* Penjualan: No. Faktur kuning muda bila masih TITIP (dicek di SEMUA data UM, sama seperti paidOff) */
+      const titip = new Set(umRows.filter(r => String(r.ket || '').toUpperCase().includes('TITIP')).map(r => up(r.faktur)).filter(Boolean));
+      pj.forEach(t => t.querySelector('td.fk')?.classList.toggle('fk-titip', titip.has(fk(t)) && !paidOff.has(fk(t))));
       um.forEach(t => {
         const masihTitip = !!t.querySelector('.badge-titip') && !paidOff.has(fk(t)); /* TITIP yang belum dilunasi tidak diberi latar biru */
         const isLinked = !!fk(t) && fp.has(fk(t)) && !masihTitip;
