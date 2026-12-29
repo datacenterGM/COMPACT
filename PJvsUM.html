@@ -1507,6 +1507,7 @@ function openDetail(e) {
   }
   if (e.idn && e.idn.msgs) e.idn.msgs.forEach(m => A.push(['w', m + ' Cocokkan dengan nota asli.']));
   if (e.tokoBeda) A.push(['w', 'Ada <b>' + e.tokoBeda.n + '</b> pembayaran Piutang di UM senilai <b>' + R(e.tokoBeda.sum) + '</b> yang nama tokonya <b>' + e.tokoBeda.toko.map(pe).join(', ') + '</b>, tidak mirip customer faktur <b>' + pe(e.cust) + '</b>. Nominal ini ikut terhitung sebagai terbayar untuk faktur ini. Cocokkan dengan nota asli.']);
+  if (bedaTag(e) && umTag(e) > e.tot) A.unshift(['w', '<b>NILAI FAKTUR LEBIH RENDAH DARI NILAI TAGIHAN ..CEK ULANG !!</b> Faktur ' + R(e.tot) + ', tagihan di UM ' + R(umTag(e)) + ' (selisih ' + R(umTag(e) - e.tot) + ').']);
   if (!A.length && Math.abs(diff) < 1) A.push(['o', 'Tidak ada perbedaan: pembayaran di UM sama dengan total faktur; toko, alamat dan sales cocok (yang terisi di UM).']);
 
   const SV = d => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
