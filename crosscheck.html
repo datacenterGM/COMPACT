@@ -139,8 +139,9 @@ function renderPJ() {
   var belum = jual.filter(function (f) { return !f.ada && !paid[f.k]; });
   function sum(a, key) { return a.reduce(function (t, x) { return t + x[key]; }, 0); }
   function fk(a, p) { var x = a.filter(function (f) { return f.p === p; }); return [x.length, sum(x, 'tot')]; }
-  function um(st) {
-    var x = sn.ent.filter(function (e) { return inM(e.tgl) && e.st === st; }), u = {};
+  var tkF = {}; sn.fak.forEach(function (f) { tkF[f.k] = f.tk; });
+  function um(st, lalu) {
+    var x = sn.ent.filter(function (e) { return inM(e.tgl) && e.st === st && (lalu === undefined || (String(tkF[e.fk] || '').slice(0, 7) < mon) === lalu); }), u = {};
     x.forEach(function (e) { u[e.fk || e.no] = 1; });
     return [Object.keys(u).length, sum(x, 'bayar')];
   }
@@ -150,7 +151,8 @@ function renderPJ() {
     return '<div class="card"><h2>' + title + '</h2><div class="scroll"><table><thead><tr><th></th><th>Jumlah</th><th>Nominal</th></tr></thead><tbody>' + body +
       '<tr class="tot"><td>TOTAL</td><td class="r">' + rp(n) + '</td><td class="r">' + rp(v) + '</td></tr></tbody></table></div></div>';
   }
-  var umRows = [['Faktur Cash', um('cash')], ['Faktur Tempo', um('tempo')]], none = um('none');
+  var umRows = [['Cash — faktur bulan ini', um('cash', false)], ['Cash — faktur bulan sebelumnya', um('cash', true)],
+    ['Tempo — faktur bulan ini', um('tempo', false)], ['Tempo — faktur bulan sebelumnya', um('tempo', true)]], none = um('none');
   var noP = sn.raw.filter(function (r) { return inM(r.tgl) && !r.hasNo && r.bayar; });
   none = [none[0] + noP.length, none[1] + sum(noP, 'bayar')];
   if (none[1]) umRows.push(['Tanpa faktur pasangan', none]);
@@ -158,7 +160,7 @@ function renderPJ() {
     card('DATA PENJUALAN', [['Faktur Cash', fk(jual, 'CASH')], ['Faktur Tempo', fk(jual, 'TEMPO')]]) +
     card('DATA UANG MASUK', umRows) +
     card('FAKTUR PENJUALAN BELUM ADA UM', [['Faktur Cash', fk(belum, 'CASH')], ['Faktur Tempo', fk(belum, 'TEMPO')]]) + '</div>';
-  h += '<p class="nt">Penjualan dan Belum Ada UM menurut tanggal faktur; Uang Masuk menurut tanggal uang masuk (bisa untuk faktur bulan sebelumnya). "Belum ada UM" = belum ada pembayaran sama sekali' +
+  h += '<p class="nt">Penjualan dan Belum Ada UM menurut tanggal faktur; Uang Masuk menurut tanggal uang masuk (dipisah antara faktur bulan ini dan bulan sebelumnya). "Belum ada UM" = belum ada pembayaran sama sekali' +
     (sn.last ? ' sampai laporan UM ' + dmy(sn.last) : '') + '; faktur yang baru dibayar sebagian tidak termasuk.</p>';
   belum.sort(function (a, b) { return a.tk < b.tk ? -1 : a.tk > b.tk ? 1 : String(a.no).localeCompare(String(b.no)); });
   h += '<div class="card"><h2>DAFTAR FAKTUR BELUM ADA UM (' + belum.length + ')</h2>';
