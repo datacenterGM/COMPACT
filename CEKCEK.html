@@ -40,7 +40,7 @@ td{padding:9px;border-bottom:1px solid #edf0f5}tr:hover td{background:#f8fbff}
 
 body{font-size:14px}table{font-size:13px}th{font-size:12px;padding:11px 10px}td{padding:10px;vertical-align:middle}
 td.cust{white-space:normal;min-width:220px;max-width:320px}td.cust b{font-size:13px;color:#172033}td.cust small{line-height:1.4;color:#64748b}table thead th{white-space:normal}tbody tr:hover td{background:#fffbe6!important}td small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;font-weight:400}
-.num.neg{color:var(--red);font-weight:700}
+.num.neg,b.neg{color:var(--red);font-weight:700}
 tr.s-OK td:first-child{box-shadow:inset 4px 0 #16a34a}tr.s-NOMOR td:first-child,tr.s-BEDA td:first-child,tr.s-LAIN td:first-child{box-shadow:inset 4px 0 #d97706}tr.s-BELUM td:first-child{box-shadow:inset 4px 0 #dc2626}tr.s-TITIP td:first-child,tr.s-TEMPO td:first-child{box-shadow:inset 4px 0 #2563eb}
 .tag{font-size:11px;padding:4px 9px}tr{cursor:pointer}
 .chips{display:flex;gap:4px}.chip{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid;white-space:nowrap}
@@ -89,6 +89,25 @@ main>.cards,main>.toolbar,main>.filters{flex-shrink:0}
 .dt.kand td.al{white-space:normal}.kd-ok{background:#dcfce7;color:#166534;border-radius:5px;padding:2px 6px;font-weight:800}.kd-neg{color:#b91c1c;font-weight:700}
 .dt.pjs th{background:#bfdbfe;color:#1e3a8a}.dt.pjs td:first-child{width:34%}
 .modalbox{max-width:860px}
+
+/* ===== Model tabel dua blok: Data Penjualan | Data Uang Masuk ===== */
+table.dua{font-size:12px}
+.dua th,.dua td{border-right:1px solid #d5deea;border-bottom:1px solid #d5deea;padding:3px 5px;height:24px}
+.dua thead th{position:sticky;text-align:center;white-space:nowrap;color:#fff;font-size:11.5px;height:20px}
+.dua thead tr.grp th{top:0;height:20px;font-size:12px}
+.dua thead tr.sub th{top:20px}
+.dua thead th.gpj,.dua thead th.hpj{background:#4f6d99!important;color:#fff}
+.dua thead th.gum,.dua thead th.hum{background:#4f7a5e!important;color:#fff}
+.dua td.um{background:#f2faf4}
+.dua td.tot{background:#fdf3e1;font-weight:700}
+.dua .gs{border-left:3px solid #94a3b8}
+.dua .tag{padding:0 8px;font-size:10px;border:1px solid currentColor}
+.pr{display:inline-block;padding:0 6px;margin:0 1px;border-radius:5px;border:1px solid;font-size:10px;font-weight:800}
+.pr.fitri{background:#fef3c7;color:#92400e;border-color:#fcd34d}.pr.rupa{background:#dbeafe;color:#1e40af;border-color:#93c5fd}
+.dua td.ket{width:100%;min-width:240px;white-space:normal}
+.dua td.ket>div:first-child{line-height:1.35}
+.dua td.k-ok{color:#166534}.dua td.k-warn{color:#92400e}.dua td.k-bad{color:#991b1b}.dua td.k-info{color:#1e40af}
+.dua td.ket b.neg{color:var(--red)}
 </style></head>
 <body>
 <main>
@@ -422,11 +441,22 @@ function render(){
  $('kMiss').textContent=((counts.BELUM||0)+(counts.TEMPO||0)+(counts.UM_ONLY||0)).toLocaleString('id-ID');$('kMissSub').textContent='Termasuk UM tanpa pasangan: '+(counts.UM_ONLY||0);
  document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===active));
  if(!list.length){$('table').innerHTML='<div class="empty">Tidak ada transaksi pada filter ini.</div>';$('rowInfo').textContent='0 transaksi';$('sumInfo').textContent='';return}
- let h='<table><thead><tr><th>Status</th><th>Identitas toko / alamat / sales</th><th>Tgl Faktur</th><th>No. Faktur PJ</th><th>Tgl UM</th><th>No. Faktur UM</th><th>Bagian UM</th><th class="num">Penjualan</th><th class="num">Uang Masuk</th><th class="num">Selisih PJ − UM</th><th>Kesimpulan</th></tr></thead><tbody>';
+ const pay=$('pay').value,sub=(t,c)=>`<th class="${c||''}">${t}</th>`,nf=v=>Math.round(Number(v)||0).toLocaleString('id-ID');
+ let h=`<table class="dua"><thead><tr class="grp"><th class="gpj" colspan="7">DATA PENJUALAN${pay?` (${pay==='CASH'?'CASH':'TEMPO'})`:''}</th><th class="gum" colspan="8">DATA UANG MASUK</th></tr><tr class="sub">`
+  +['Tanggal','No. Faktur','Produk','Total Faktur','Sales','Customer','Alamat'].map(t=>sub(t,'hpj')).join('')
+  +['Tanggal','No. Faktur UM','Toko (UM)','Minyak','Rupa2','Total','Status UM','Ket'].map((t,i)=>sub(t,i?'hum':'hum gs')).join('')+'</tr></thead><tbody>';
  const shown=list.length>limit?list.slice(0,limit):list;
- for(const r of shown){const u=r.u,d=r.total-(u?.total||0),identity=`<b>${esc(r.customer||'—')}</b><small>${esc(r.alamat||'Alamat tidak tersedia')} · Sales: ${esc(r.sales||'—')}</small>`;
+ for(const r of shown){const u=r.u,pj=!r._umOnly,d=r.total-(u?.total||0);
   const conclusion=r._umOnly?'Pembayaran belum ditemukan di Penjualan':r.candidates?'Kandidat ganda — buka detail untuk konfirmasi':r.note||'—';
-  h+=`<tr class="s-${r.status}${r.kor?' kor':''}" data-id="${r._id}"><td><span class="tag ${CLS[r.status]||'info'}">${r.manual?'COCOK · DICEK':(LBL[r.status]||r.status)}</span>${korBadges(r)}</td><td class="cust">${identity}</td><td>${r._umOnly?'—':fmtD(r.tgl)}</td><td>${r._umOnly?'—':`<b>${esc(r.fk)}</b>`}</td><td>${u?fmtD(u.tgl):'—'}</td><td>${u?esc(u.fk):'—'}</td><td>${u?secLabel(u):'—'}</td><td class="num">${r._umOnly?'—':rup(r.total)}</td><td class="num">${u?rup(u.total):'—'}</td><td class="num ${u&&Math.abs(d)>=1&&r.status!=='TITIP'?'neg':''}">${u?(Math.abs(d)<1?'Rp 0':rup(d)):'—'}</td><td>${esc(conclusion)}</td></tr>`;
+  // selisih ditulis di depan agar tetap terlihat walau teks Ket terpotong
+  const selisih=u&&pj&&Math.abs(d)>=1&&!conclusion.includes(rup(Math.abs(d)))?`Selisih ${rup(Math.abs(d))} (uang masuk ${d>0?'kurang':'lebih'}).`:'';
+  const label=r.manual?'COCOK · DICEK':(LBL[r.status]||r.status),ket=u?.ket?String(u.ket).toUpperCase():'';
+  const produk=!pj?'':(r.fitri?'<span class="pr fitri">FITRI</span>':'')+(r.lain?'<span class="pr rupa">RUPA2</span>':'');
+  h+=`<tr class="s-${r.status}${r.kor?' kor':''}" data-id="${r._id}">`
+   +`<td>${pj?fmtD(r.tgl):'—'}</td><td>${pj?esc(r.fk):'—'}</td><td class="center">${produk}</td><td class="num tot">${pj?nf(r.total):'—'}</td><td>${pj?esc(r.sales||'—'):'—'}</td><td>${pj?esc(r.customer||'—'):'—'}</td><td>${pj?esc(r.alamat||'—'):'—'}</td>`
+   +`<td class="um gs">${u?fmtD(u.tgl):'—'}</td><td class="um">${u?esc(u.fk):'—'}</td><td class="um" title="${u?esc(secLabel(u)):''}">${u?esc(u.customer||'—'):'—'}</td><td class="um num">${u?.mny?nf(u.mny):''}</td><td class="um num">${u?.rpa?nf(u.rpa):''}</td><td class="um num"><b>${u?nf(u.total):''}</b></td>`
+   +`<td class="um center">${ket?`<span class="tag ${ket.includes('LUNAS')?'ok':ket.includes('TITIP')?'info':'warn'}">${esc(ket)}</span>`:'—'}</td>`
+   +`<td class="um ket k-${CLS[r.status]||'info'}" title="${esc([label,selisih,conclusion].filter(Boolean).join(' — '))}"><div><b>${label}</b> — ${selisih?`<b class="${r.status==='TITIP'?'':'neg'}">${selisih}</b> `:''}${esc(conclusion)}</div>${korBadges(r)}</td></tr>`;
  }
  h+='</tbody></table>';if(shown.length<list.length)h+=`<div class="empty"><button class="primary" id="more">Tampilkan ${Math.min(PAGE,list.length-shown.length).toLocaleString('id-ID')} lagi (${(list.length-shown.length).toLocaleString('id-ID')} tersisa)</button></div>`;$('table').innerHTML=h;
  $('rowInfo').textContent=`${per} · menampilkan ${shown.length.toLocaleString('id-ID')} dari ${list.length.toLocaleString('id-ID')} baris`;$('sumInfo').textContent='Total Penjualan pada daftar: '+rup(sum(list));
