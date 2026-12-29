@@ -40,6 +40,7 @@ tr.sub td:first-child{padding-left:26px}
 .det-bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .det-tab.on,.sub-tab.on{background:#2563eb;border-color:#2563eb;color:#fff}
 .tri{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}
+#ringkas{align-self:flex-end;font-size:13px;padding:7px 0}
 </style>
 <script>
 (function(){var t='dark';try{t=localStorage.getItem('um_theme')||localStorage.getItem('theme')||'light';}catch(e){}
@@ -60,6 +61,7 @@ document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');})
 <div class="bar">
   <label class="f">BULAN<select id="mon"></select></label>
   <button class="btn" id="btnXls">⬇ Excel</button>
+  <div id="ringkas"></div>
 </div>
 <div id="out"></div>
 
@@ -190,6 +192,8 @@ function renderPJ() {
     belum.map(function (f) { return '<tr>' + td(dmy(f.tk), 'c') + td(pe(f.no), 'c') + td(pe(f.cust)) + td(pe(f.sales), 'c') + td(f.p === 'CASH' ? 'Cash' : 'Tempo', 'c') + td(rp(f.tot), 'r') + '</tr>'; })) + '</div>';
   if (S.det === 'anom') h += '<div class="card"><h2>DATA ANOMALI (' + anom.length + ')</h2>' + tabel(['Tanggal', 'No. Faktur', 'Toko / Customer', 'Jenis', 'Total Faktur', 'Uang Masuk', 'Keterangan'],
     anom.map(function (x) { return '<tr>' + td(dmy(x.tgl), 'c') + td(pe(x.no), 'c') + td(pe(x.nama)) + td(x.jenis, 'c') + td(x.tot === null ? '-' : rp(x.tot), 'r') + td(rp(x.byr), 'r') + td(pe(x.ket)) + '</tr>'; })) + '</div>';
+  var ada = function (p) { return fk(jual, p)[0] - fk(belum, p)[0]; };
+  $('ringkas').innerHTML = '<b>' + rp(jual.length) + '</b> faktur penjualan − (<b>' + rp(ada('CASH')) + '</b> Cash + <b>' + rp(ada('TEMPO')) + '</b> Tempo sudah ada UM) = <b>' + rp(belum.length) + '</b> belum ada UM';
   $('out').innerHTML = h;
 }
 $('out').addEventListener('click', function (ev) {
@@ -209,6 +213,7 @@ document.querySelectorAll('.sub-tab').forEach(function (b) {
 
 function render() {
   var sn = S.snap, o = $('out');
+  $('ringkas').innerHTML = '';
   if (S.view === 'pj') { calc(S.mon); renderPJ(); return; }
   if (!sn.hasUM || !sn.raw.length) { o.innerHTML = '<div class="card empty">Data Uang Masuk belum terbaca. Buka tab <b>UM</b> dan upload Excel Uang Masuk, lalu klik <b>⟳ Muat ulang data</b>.</div>'; return; }
   var R = calc(S.mon), h = '';
