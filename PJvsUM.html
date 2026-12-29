@@ -1427,11 +1427,17 @@ function render() {
     }
     h += '</tr>';
   }
+  /* filter "Lunas dengan selisih": total Kurang dan Lebih (semua halaman) di bawah kolom Sisa / Status UM */
+  let tKurang = 0, tLebih = 0;
+  if ($('fStat').value === 'DICEKOK') for (const e of list) {
+    const d = e.tot - (e.paid !== undefined ? e.paid : e.um ? e.um.tot : 0);
+    if (d > 0) tKurang += d; else tLebih -= d;
+  }
   h += '</tbody><tfoot><tr><td colspan="3" style="text-align:left">TOTAL (' + list.length.toLocaleString('id-ID') + ' faktur, semua halaman)</td>' +
     '<td class="r">' + fmt(sPJ) + '</td><td colspan="4"></td><td class="gap"></td><td colspan="5"></td>' +
     '<td class="r">' + (cekUM ? fmt(list.reduce((a, e) => a + umTag(e), 0)) : '') + '</td>' +
     '<td class="r">' + (cekUM ? fmt(sM) : '') + '</td><td class="r">' + (cekUM ? fmt(sR) : '') + '</td><td class="r">' + (cekUM ? fmt(sU) : '') + '</td>' +
-    ($('fStat').value === 'PIUTANG' && cekUM ? '<td colspan="2" style="text-align:left">TOTAL PIUTANG: ' + R(P.s) + '</td>' : T ? '<td class="r">' + (cekUM ? fmt(sSisa) : '') + '</td><td></td>' : '<td></td><td></td>') + '</tr></tfoot></table>';
+    ($('fStat').value === 'DICEKOK' && cekUM ? '<td class="r" style="white-space:nowrap">Kurang ' + fmt(tKurang) + '<br>Lebih ' + fmt(tLebih) + '</td><td></td>' : $('fStat').value === 'PIUTANG' && cekUM ? '<td colspan="2" style="text-align:left">TOTAL PIUTANG: ' + R(P.s) + '</td>' : T ? '<td class="r">' + (cekUM ? fmt(sSisa) : '') + '</td><td></td>' : '<td></td><td></td>') + '</tr></tfoot></table>';
   wrap.innerHTML = h;
   renderPager(pages);
 }
