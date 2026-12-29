@@ -402,7 +402,6 @@
     <option value="PIUTANG">Semua piutang (Belum ada uang masuk + Titip + Kurang bayar)</option>
     <option value="DOBEL">⚠ Pembayaran UM dobel</option>
     <option value="DICEKOK">Sudah dicek &amp; lunas</option>
-    <option value="DICEKSELISIH">Sudah dicek &amp; dinyatakan lunas, masih ada selisih</option>
     <option value="TOKOBEDA">Pembayaran dari toko beda (Tempo)</option>
     <option value="SELISIH">Ada selisih (belum dicek &amp; belum dijelaskan, tanpa titip)</option>
     <option value="RIWAYAT">🕘 Riwayat perubahan data</option>
@@ -1198,7 +1197,7 @@ function cekDobel(e) {
   return lagi.length ? { semua: L, lagi } : null;
 }
 function isNoBeda(e) { return e.flag !== 'dicek' && (!!e.noBeda || e.flag === 'nomor' || e.flagBase === 'nomor'); }
-function needCek(e) { return bedaTag(e) || bedaGanda(e) || e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident' || isNoBeda(e); }
+function needCek(e) { return !!e.stale || bedaTag(e) || bedaGanda(e) || e.flag === 'nomor' || e.flag === 'beda' || e.flag === 'lebih' || e.flag === 'nol' || e.flag === 'ident' || isNoBeda(e); }
 function revSig(e) { return [Math.round(e.tot), Math.round(e.paid !== undefined ? e.paid : (e.um ? e.um.tot : 0)), e.flag || ''].join('|'); }
 /* isi tanda (sig) dalam bahasa biasa: keadaan faktur saat ditandai / sekarang */
 function sigTeks(sig) {
@@ -1219,7 +1218,8 @@ function applyReview(e) {
   e.reviewed = rv; e.flagAsli = e.flag; e.ketAsli = e.ket;
   e.flag = 'dicek';
   if (e.sisa !== undefined) { e.sisaAsli = e.sisa; e.sisa = 0; }
-  e.ket = '✔ SUDAH DICEK — LUNAS' + (rv.note ? ' — ' + rv.note : '');
+  const d = (e.paid !== undefined ? e.paid : e.um ? e.um.tot : 0) - e.tot;   // minus = kurang bayar
+  e.ket = '✔ SUDAH DICEK — LUNAS' + (dicekSelisih(e) ? ' (selisih ' + (d < 0 ? '−' : '+') + 'Rp ' + Math.abs(Math.round(d)).toLocaleString('id-ID') + ')' : '') + (rv.note ? ' — ' + rv.note : '');
 }
 
 /* Selisih nyata Total faktur − Uang masuk (+ = kurang bayar, − = lebih). Tidak terpengaruh tanda "sudah dicek" / KET "LUNAS (alasan)" yang menyembunyikan sisa.
@@ -1261,10 +1261,9 @@ function computeList() {
   else if (stat === 'NOMORUM') list = list.filter(isNoBeda);
   else if (stat === 'CICIL') list = list.filter(e => e.flag === 'cicil');
   else if (stat === 'PIUTANG') list = list.filter(e => ['belum', 'laporan', 'tbelum', 'cicil', 'nol'].indexOf(e.flag) >= 0 || (e.flag === 'beda' && e.sisa > 1));
-  else if (stat === 'DICEKOK') list = list.filter(e => e.flag === 'dicek' && !dicekSelisih(e));
+  else if (stat === 'DICEKOK') list = list.filter(e => e.flag === 'dicek');
   else if (stat === 'NOGANDA') list = list.filter(e => !!e.ganda);
   else if (stat === 'DOBEL') list = list.filter(e => e.dobel);
-  else if (stat === 'DICEKSELISIH') list = list.filter(dicekSelisih);
   else if (stat === 'SELISIH') list = list.filter(e => Math.abs(realDiff(e)) > 1);
   else if (stat === 'TOKOBEDA') list = list.filter(e => !!e.tokoBeda);
   if (q) {
