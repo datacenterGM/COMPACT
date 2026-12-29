@@ -37,6 +37,8 @@ tr.sub td:first-child{padding-left:26px}
 .scroll{overflow-x:auto}
 .empty{padding:10px;color:var(--mute);font-size:.84rem}
 .neg{color:var(--bad)}
+.sub-tab.on{background:#2563eb;border-color:#2563eb;color:#fff}
+.tri{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}
 </style>
 <script>
 (function(){var t='dark';try{t=localStorage.getItem('um_theme')||localStorage.getItem('theme')||'light';}catch(e){}
@@ -51,7 +53,11 @@ document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');})
 </div>
 <div class="err" id="err"></div>
 <div class="bar">
-  <label class="f">BULAN UANG MASUK<select id="mon"></select></label>
+  <button class="btn sub-tab on" data-v="rek">Rekonsiliasi</button>
+  <button class="btn sub-tab" data-v="pj">Penjualan vs Uang Masuk</button>
+</div>
+<div class="bar">
+  <label class="f">BULAN<select id="mon"></select></label>
   <button class="btn" id="btnXls">⬇ Excel</button>
 </div>
 <div id="out"></div>
@@ -90,6 +96,12 @@ async function loadAll() {
   if (!hubFresh) await w.reloadAll();
   hubFresh = false;
   S.snap = JSON.parse(JSON.stringify(w.getCrosscheckSnapshot()));
+  /* faktur penjualan (data tab PJ yang sudah diolah PJvsUM: batal tidak dihitung) */
+  S.snap.fak = JSON.parse(w.eval(`JSON.stringify(['CASH','TEMPO'].flatMap(function (p) {
+    return buildFakturRows(p, allData.filter(p === 'CASH' ? isCash : isTempo), false).map(function (e) {
+      return { p: p, k: e.k, tk: e.tk, no: e.no, cust: e.cust, sales: e.sales, tot: e.tot, ada: !!(e.um || (e.pays && e.pays.length) || e.flag === 'dicek') };
+    });
+  }))`));
 }
 
 /* ===== hitung rekonsiliasi untuk satu bulan ===== */
@@ -119,8 +131,53 @@ function calc(mon) {
 function badge(d) { return Math.abs(d) < 1 ? '<span class="badge ok">✓ SESUAI</span>' : '<span class="badge bad">⚠ SELISIH</span>'; }
 function secName(s) { return s === 'P' ? 'Piutang Tempo' : 'Cash Dropping'; }
 
+/* ===== sub tab: Penjualan / Uang Masuk / Faktur belum ada UM ===== */
+function renderPJ() {
+  var sn = S.snap, mon = S.mon, inM = function (t) { return String(t).slice(0, 7) === mon; };
+  var paid = {}; sn.ent.forEach(function (e) { if (e.st !== 'none' && e.fk) paid[e.fk] = 1; });
+  var jual = sn.fak.filter(function (f) { return inM(f.tk); });
+  var belum = jual.filter(function (f) { return !f.ada && !paid[f.k]; });
+  function sum(a, key) { return a.reduce(function (t, x) { return t + x[key]; }, 0); }
+  function fk(a, p) { var x = a.filter(function (f) { return f.p === p; }); return [x.length, sum(x, 'tot')]; }
+  function um(st) {
+    var x = sn.ent.filter(function (e) { return inM(e.tgl) && e.st === st; }), u = {};
+    x.forEach(function (e) { u[e.fk || e.no] = 1; });
+    return [Object.keys(u).length, sum(x, 'bayar')];
+  }
+  function card(title, rows) {
+    var n = 0, v = 0;
+    var body = rows.map(function (r) { n += r[1][0]; v += r[1][1]; return '<tr><td>' + r[0] + '</td><td class="r">' + rp(r[1][0]) + '</td><td class="r">' + rp(r[1][1]) + '</td></tr>'; }).join('');
+    return '<div class="card"><h2>' + title + '</h2><div class="scroll"><table><thead><tr><th></th><th>Jumlah</th><th>Nominal</th></tr></thead><tbody>' + body +
+      '<tr class="tot"><td>TOTAL</td><td class="r">' + rp(n) + '</td><td class="r">' + rp(v) + '</td></tr></tbody></table></div></div>';
+  }
+  var umRows = [['Faktur Cash', um('cash')], ['Faktur Tempo', um('tempo')]], none = um('none');
+  var noP = sn.raw.filter(function (r) { return inM(r.tgl) && !r.hasNo && r.bayar; });
+  none = [none[0] + noP.length, none[1] + sum(noP, 'bayar')];
+  if (none[1]) umRows.push(['Tanpa faktur pasangan', none]);
+  var h = '<div class="tri">' +
+    card('DATA PENJUALAN', [['Faktur Cash', fk(jual, 'CASH')], ['Faktur Tempo', fk(jual, 'TEMPO')]]) +
+    card('DATA UANG MASUK', umRows) +
+    card('FAKTUR PENJUALAN BELUM ADA UM', [['Faktur Cash', fk(belum, 'CASH')], ['Faktur Tempo', fk(belum, 'TEMPO')]]) + '</div>';
+  h += '<p class="nt">Penjualan dan Belum Ada UM menurut tanggal faktur; Uang Masuk menurut tanggal uang masuk (bisa untuk faktur bulan sebelumnya). "Belum ada UM" = belum ada pembayaran sama sekali' +
+    (sn.last ? ' sampai laporan UM ' + dmy(sn.last) : '') + '; faktur yang baru dibayar sebagian tidak termasuk.</p>';
+  belum.sort(function (a, b) { return a.tk < b.tk ? -1 : a.tk > b.tk ? 1 : String(a.no).localeCompare(String(b.no)); });
+  h += '<div class="card"><h2>DAFTAR FAKTUR BELUM ADA UM (' + belum.length + ')</h2>';
+  h += !belum.length ? '<div class="empty">Tidak ada.</div>' : '<div class="scroll"><table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th>Jenis</th><th>Nominal</th></tr></thead><tbody>' +
+    belum.map(function (f) { return '<tr><td class="c">' + dmy(f.tk) + '</td><td class="c">' + pe(f.no) + '</td><td>' + pe(f.cust) + '</td><td class="c">' + pe(f.sales) + '</td><td class="c">' + (f.p === 'CASH' ? 'Cash' : 'Tempo') + '</td><td class="r">' + rp(f.tot) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  $('out').innerHTML = h + '</div>';
+}
+document.querySelectorAll('.sub-tab').forEach(function (b) {
+  b.addEventListener('click', function () {
+    S.view = b.dataset.v;
+    document.querySelectorAll('.sub-tab').forEach(function (x) { x.classList.toggle('on', x === b); });
+    $('btnXls').style.display = S.view === 'pj' ? 'none' : '';
+    if (S.snap) render();
+  });
+});
+
 function render() {
   var sn = S.snap, o = $('out');
+  if (S.view === 'pj') { calc(S.mon); renderPJ(); return; }
   if (!sn.hasUM || !sn.raw.length) { o.innerHTML = '<div class="card empty">Data Uang Masuk belum terbaca. Buka tab <b>UM</b> dan upload Excel Uang Masuk, lalu klik <b>⟳ Muat ulang data</b>.</div>'; return; }
   var R = calc(S.mon), h = '';
   /* 1. ringkasan */
@@ -164,7 +221,7 @@ function render() {
 
 function fillMonths() {
   var sn = S.snap, set = {};
-  sn.raw.concat(sn.ent).forEach(function (x) { var k = String(x.tgl).slice(0, 7); if (/^\d{4}-\d{2}$/.test(k)) set[k] = 1; });
+  sn.raw.concat(sn.ent, sn.fak.map(function (f) { return { tgl: f.tk }; })).forEach(function (x) { var k = String(x.tgl).slice(0, 7); if (/^\d{4}-\d{2}$/.test(k)) set[k] = 1; });
   var ks = Object.keys(set).sort().reverse(), sel = $('mon');
   sel.innerHTML = ks.map(function (k) { return '<option value="' + k + '">' + monName(k) + '</option>'; }).join('');
   if (!S.mon || !set[S.mon]) S.mon = ks[0] || '';
