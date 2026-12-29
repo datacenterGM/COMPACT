@@ -401,7 +401,7 @@
     <option value="CICIL">Titip / 2× titip (Tempo)</option>
     <option value="PIUTANG">Semua piutang (Belum ada uang masuk + Titip + Kurang bayar)</option>
     <option value="DOBEL">⚠ Pembayaran UM dobel</option>
-    <option value="DICEKOK">Sudah dicek &amp; lunas</option>
+    <option value="DICEKOK">Sudah dicek &amp; lunas (ada selisih)</option>
     <option value="TOKOBEDA">Pembayaran dari toko beda (Tempo)</option>
     <option value="SELISIH">Ada selisih (belum dicek &amp; belum dijelaskan, tanpa titip)</option>
     <option value="RIWAYAT">🕘 Riwayat perubahan data</option>
@@ -1261,7 +1261,7 @@ function computeList() {
   else if (stat === 'NOMORUM') list = list.filter(isNoBeda);
   else if (stat === 'CICIL') list = list.filter(e => e.flag === 'cicil');
   else if (stat === 'PIUTANG') list = list.filter(e => ['belum', 'laporan', 'tbelum', 'cicil', 'nol'].indexOf(e.flag) >= 0 || (e.flag === 'beda' && e.sisa > 1));
-  else if (stat === 'DICEKOK') list = list.filter(e => e.flag === 'dicek');
+  else if (stat === 'DICEKOK') list = list.filter(dicekSelisih);   // hanya yang ada selisih tetapi dinyatakan lunas
   else if (stat === 'NOGANDA') list = list.filter(e => !!e.ganda);
   else if (stat === 'DOBEL') list = list.filter(e => e.dobel);
   else if (stat === 'SELISIH') list = list.filter(e => Math.abs(realDiff(e)) > 1);
@@ -1325,7 +1325,7 @@ function render() {
     if (e.flag === 'belum' || e.flag === 'laporan') nBelum++;
     if (needCek(e)) nCek++;
     if (isNoBeda(e)) nNo++;
-    if (e.flag === 'dicek') nDicek++;
+    if (dicekSelisih(e)) nDicek++;
     { const d = realDiff(e); if (Math.abs(d) > 1) { sSel += d; nSel++; } }
     if (e.tokoBeda) { nTkB++; sTkB += e.tokoBeda.sum; }
     if (e.pay === 'TEMPO') {
@@ -1357,7 +1357,7 @@ function render() {
   }
   const nMv = ((T || ALL) && cekUM && cekUM.moved) ? cekUM.moved.length : 0;
   if (cekUM && (nNo || nMv)) cs.push(C('Nomor UM salah ketik', N(nNo), 'warn', ' data-nomorum role="button" title="Nomor faktur di UM salah ketik (PJvsUM sudah mencocokkan otomatis lewat nama toko &amp; nominal, tapi nomor di UM perlu dikoreksi). Klik untuk menampilkan fakturnya."', N(nNo) + ' faktur' + (nMv > nNo ? ' · semua bulan: ' + N(nMv) : '')));
-  if (nDicek) cs.push(C('Sudah dicek &amp; lunas', N(nDicek), 'ok'));
+  if (nDicek) cs.push(C('Lunas dengan selisih', N(nDicek), 'ok'));
   if (nSel) cs.push(C('Selisih Total PJ − Terbayar', (sSel < 0 ? '−' : '') + R(Math.abs(sSel)), 'amb', ' data-selisih role="button" title="Klik untuk menampilkan faktur yang selisih"', N(nSel) + ' faktur'));
   if (nTkB) cs.push(C('Pembayaran dari toko beda', R(sTkB), 'warn', ' data-tokobeda role="button" title="Pembayaran Piutang di UM yang nama tokonya tidak mirip customer faktur. Hanya penanda, belum mengubah hitungan. Klik untuk menampilkan fakturnya."', N(nTkB) + ' faktur'));
   const lengkap = '<div class="cards">' + cs.join('') + '</div>' + (note ? '<div class="snote">' + note + '</div>' : '');
