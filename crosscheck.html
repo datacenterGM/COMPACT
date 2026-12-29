@@ -37,7 +37,8 @@ tr.sub td:first-child{padding-left:26px}
 .scroll{overflow-x:auto}
 .empty{padding:10px;color:var(--mute);font-size:.84rem}
 .neg{color:var(--bad)}
-.sub-tab.on{background:#2563eb;border-color:#2563eb;color:#fff}
+.det-bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.det-tab.on,.sub-tab.on{background:#2563eb;border-color:#2563eb;color:#fff}
 .tri{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}
 </style>
 <script>
@@ -99,7 +100,7 @@ async function loadAll() {
   /* faktur penjualan (data tab PJ yang sudah diolah PJvsUM: batal tidak dihitung) */
   S.snap.fak = JSON.parse(w.eval(`JSON.stringify(['CASH','TEMPO'].flatMap(function (p) {
     return buildFakturRows(p, allData.filter(p === 'CASH' ? isCash : isTempo), false).map(function (e) {
-      return { p: p, k: e.k, tk: e.tk, no: e.no, cust: e.cust, sales: e.sales, tot: e.tot, ada: !!(e.um || (e.pays && e.pays.length) || e.flag === 'dicek') };
+      return { p: p, k: e.k, tk: e.tk, no: e.no, cust: e.cust, sales: e.sales, tot: e.tot, dicek: e.flag === 'dicek', dobel: !!e.dobel, ada: !!(e.um || (e.pays && e.pays.length) || e.flag === 'dicek') };
     });
   }))`));
 }
@@ -163,11 +164,40 @@ function renderPJ() {
   h += '<p class="nt">Penjualan dan Belum Ada UM menurut tanggal faktur; Uang Masuk menurut tanggal uang masuk (dipisah antara faktur bulan ini dan bulan sebelumnya). "Belum ada UM" = belum ada pembayaran sama sekali' +
     (sn.last ? ' sampai laporan UM ' + dmy(sn.last) : '') + '; faktur yang baru dibayar sebagian tidak termasuk.</p>';
   belum.sort(function (a, b) { return a.tk < b.tk ? -1 : a.tk > b.tk ? 1 : String(a.no).localeCompare(String(b.no)); });
-  h += '<div class="card"><h2>DAFTAR FAKTUR BELUM ADA UM (' + belum.length + ')</h2>';
-  h += !belum.length ? '<div class="empty">Tidak ada.</div>' : '<div class="scroll"><table><thead><tr><th>Tanggal</th><th>No. Faktur</th><th>Customer</th><th>Sales</th><th>Jenis</th><th>Nominal</th></tr></thead><tbody>' +
-    belum.map(function (f) { return '<tr><td class="c">' + dmy(f.tk) + '</td><td class="c">' + pe(f.no) + '</td><td>' + pe(f.cust) + '</td><td class="c">' + pe(f.sales) + '</td><td class="c">' + (f.p === 'CASH' ? 'Cash' : 'Tempo') + '</td><td class="r">' + rp(f.tot) + '</td></tr>'; }).join('') + '</tbody></table></div>';
-  $('out').innerHTML = h + '</div>';
+  /* anomali: uang masuk tanpa faktur, lebih/kurang bayar (toleransi pembulatan Rp 100), UM dobel */
+  var bayar = {}, kena = {};
+  sn.ent.forEach(function (e) { if (e.st !== 'none' && e.fk) { bayar[e.fk] = (bayar[e.fk] || 0) + e.bayar; if (inM(e.tgl)) kena[e.fk] = 1; } });
+  var anom = [];
+  function catat(tgl, no, nama, jenis, tot, byr, ket) { anom.push({ tgl: tgl, no: no, nama: nama, jenis: jenis, tot: tot, byr: byr, ket: ket }); }
+  sn.ent.forEach(function (e) { if (inM(e.tgl) && e.st === 'none') catat(e.tgl, e.no, e.toko, secName(e.sec), null, e.bayar, e.why); });
+  noP.forEach(function (r) { catat(r.tgl, '-', r.toko, secName(r.sec), null, r.bayar, 'Baris UM tanpa nomor faktur'); });
+  sn.fak.forEach(function (f) {
+    if (!inM(f.tk) && !kena[f.k]) return;
+    var byr = bayar[f.k] || 0, ket = [];
+    if (!f.dicek && byr - f.tot > 100) ket.push('Lebih bayar ' + rp(byr - f.tot));
+    if (!f.dicek && f.p === 'CASH' && byr > 0 && f.tot - byr > 100) ket.push('Cash kurang bayar ' + rp(f.tot - byr));
+    if (f.dobel) ket.push('Uang masuk tercatat dobel');
+    if (ket.length) catat(f.tk, f.no, f.cust, f.p === 'CASH' ? 'Faktur Cash' : 'Faktur Tempo', f.tot, byr, ket.join('; '));
+  });
+  anom.sort(function (a, b) { return a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : 0; });
+  function tabel(head, rows) {
+    return !rows.length ? '<div class="empty">Tidak ada.</div>' : '<div class="scroll"><table><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+  }
+  function td(v, c) { return '<td class="' + (c || '') + '">' + v + '</td>'; }
+  function tombol(id, label) { return '<button class="btn det-tab' + (S.det === id ? ' on' : '') + '" data-d="' + id + '">' + label + '</button>'; }
+  h += '<div class="det-bar">' + tombol('belum', 'Belum Ada UM (' + belum.length + ')') + tombol('anom', 'Data Anomali (' + anom.length + ')') + '</div>';
+  if (S.det === 'belum') h += '<div class="card"><h2>DAFTAR FAKTUR BELUM ADA UM (' + belum.length + ')</h2>' + tabel(['Tanggal', 'No. Faktur', 'Customer', 'Sales', 'Jenis', 'Nominal'],
+    belum.map(function (f) { return '<tr>' + td(dmy(f.tk), 'c') + td(pe(f.no), 'c') + td(pe(f.cust)) + td(pe(f.sales), 'c') + td(f.p === 'CASH' ? 'Cash' : 'Tempo', 'c') + td(rp(f.tot), 'r') + '</tr>'; })) + '</div>';
+  if (S.det === 'anom') h += '<div class="card"><h2>DATA ANOMALI (' + anom.length + ')</h2>' + tabel(['Tanggal', 'No. Faktur', 'Toko / Customer', 'Jenis', 'Total Faktur', 'Uang Masuk', 'Keterangan'],
+    anom.map(function (x) { return '<tr>' + td(dmy(x.tgl), 'c') + td(pe(x.no), 'c') + td(pe(x.nama)) + td(x.jenis, 'c') + td(x.tot === null ? '-' : rp(x.tot), 'r') + td(rp(x.byr), 'r') + td(pe(x.ket)) + '</tr>'; })) + '</div>';
+  $('out').innerHTML = h;
 }
+$('out').addEventListener('click', function (ev) {
+  var b = ev.target.closest('.det-tab');
+  if (!b) return;
+  S.det = S.det === b.dataset.d ? '' : b.dataset.d;
+  render();
+});
 document.querySelectorAll('.sub-tab').forEach(function (b) {
   b.addEventListener('click', function () {
     S.view = b.dataset.v;
