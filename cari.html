@@ -435,6 +435,7 @@
       .msel-pop { top: 26px; }
     }
       #bodyUM tr.tanpa-pj td { background: #fecaca !important; color: #7f1d1d !important; }
+    #bodyUM tr.beda-tgl td { background: #fdba74 !important; color: #111 !important; }
     #bodyUM tr.lebih-bayar td { background: #fecaca !important; color: #7f1d1d !important; }
     #bodyUM tr.lebih-bayar td[data-label="Minyak"], #bodyUM tr.lebih-bayar td[data-label="Rupa"] { background: #fde047 !important; color: #111 !important; font-weight: 700; }
   </style>
@@ -1264,12 +1265,16 @@
          Faktur dari bulan yang data penjualannya belum dimuat tidak ditandai. */
       const semuaPJ = new Set(pjRows.map(r => up(r['No. Faktur'])));
       const lebih = fakturLebihBayar(umRows);
+      const tglPJ = tanggalPJ();
       um.forEach(t => {
+        const bedaTgl = cekBedaTanggal(fk(t), t.dataset.tglf, tglPJ);
+        t.classList.toggle('beda-tgl', bedaTgl);
         const lebihBayar = lebih.has(fk(t));
         t.classList.toggle('lebih-bayar', lebihBayar);
         const tanpaPJ = cekTanpaPJ(fk(t), t.dataset.tglf, semuaPJ);
         t.classList.toggle('tanpa-pj', tanpaPJ);
         if (tanpaPJ) t.title = 'PERIKSA: faktur ini tidak ada di Data Penjualan (belum diinput, batal, atau salah ketik). Cek dulu sebelum nombok.';
+        if (bedaTgl) t.title = 'PERIKSA: Tgl Faktur di Uang Masuk beda dengan tanggal faktur ini di Penjualan.';
         if (lebihBayar) t.title = 'PERIKSA: total bayar faktur ini melebihi tagihan (nomor faktur dobel / salah input). Cek dulu sebelum nombok.';
       });
     }
@@ -1339,6 +1344,24 @@
       return new Set([...per].filter(([, x]) => x.tagihan > 0 && Math.round(x.bayar - x.tagihan) > 0).map(([k]) => k));
     }
 
+    /* tanggal lengkap -> YYYYMMDD; tanpa tahun / kosong -> '' */
+    const hariKey = t => monthKeyFromDate(t) ? sortKeyDate(t, '') : '';
+    function tanggalPJ() {
+      const m = new Map();
+      pjRows.forEach(r => {
+        const k = String(r['No. Faktur'] || '').trim().toUpperCase(), d = hariKey(r.Tanggal);
+        if (!k || !d) return;
+        if (!m.has(k)) m.set(k, new Set());
+        m.get(k).add(d);
+      });
+      return m;
+    }
+    /* faktur ada di Penjualan, tapi tidak pada Tgl Faktur yang tertulis di Uang Masuk */
+    function cekBedaTanggal(k, tglFaktur, tglPJ) {
+      const d = hariKey(tglFaktur), set = tglPJ.get(k);
+      return !!d && !!set && !set.has(d);
+    }
+
     let expPJ = [], expUM = [];   /* data yang sedang tampil, dipakai untuk unduh Excel */
     function doSearchCore() {
       expPJ = []; expUM = [];
@@ -1380,6 +1403,8 @@
       const semuaFkPJ = new Set(modeMerah ? pjRows.map(r => String(r['No. Faktur'] || '').trim().toUpperCase()) : []);
 
       const fkLebih = modeMerah ? fakturLebihBayar(umRows) : new Set();
+
+      const tglFkPJ = modeMerah ? tanggalPJ() : new Map();
 
       // --- Penjualan ---
       const pjAll = pjRows.filter(r => {
@@ -1494,7 +1519,7 @@
         if (salesSel.size && !salesSel.has(skey(r.sales))) return false;
         if (modeMerah) {
           const k = String(r.faktur || '').trim().toUpperCase();
-          return fkLebih.has(k) || cekTanpaPJ(k, r.tglFaktur, semuaFkPJ);
+          return fkLebih.has(k) || cekTanpaPJ(k, r.tglFaktur, semuaFkPJ) || cekBedaTanggal(k, r.tglFaktur, tglFkPJ);
         }
         if (!q) return true;
         if (nominal != null) {
