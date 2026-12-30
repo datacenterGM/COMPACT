@@ -1044,7 +1044,7 @@ function tempoPay(e, um, m1, m2, byPay) {
   if (sel.length) {
     const last = sel[sel.length - 1];
     e.um = { tgl: cekFmtIso(last.tgl), no: mvp ? mvp.mv : ((!p && mt) ? mt.u.fk0 : e.k), toko: (p && p.toko) || (mt && mt.u.toko) || '', alamat: ((p && p.pays.slice().reverse().map(x => x.alamat).find(Boolean)) || (mt && mt.u.alamat) || ''),
-      mny: sel.reduce((a, x) => a + x.mny, 0), rpa: sel.reduce((a, x) => a + x.rpa, 0), tot: sel.reduce((a, x) => a + x.bayar, 0), tag: ((p && p.pays) ? p.pays.reduce((a, x) => a + (x.tag || 0), 0) : 0) + (mt ? (mt.u.tag || 0) : 0) };
+      mny: sel.reduce((a, x) => a + x.mny, 0), rpa: sel.reduce((a, x) => a + x.rpa, 0), tot: sel.reduce((a, x) => a + x.bayar, 0), tag: Math.max(0, ...((p && p.pays) || []).map(x => x.tag || 0), mt ? (mt.u.tag || 0) : 0) };
   }
   const ketU = p && p.ket ? String(p.ket) : (mt && mt.u.ket ? String(mt.u.ket) : ''), ketLunas = /LUNAS/i.test(ketU) && !/BELUM/i.test(ketU);   // keterangan di laporan UM
   e.ketUM = ketU;
@@ -1114,13 +1114,16 @@ function buildFakturRows(pay, rows, byPay) {
       if (!amtEq && pp2 && pp2.bayar > 0) {
         const gab = u.bayar + pp2.bayar;
         if (Math.abs(gab - e.tot) < 1 || gab < e.tot) {
-          u = Object.assign({}, u, { bayar: gab, tag: (u.tag || 0) + (pp2.pays || []).reduce((a, x) => a + (x.tag || 0), 0), mny: u.mny + pp2.mny, rpa: u.rpa + pp2.rpa, ket: pp2.ket || u.ket });
+          u = Object.assign({}, u, { bayar: gab, tag: Math.max(u.tag || 0, ...(pp2.pays || []).map(x => x.tag || 0)), mny: u.mny + pp2.mny, rpa: u.rpa + pp2.rpa, ket: pp2.ket || u.ket });
           amtEq = Math.abs(gab - e.tot) < 1; viaPiut2 = true;
         }
       }
       e.um = { tgl: cekFmtIso(u.tgl), no: u.fk0, toko: u.toko, alamat: u.alamat || '', sales: u.sales || '', mny: u.mny, rpa: u.rpa, tot: u.bayar, tag: u.tag || 0 }; e.umIso = String(u.tgl || '').slice(0, 10);
       e.flag = !amtEq ? 'beda' : (!mt.sc.numExact ? 'nomor' : 'ok');
-      if (viaPiut2) e.viaPiut = true;
+      if (viaPiut2) {
+        e.viaPiut = true;
+        e.umRecs = [mt.u, ...pp2.pays].map(x => ({ tgl: cekFmtIso(x.tgl), no: x.mv || e.k, toko: x.toko || '', alamat: x.alamat || '', sales: x.sales || '', mny: x.mny, rpa: x.rpa, bayar: x.bayar, tag: x.tag || 0, mv: x.mv || '', ka: x.ka || '', kn: x.kn || '' }));
+      }
       e.inPer = inPeriodIso(String(u.tgl || '')) || (viaPiut2 && inPeriodIso(String(pp2.tgl || '')));
       if (e.flag === 'ok' || e.flag === 'nomor') {
         e.idn = cekIdent(e, [{ toko: u.toko, alamat: u.alamat, sales: u.sales }]);
@@ -1134,7 +1137,8 @@ function buildFakturRows(pay, rows, byPay) {
       const pp = piutOf(e, um);
       if (pp && pp.bayar > 0) {
         const px = pp.pays[0] || {};
-        const u = { tgl: pp.tgl, fk0: e.k, toko: pp.toko, alamat: px.alamat || '', sales: pp.sales || '', mny: pp.mny, rpa: pp.rpa, bayar: pp.bayar, tag: pp.pays.reduce((a, x) => a + (x.tag || 0), 0), ket: pp.ket || '' };
+        const u = { tgl: pp.tgl, fk0: e.k, toko: pp.toko, alamat: px.alamat || '', sales: pp.sales || '', mny: pp.mny, rpa: pp.rpa, bayar: pp.bayar, tag: Math.max(0, ...pp.pays.map(x => x.tag || 0)), ket: pp.ket || '' };
+        e.umRecs = pp.pays.map(x => ({ tgl: cekFmtIso(x.tgl), no: x.mv || e.k, toko: x.toko || '', alamat: x.alamat || '', sales: x.sales || '', mny: x.mny, rpa: x.rpa, bayar: x.bayar, tag: x.tag || 0, mv: x.mv || '', ka: x.ka || '', kn: x.kn || '' }));
         e.um = { tgl: cekFmtIso(u.tgl), no: u.fk0, toko: u.toko, alamat: u.alamat, sales: u.sales, mny: u.mny, rpa: u.rpa, tot: u.bayar, tag: u.tag }; e.umIso = String(u.tgl || '').slice(0, 10);
         e.flag = Math.abs(u.bayar - e.tot) < 1 ? 'ok' : 'beda';
         e.viaPiut = true;

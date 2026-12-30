@@ -2279,6 +2279,22 @@ function toggleMenu(e) {
       }
     }
 
+/* Total tagihan per faktur: baris di tanggal yang sama dijumlahkan (Minyak & Rupa terpisah);
+   antar tanggal (titip lalu pelunasan) diambil yang terbesar = tagihan awal */
+function tagihanUnik(rows) {
+  const g = new Map();
+  rows.forEach((x, i) => {
+    const f = String(x.faktur || '').trim().toUpperCase();
+    const k = f ? f + '|' + String(x.toko || '').trim().toUpperCase() : '#' + i;
+    const d = (x._monthKey || '') + '|' + (x.tgl || '');
+    const m = g.get(k) || g.set(k, new Map()).get(k);
+    m.set(d, (m.get(d) || 0) + (Number(x.tagihan) || 0));
+  });
+  let tag = 0;
+  g.forEach(m => { tag += Math.max(...m.values()); });
+  return { tag, n: g.size };
+}
+
     async function openRincian(monthKey, tgl, silent) {
       selectedDay = { monthKey, tgl };
       await ensureMonthLoaded(monthKey);
@@ -2336,6 +2352,7 @@ function toggleMenu(e) {
         t: a.t+(x.tagihan||0), mc:a.mc+(x.mCash||0), mt:a.mt+(x.mTf||0),
         rc:a.rc+(x.rCash||0), rt:a.rt+(x.rTf||0)
       }), {t:0,mc:0,mt:0,rc:0,rt:0});
+      sum.t = tagihanUnik(txns).tag;
       html += `<tr class="total-row">
         <td></td><td class="text-left" colspan="6">TOTAL RINCIAN</td>
         <td>${fmtCell(sum.t)}</td>
@@ -3829,8 +3846,8 @@ function toggleMenu(e) {
       </tr>`).join('');
 
       html += `<tr class="total-row">
-        <td></td><td class="text-left" colspan="7">TOTAL (${fmt(total)} faktur)</td>
-        <td>${fmtCell(sum.tag)}</td>
+        <td></td><td class="text-left" colspan="7">TOTAL (${fmt(tagihanUnik(rows).n)} faktur)</td>
+        <td>${fmtCell(tagihanUnik(rows).tag)}</td>
         <td>${fmtCell(sum.mc)}</td><td>${fmtCell(sum.mt)}</td>
         <td>${fmtCell(sum.rc)}</td><td>${fmtCell(sum.rt)}</td>
         <td></td>
@@ -4719,6 +4736,7 @@ function toggleMenu(e) {
         t: a.t + (x.tagihan || 0), mc: a.mc + (x.mCash || 0), mt: a.mt + (x.mTf || 0),
         rc: a.rc + (x.rCash || 0), rt: a.rt + (x.rTf || 0)
       }), { t: 0, mc: 0, mt: 0, rc: 0, rt: 0 });
+      sumR.t = tagihanUnik(rows).tag;
       rinciData.push(['', 'TOTAL', '', '', '', '', '', '', '', sumR.t, sumR.mc, sumR.mt, sumR.rc, sumR.rt, '']);
       const wsRinci = XLSX.utils.aoa_to_sheet(rinciData);
       XLSX.utils.book_append_sheet(wb, wsRinci, 'Rincian Faktur');
