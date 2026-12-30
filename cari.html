@@ -1262,8 +1262,7 @@
          Faktur dari bulan yang data penjualannya belum dimuat tidak ditandai. */
       const semuaPJ = new Set(pjRows.map(r => up(r['No. Faktur'])));
       um.forEach(t => {
-        const bln = monthKeyFromDate(t.dataset.tglf);
-        const tanpaPJ = pjRows.length > 0 && !!fk(t) && !semuaPJ.has(fk(t)) && (!bln || pjMonthsSet.has(bln));
+        const tanpaPJ = cekTanpaPJ(fk(t), t.dataset.tglf, semuaPJ);
         t.classList.toggle('tanpa-pj', tanpaPJ);
         if (tanpaPJ) t.title = 'PERIKSA: faktur ini tidak ada di Data Penjualan (belum diinput, batal, atau salah ketik). Cek dulu sebelum nombok.';
       });
@@ -1315,6 +1314,12 @@
     }
     const samaNominal = (v, n) => Math.round(Number(v) || 0) === n;
 
+    /* true bila faktur Uang Masuk tidak ada di Data Penjualan (bulan yang belum dimuat dilewati) */
+    function cekTanpaPJ(k, tglFaktur, semuaPJ) {
+      const bln = monthKeyFromDate(tglFaktur);
+      return pjRows.length > 0 && !!k && !semuaPJ.has(k) && (!bln || pjMonthsSet.has(bln));
+    }
+
     let expPJ = [], expUM = [];   /* data yang sedang tampil, dipakai untuk unduh Excel */
     function doSearchCore() {
       expPJ = []; expUM = [];
@@ -1351,8 +1356,13 @@
         return k ? subByFk.get(k) : r.Total;
       };
 
+      /* ketik "merah" = tampilkan semua faktur Uang Masuk (semua toko) yang tidak ada di Penjualan */
+      const modeMerah = q === 'merah';
+      const semuaFkPJ = new Set(modeMerah ? pjRows.map(r => String(r['No. Faktur'] || '').trim().toUpperCase()) : []);
+
       // --- Penjualan ---
       const pjAll = pjRows.filter(r => {
+        if (modeMerah) return false;
         if (monthPJs.length) {
           const mk = monthKeyFromDate(r.Tanggal);
           if (!monthPJs.includes(mk)) return false;
@@ -1461,6 +1471,7 @@
           if (!monthUMs.includes(mk)) return false;
         }
         if (salesSel.size && !salesSel.has(skey(r.sales))) return false;
+        if (modeMerah) return cekTanpaPJ(String(r.faktur || '').trim().toUpperCase(), r.tglFaktur, semuaFkPJ);
         if (!q) return true;
         if (nominal != null) {
           const minyak = (Number(r.mCash) || 0) + (Number(r.mTf) || 0), rupa = (Number(r.rCash) || 0) + (Number(r.rTf) || 0);
