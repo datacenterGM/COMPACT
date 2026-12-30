@@ -779,6 +779,9 @@ function cekUnits(um) {
     g.forEach(list => {
       const u = list.reduce((a, x) => ({ bayar: a.bayar + x.bayar, tag: a.tag + (x.tag || 0), mny: a.mny + x.mny, rpa: a.rpa + x.rpa, tgl: a.tgl || x.tgl, toko: a.toko || x.toko, alamat: a.alamat || x.alamat, sales: a.sales || x.sales, ket: x.ket || a.ket }),
         { bayar: 0, tag: 0, mny: 0, rpa: 0, tgl: '', toko: '', alamat: '', sales: '', ket: '' });
+      const perTgl = new Map(); list.forEach(x => perTgl.set(x.tgl, (perTgl.get(x.tgl) || 0) + (x.tag || 0)));
+      u.tag = Math.max(0, ...perTgl.values());   // titip lalu pelunasan: tagihan awal, tidak dijumlahkan
+      u.recs = list;
       u.fk0 = k; u.id = ++uid; u.nm = cekNorm(u.toko); u.cr = cekCore(u.toko); u.al = cekNorm(u.alamat); u.sv = cekNorm(u.sales); units.push(u);
     });
   });
@@ -1122,7 +1125,7 @@ function buildFakturRows(pay, rows, byPay) {
       e.flag = !amtEq ? 'beda' : (!mt.sc.numExact ? 'nomor' : 'ok');
       if (viaPiut2) {
         e.viaPiut = true;
-        e.umRecs = [mt.u, ...pp2.pays].map(x => ({ tgl: cekFmtIso(x.tgl), no: x.mv || e.k, toko: x.toko || '', alamat: x.alamat || '', sales: x.sales || '', mny: x.mny, rpa: x.rpa, bayar: x.bayar, tag: x.tag || 0, mv: x.mv || '', ka: x.ka || '', kn: x.kn || '' }));
+        e.umRecs = [...(mt.u.recs || [mt.u]), ...pp2.pays].map(x => ({ tgl: cekFmtIso(x.tgl), no: x.mv || e.k, toko: x.toko || '', alamat: x.alamat || '', sales: x.sales || '', mny: x.mny, rpa: x.rpa, bayar: x.bayar, tag: x.tag || 0, mv: x.mv || '', ka: x.ka || '', kn: x.kn || '' }));
       }
       e.inPer = inPeriodIso(String(u.tgl || '')) || (viaPiut2 && inPeriodIso(String(pp2.tgl || '')));
       if (e.flag === 'ok' || e.flag === 'nomor') {
@@ -1130,6 +1133,7 @@ function buildFakturRows(pay, rows, byPay) {
         if (e.idn.any) { e.flagBase = e.flag; e.flag = 'ident'; }
       }
       cashStatusKet(e, u);
+      if (!viaPiut2 && mt.u.recs && mt.u.recs.length > 1) e.umRecs = mt.u.recs.map(x => ({ tgl: cekFmtIso(x.tgl), no: mt.u.fk0, toko: x.toko || '', alamat: x.alamat || '', sales: x.sales || '', mny: x.mny, rpa: x.rpa, bayar: x.bayar, tag: x.tag || 0, mv: '' }));
       if (viaPiut2) e.ket += ' — titip (Dropping) + pelunasan lewat Piutang UM';
     } else {
       /* Faktur Cash yang uang masuknya dicatat di bagian PIUTANG UM (dibayar belakangan, bukan setoran Cash Dropping):
