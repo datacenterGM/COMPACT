@@ -435,6 +435,8 @@
       .msel-pop { top: 26px; }
     }
       #bodyUM tr.tanpa-pj td { background: #fecaca !important; color: #7f1d1d !important; }
+    #bodyUM tr.lebih-bayar td { background: #fecaca !important; color: #7f1d1d !important; }
+    #bodyUM tr.lebih-bayar td[data-label="Minyak"], #bodyUM tr.lebih-bayar td[data-label="Rupa"] { background: #fde047 !important; color: #111 !important; font-weight: 700; }
   </style>
   <script>
     (function () {
@@ -1261,10 +1263,14 @@
       /* MERAH: faktur ada di Uang Masuk tapi tidak ada di SEMUA data Penjualan (tidak terpengaruh filter).
          Faktur dari bulan yang data penjualannya belum dimuat tidak ditandai. */
       const semuaPJ = new Set(pjRows.map(r => up(r['No. Faktur'])));
+      const lebih = fakturLebihBayar(umRows);
       um.forEach(t => {
+        const lebihBayar = lebih.has(fk(t));
+        t.classList.toggle('lebih-bayar', lebihBayar);
         const tanpaPJ = cekTanpaPJ(fk(t), t.dataset.tglf, semuaPJ);
         t.classList.toggle('tanpa-pj', tanpaPJ);
         if (tanpaPJ) t.title = 'PERIKSA: faktur ini tidak ada di Data Penjualan (belum diinput, batal, atau salah ketik). Cek dulu sebelum nombok.';
+        if (lebihBayar) t.title = 'PERIKSA: total bayar faktur ini melebihi tagihan (nomor faktur dobel / salah input). Cek dulu sebelum nombok.';
       });
     }
     let pjNameByFk = new Map();
@@ -1320,6 +1326,19 @@
       return pjRows.length > 0 && !!k && !semuaPJ.has(k) && (!bln || pjMonthsSet.has(bln));
     }
 
+    /* nomor faktur yang total bayarnya (semua baris UM) melebihi tagihan */
+    function fakturLebihBayar(list) {
+      const per = new Map();
+      list.forEach(r => {
+        const k = String(r.faktur || '').trim().toUpperCase(); if (!k) return;
+        const x = per.get(k) || { tagihan: 0, bayar: 0 };
+        x.tagihan = Math.max(x.tagihan, Number(r.tagihan) || 0);
+        x.bayar += (Number(r.mCash) || 0) + (Number(r.mTf) || 0) + (Number(r.rCash) || 0) + (Number(r.rTf) || 0);
+        per.set(k, x);
+      });
+      return new Set([...per].filter(([, x]) => x.tagihan > 0 && Math.round(x.bayar - x.tagihan) > 0).map(([k]) => k));
+    }
+
     let expPJ = [], expUM = [];   /* data yang sedang tampil, dipakai untuk unduh Excel */
     function doSearchCore() {
       expPJ = []; expUM = [];
@@ -1359,6 +1378,8 @@
       /* ketik "merah" = tampilkan semua faktur Uang Masuk (semua toko) yang tidak ada di Penjualan */
       const modeMerah = q === 'merah';
       const semuaFkPJ = new Set(modeMerah ? pjRows.map(r => String(r['No. Faktur'] || '').trim().toUpperCase()) : []);
+
+      const fkLebih = modeMerah ? fakturLebihBayar(umRows) : new Set();
 
       // --- Penjualan ---
       const pjAll = pjRows.filter(r => {
@@ -1471,7 +1492,10 @@
           if (!monthUMs.includes(mk)) return false;
         }
         if (salesSel.size && !salesSel.has(skey(r.sales))) return false;
-        if (modeMerah) return cekTanpaPJ(String(r.faktur || '').trim().toUpperCase(), r.tglFaktur, semuaFkPJ);
+        if (modeMerah) {
+          const k = String(r.faktur || '').trim().toUpperCase();
+          return fkLebih.has(k) || cekTanpaPJ(k, r.tglFaktur, semuaFkPJ);
+        }
         if (!q) return true;
         if (nominal != null) {
           const minyak = (Number(r.mCash) || 0) + (Number(r.mTf) || 0), rupa = (Number(r.rCash) || 0) + (Number(r.rTf) || 0);
