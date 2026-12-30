@@ -434,6 +434,7 @@
       .msel-btn { line-height: 20px; }
       .msel-pop { top: 26px; }
     }
+      #bodyUM tr.tanpa-pj td { background: #fecaca !important; color: #7f1d1d !important; }
   </style>
   <script>
     (function () {
@@ -451,7 +452,7 @@
     <div class="search-bar">
       <div class="field grow">
         <label for="qToko">Cari toko / customer</label>
-        <input type="search" id="qToko" placeholder="Ketik nama toko atau customer..." autocomplete="off">
+        <input type="search" id="qToko" placeholder="Nama toko / no. faktur / nominal..." autocomplete="off">
       </div>
       <button type="button" class="btn-search" id="btnCari" onclick="doSearch()">Cari</button>
       <div class="field">
@@ -484,7 +485,7 @@
         </svg>
       </div>
       <p class="hint-text">
-        Ketik nama <strong>toko / customer</strong> lalu tekan <strong>Cari</strong> (atau Enter).<br>
+        Ketik nama <strong>toko / customer</strong> atau <strong>nominal</strong> (mis. 555500) lalu tekan <strong>Cari</strong> (atau Enter).<br>
         Hasil dari <strong>Data Penjualan</strong> dan <strong>Data Uang Masuk</strong> akan muncul berdampingan.
       </p>
     </div>
@@ -1257,6 +1258,15 @@
         if (bad) t.title = 'Nama toko di UM (' + t.dataset.toko + ') beda dengan di Penjualan (' + pjName + ') — cek salah ketik di UM';
         else t.removeAttribute('title');
       });
+      /* MERAH: faktur ada di Uang Masuk tapi tidak ada di SEMUA data Penjualan (tidak terpengaruh filter).
+         Faktur dari bulan yang data penjualannya belum dimuat tidak ditandai. */
+      const semuaPJ = new Set(pjRows.map(r => up(r['No. Faktur'])));
+      um.forEach(t => {
+        const bln = monthKeyFromDate(t.dataset.tglf);
+        const tanpaPJ = pjRows.length > 0 && !!fk(t) && !semuaPJ.has(fk(t)) && (!bln || pjMonthsSet.has(bln));
+        t.classList.toggle('tanpa-pj', tanpaPJ);
+        if (tanpaPJ) t.title = 'PERIKSA: faktur ini tidak ada di Data Penjualan (belum diinput, batal, atau salah ketik). Cek dulu sebelum nombok.';
+      });
     }
     let pjNameByFk = new Map();
     /* bandingkan nama toko: abaikan huruf besar/kecil, spasi, tanda baca; boleh salah satu memuat yang lain */
@@ -1297,6 +1307,14 @@
       }
     });
 
+    /* "555500", "555.500", "Rp 555.500" -> 555500; selain itu (nama, sebagian kecil angka) -> null */
+    function parseNominal(q) {
+      const s = String(q || '').replace(/^rp\.?\s*/i, '').replace(/(,00|,-)$/, '');
+      if (!/^([1-9]\d{3,8}|[1-9]\d{0,2}([.,]\d{3})+)$/.test(s)) return null;
+      return Number(s.replace(/[.,]/g, ''));
+    }
+    const samaNominal = (v, n) => Math.round(Number(v) || 0) === n;
+
     let expPJ = [], expUM = [];   /* data yang sedang tampil, dipakai untuk unduh Excel */
     function doSearchCore() {
       expPJ = []; expUM = [];
@@ -1320,6 +1338,19 @@
       const yearHintPJ = (monthPJ || monthUM) ? (monthPJ || monthUM).slice(0, 4) : '';
       const yearHintUM = (monthUM || monthPJ) ? (monthUM || monthPJ).slice(0, 4) : '';
 
+      const nominal = parseNominal(q);
+      /* total per faktur seperti yang tampil di tabel (ikut filter kategori) */
+      const subByFk = new Map();
+      if (nominal != null && catSel.size) pjRows.forEach(r => {
+        const k = String(r['No. Faktur'] || '').trim().toUpperCase();
+        if (k && catSel.has(r._cat)) subByFk.set(k, (subByFk.get(k) || 0) + (Number(r.Total) || 0));
+      });
+      const totalPJ = r => {
+        if (!catSel.size) return r._totalFaktur;
+        const k = String(r['No. Faktur'] || '').trim().toUpperCase();
+        return k ? subByFk.get(k) : r.Total;
+      };
+
       // --- Penjualan ---
       const pjAll = pjRows.filter(r => {
         if (monthPJs.length) {
@@ -1329,6 +1360,7 @@
         if (catSel.size && !catSel.has(r._cat)) return false;
         if (salesSel.size && !salesSel.has(skey(r.Sales))) return false;
         if (!q) return true;
+        if (nominal != null && samaNominal(totalPJ(r), nominal)) return true;
         const blob = norm([r.Customer, r.Alamat, r['No. Faktur'], r.Sales, r.Produk].join(' '));
         return blob.includes(q);
       });
@@ -1430,6 +1462,10 @@
         }
         if (salesSel.size && !salesSel.has(skey(r.sales))) return false;
         if (!q) return true;
+        if (nominal != null) {
+          const minyak = (Number(r.mCash) || 0) + (Number(r.mTf) || 0), rupa = (Number(r.rCash) || 0) + (Number(r.rTf) || 0);
+          if ([r.tagihan, minyak, rupa, r.mCash, r.mTf, r.rCash, r.rTf].some(v => samaNominal(v, nominal))) return true;
+        }
         const blob = norm([r.toko, r.alamat, r.faktur, r.sales, r.ket, r.section, r.tglFaktur].join(' '));
         if (blob.includes(q)) return true;
         const fk = String(r.faktur || '').trim().toUpperCase();
@@ -1463,7 +1499,7 @@
           src += r.rCash || 0; srt += r.rTf || 0;
           if (i >= limUM) return '';
           const sec = r.section === 'PIUTANG' ? 'Piutang' : (r.section === 'DROPPING' ? 'Dropping' : (r.section || '—'));
-          return `<tr${(r.mCash != null || r.mTf != null || r.rCash != null || r.rTf != null) && !((Number(r.mCash) || 0) + (Number(r.mTf) || 0)) && !((Number(r.rCash) || 0) + (Number(r.rTf) || 0)) ? ' class="nol-bayar"' : ''} data-fk="${esc(String(r.faktur || '').trim().toUpperCase())}" data-toko="${esc(r.toko || '')}" data-sec="${esc(r.section || '')}" data-tgl="${esc(r.tgl || '')}" data-mk="${esc(r.mk || monthKeyFromDate(r.tgl) || '')}" data-tag="${Number(r.tagihan) || 0}" title="Klik untuk buka di UM → Rincian Harian">
+          return `<tr${(r.mCash != null || r.mTf != null || r.rCash != null || r.rTf != null) && !((Number(r.mCash) || 0) + (Number(r.mTf) || 0)) && !((Number(r.rCash) || 0) + (Number(r.rTf) || 0)) ? ' class="nol-bayar"' : ''} data-fk="${esc(String(r.faktur || '').trim().toUpperCase())}" data-toko="${esc(r.toko || '')}" data-sec="${esc(r.section || '')}" data-tgl="${esc(r.tgl || '')}" data-mk="${esc(r.mk || monthKeyFromDate(r.tgl) || '')}" data-tag="${Number(r.tagihan) || 0}" data-tglf="${esc(r.tglFaktur || '')}" title="Klik untuk buka di UM → Rincian Harian">
             <td class="center" data-label="Tgl">${esc(r.tgl)}</td>
             <td class="center" data-label="Tgl Faktur">${esc(r.tglFaktur) || '—'}</td>
             <td class="center" data-label="No. Faktur">${esc(r.faktur) || '—'}</td>
