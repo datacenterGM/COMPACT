@@ -42,6 +42,8 @@ tr.sub td:first-child{padding-left:26px}
 .tri{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}
 #ringkas{align-self:flex-end;font-size:13px;padding:7px 0}
 .gap{border-left:3px solid #64748b!important}
+tr.pilih{cursor:pointer}
+tr.pilih:hover td,tr.pilih.on td{background:#bfdbfe;color:#0f172a}
 </style>
 <script>
 (function(){var t='dark';try{t=localStorage.getItem('um_theme')||localStorage.getItem('theme')||'light';}catch(e){}
@@ -246,8 +248,10 @@ function renderPJ() {
     noP.forEach(function (r) { tanpa.push({ tgl: r.tgl, no: '-', cust: r.toko, um: r.bayar, ket: 'Baris UM tanpa nomor faktur' }); });
     var jenis = ['Sebagian dibayar di bulan lain', 'Belum lunas (masih ada sisa)', 'Lebih bayar', 'Pembulatan / potongan (dianggap lunas)', 'Uang masuk tanpa faktur'];
     var jml = [0, 0, 0, 0, 0], nil = [0, 0, 0, 0, 0], rows = [];
-    function pos(i, v) { if (Math.abs(v) < 0.5) return ''; jml[i]++; nil[i] += v; return jenis[i] + ' ' + rp(Math.abs(v)); }
+    function pos(i, v) { if (Math.abs(v) < 0.5) return ''; jml[i]++; nil[i] += v; idx.push(i); return jenis[i] + ' ' + rp(Math.abs(v)); }
+    var idx = [];
     Object.keys(bln).forEach(function (k) {
+      idx = [];
       var f = fmap[k], sel = f.tot - bln[k];
       if (Math.abs(sel) < 0.5) return;
       var sisa = f.tot - (bayar[k] || 0), ket = [pos(0, (bayar[k] || 0) - bln[k])];
@@ -255,15 +259,18 @@ function renderPJ() {
       ket.push(pos(1, belumLunas));
       var lain = sisa - belumLunas;
       ket.push(lain < -100 ? pos(2, lain) : pos(3, lain));
-      rows.push({ tgl: f.tk, no: f.no, cust: f.cust, fak: f.tot, um: bln[k], sel: sel, ket: ket.filter(Boolean).join('; ') });
+      rows.push({ tgl: f.tk, no: f.no, cust: f.cust, fak: f.tot, um: bln[k], sel: sel, ket: ket.filter(Boolean).join('; '), idx: idx });
     });
-    tanpa.forEach(function (x) { rows.push({ tgl: x.tgl, no: x.no, cust: x.cust, fak: 0, um: x.um, sel: -x.um, ket: pos(4, -x.um) + ' — ' + x.ket }); });
+    tanpa.forEach(function (x) { idx = []; rows.push({ tgl: x.tgl, no: x.no, cust: x.cust, fak: 0, um: x.um, sel: -x.um, ket: pos(4, -x.um) + ' — ' + x.ket, idx: idx }); });
     rows.sort(function (a, b) { return Math.abs(b.sel) - Math.abs(a.sel); });
     var total = nil.reduce(function (a, b) { return a + b; }, 0);
     h += '<div class="card"><h2>PENYEBAB SELISIH (Nominal Faktur − Nominal UM)</h2>' + tabel(['Penyebab', 'Jumlah Faktur', 'Selisih'],
-      jenis.map(function (n, i) { return '<tr>' + td(n) + td(rp(jml[i]), 'r') + td(rp(nil[i]), 'r') + '</tr>'; })
-        .concat('<tr class="tot">' + td('TOTAL SELISIH') + td('') + td(rp(total), 'r') + '</tr>')) + '</div>';
-    h += '<div class="card"><h2>RINCIAN SELISIH (' + rows.length + ' baris)</h2>' + tabel(['Tanggal', 'No. Faktur', 'Customer', 'Nominal Faktur', 'Nominal UM', 'Selisih', 'Penyebab'],
+      jenis.map(function (n, i) { return '<tr class="pilih' + (S.sebab === i ? ' on' : '') + '" data-s="' + i + '">' + td(n) + td(rp(jml[i]), 'r') + td(rp(nil[i]), 'r') + '</tr>'; })
+        .concat('<tr class="tot pilih" data-s="-1">' + td('TOTAL SELISIH') + td('') + td(rp(total), 'r') + '</tr>')) + '</div>';
+    var pilih = S.sebab >= 0;
+    if (pilih) rows = rows.filter(function (x) { return x.idx.indexOf(S.sebab) >= 0; });
+    h += '<p class="nt">Klik baris penyebab untuk menyaring rincian; klik lagi (atau klik TOTAL SELISIH) untuk menampilkan semua.</p>';
+    h += '<div class="card"><h2>RINCIAN SELISIH' + (pilih ? ' — ' + jenis[S.sebab].toUpperCase() : '') + ' (' + rows.length + ' baris)</h2>' + tabel(['Tanggal', 'No. Faktur', 'Customer', 'Nominal Faktur', 'Nominal UM', 'Selisih', 'Penyebab'],
       rows.map(function (x) { return '<tr>' + td(dmy(x.tgl), 'c') + td(pe(x.no), 'c') + td(pe(x.cust)) + td(rp(x.fak), 'r') + td(rp(x.um), 'r') + td(rp(x.sel), 'r') + td(pe(x.ket)) + '</tr>'; })) + '</div>';
   }
   var ada = function (p) { return fk(jual, p)[0] - fk(belum, p)[0]; };
@@ -271,6 +278,8 @@ function renderPJ() {
   $('out').innerHTML = h;
 }
 $('out').addEventListener('click', function (ev) {
+  var r = ev.target.closest('tr.pilih');
+  if (r) { var i = Number(r.dataset.s); S.sebab = S.sebab === i ? -1 : i; render(); return; }
   var b = ev.target.closest('.det-tab');
   if (!b) return;
   S.det = S.det === b.dataset.d ? '' : b.dataset.d;
