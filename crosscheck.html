@@ -41,6 +41,7 @@ tr.sub td:first-child{padding-left:26px}
 .det-tab.on,.sub-tab.on{background:#2563eb;border-color:#2563eb;color:#fff}
 .tri{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;align-items:start}
 #ringkas{align-self:flex-end;font-size:13px;padding:7px 0}
+.gap{border-left:3px solid #64748b!important}
 </style>
 <script>
 (function(){var t='dark';try{t=localStorage.getItem('um_theme')||localStorage.getItem('theme')||'light';}catch(e){}
@@ -99,12 +100,15 @@ async function loadAll() {
   if (!hubFresh) await w.reloadAll();
   hubFresh = false;
   S.snap = JSON.parse(JSON.stringify(w.getCrosscheckSnapshot()));
+  /* alamat menurut laporan UM, urutannya sama dengan ent */
+  var alm = JSON.parse(w.eval('JSON.stringify(!cekUM || !cekCache ? [] : Array.from(cekUM.piut.values()).flatMap(function (e) { return e.pays.map(function (x) { return x.alamat || e.alamat || ""; }); }).concat(cekCache.units.map(function (u) { return u.alamat || ""; })))'));
+  S.snap.ent.forEach(function (e, i) { e.alamat = alm[i] || ''; });
   /* sisa piutang per faktur, aturan yang sama dengan tab Piutang */
   S.snap.piu = JSON.parse(w.eval('JSON.stringify(getPiutangSnapshot().rows.filter(function (e) { return e.sisa > 1; }).map(function (e) { return { k: e.k, sisa: e.sisa, paid: e.paid }; }))'));
   /* faktur penjualan (data tab PJ yang sudah diolah PJvsUM: batal tidak dihitung) */
   S.snap.fak = JSON.parse(w.eval(`JSON.stringify(['CASH','TEMPO'].flatMap(function (p) {
     return buildFakturRows(p, allData.filter(p === 'CASH' ? isCash : isTempo), false).map(function (e) {
-      return { p: p, k: e.k, tk: e.tk, no: e.no, cust: e.cust, sales: e.sales, tot: e.tot, dicek: e.flag === 'dicek', dobel: !!e.dobel, ada: !!(e.um || (e.pays && e.pays.length) || e.flag === 'dicek') };
+      return { p: p, k: e.k, tk: e.tk, no: e.no, cust: e.cust, alamat: e.alamat, sales: e.sales, tot: e.tot, dicek: e.flag === 'dicek', dobel: !!e.dobel, ada: !!(e.um || (e.pays && e.pays.length) || e.flag === 'dicek') };
     });
   }))`));
 }
@@ -194,13 +198,43 @@ function renderPJ() {
   }
   function td(v, c) { return '<td class="' + (c || '') + '">' + v + '</td>'; }
   function tombol(id, label) { return '<button class="btn det-tab' + (S.det === id ? ' on' : '') + '" data-d="' + id + '">' + label + '</button>'; }
-  h += '<div class="det-bar">' + tombol('belum', 'Belum Ada UM (' + belum.length + ')') + tombol('seb', 'Dibayar Sebagian (' + sebagian.length + ')') + tombol('anom', 'Data Anomali (' + anom.length + ')') + '</div>';
+  h += '<div class="det-bar">' + tombol('belum', 'Belum Ada UM (' + belum.length + ')') + tombol('seb', 'Dibayar Sebagian (' + sebagian.length + ')') + tombol('anom', 'Data Anomali (' + anom.length + ')') + tombol('cek', 'Data Penjualan cek Uang Masuk') + '</div>';
   if (S.det === 'belum') h += '<div class="card"><h2>DAFTAR FAKTUR BELUM ADA UM (' + belum.length + ')</h2>' + tabel(['Tanggal', 'No. Faktur', 'Customer', 'Sales', 'Jenis', 'Nominal'],
     belum.map(function (f) { return '<tr>' + td(dmy(f.tk), 'c') + td(pe(f.no), 'c') + td(pe(f.cust)) + td(pe(f.sales), 'c') + td(f.p === 'CASH' ? 'Cash' : 'Tempo', 'c') + td(rp(f.tot), 'r') + '</tr>'; })) + '</div>';
   if (S.det === 'seb') h += '<div class="card"><h2>TEMPO DIBAYAR SEBAGIAN (' + sebagian.length + ')</h2>' + tabel(['Tanggal', 'No. Faktur', 'Customer', 'Sales', 'Total Faktur', 'Sudah Dibayar', 'Sisa'],
     sebagian.map(function (f) { var r = piu[f.k]; return '<tr>' + td(dmy(f.tk), 'c') + td(pe(f.no), 'c') + td(pe(f.cust)) + td(pe(f.sales), 'c') + td(rp(f.tot), 'r') + td(rp(r.paid), 'r') + td(rp(r.sisa), 'r') + '</tr>'; })) + '</div>';
   if (S.det === 'anom') h += '<div class="card"><h2>DATA ANOMALI (' + anom.length + ')</h2>' + tabel(['Tanggal', 'No. Faktur', 'Toko / Customer', 'Jenis', 'Total Faktur', 'Uang Masuk', 'Keterangan'],
     anom.map(function (x) { return '<tr>' + td(dmy(x.tgl), 'c') + td(pe(x.no), 'c') + td(pe(x.nama)) + td(x.jenis, 'c') + td(x.tot === null ? '-' : rp(x.tot), 'r') + td(rp(x.byr), 'r') + td(pe(x.ket)) + '</tr>'; })) + '</div>';
+  if (S.det === 'cek') {
+    var fm = {}; sn.fak.forEach(function (f) { fm[f.k] = f; });
+    var umList = sn.ent.filter(function (e) { return inM(e.tgl); }).concat(noP.map(function (r) { return { tgl: r.tgl, bayar: r.bayar, toko: r.toko, alamat: '', st: 'none', why: 'Baris UM tanpa nomor faktur', no: '' }; }));
+    umList.sort(function (a, b) { return a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : String(a.fk || a.no).localeCompare(String(b.fk || b.no)); });
+    var sudah = {}, totF = 0, totU = 0;
+    var baris = umList.map(function (e) {
+      var f = e.st !== 'none' && fm[e.fk], ket;
+      totU += e.bayar;
+      if (!f) ket = (e.why || 'Tidak ada faktur pasangan') + (e.no ? ' (No. di UM: ' + e.no + ')' : '');
+      else {
+        var sel = (bayar[f.k] || 0) - f.tot;
+        if (piu[f.k]) ket = 'Dibayar sebagian, sisa ' + rp(piu[f.k].sisa);
+        else if (!f.dicek && sel > 100) ket = 'Lebih bayar ' + rp(sel);
+        else if (!f.dicek && f.p === 'CASH' && -sel > 100) ket = 'Kurang bayar ' + rp(-sel);
+        else ket = 'Lunas';
+        if (f.tk.slice(0, 7) < mon) ket += ' · faktur bulan sebelumnya';
+      }
+      /* nominal faktur hanya ditulis sekali, walau dibayar beberapa kali */
+      var pertama = f && !sudah[f.k];
+      if (pertama) { sudah[f.k] = 1; totF += f.tot; }
+      return '<tr>' + (f ? td(dmy(f.tk), 'c') + td(pe(f.no), 'c') + td(pe(f.cust)) + td(pe(f.alamat)) + td(pertama ? rp(f.tot) : '', 'r') : td('-', 'c') + td('') + td('') + td('') + td('')) +
+        td(f ? dmy(f.tk) : '-', 'c gap') + td(dmy(e.tgl), 'c') + td(pe(e.toko)) + td(pe(e.alamat)) + td(rp(e.bayar), 'r') + td(pe(ket), 'gap') + '</tr>';
+    });
+    var th = function (a) { return a.map(function (x) { return '<th>' + x + '</th>'; }).join(''); };
+    h += '<div class="card"><h2>DATA PENJUALAN CEK UANG MASUK</h2>' + (!baris.length ? '<div class="empty">Tidak ada.</div>' :
+      '<div class="scroll"><table><thead><tr class="tot"><td colspan="5">Total ' + rp(totF) + '</td><td colspan="5" class="gap">Total ' + rp(totU) + '</td><td class="gap"></td></tr>' +
+      '<tr><th colspan="5">DATA PENJUALAN</th><th colspan="5" class="gap">DATA UANG MASUK</th><th rowspan="2" class="gap">KET</th></tr><tr>' +
+      th(['Tgl Faktur', 'No. Faktur', 'Customer', 'Alamat', 'Nominal Faktur']) + '<th class="gap">Tgl Faktur</th>' + th(['Tgl UM', 'Customer', 'Alamat', 'Nominal UM']) +
+      '</tr></thead><tbody>' + baris.join('') + '</tbody></table></div>') + '</div>';
+  }
   var ada = function (p) { return fk(jual, p)[0] - fk(belum, p)[0]; };
   $('ringkas').innerHTML = '<b>' + rp(jual.length) + '</b> faktur penjualan − (<b>' + rp(ada('CASH')) + '</b> Cash + <b>' + rp(ada('TEMPO')) + '</b> Tempo sudah ada UM) = <b>' + rp(belum.length) + '</b> belum ada UM. Belum lunas: <b>' + rp(belum.length) + '</b> + <b>' + rp(sebagian.length) + '</b> dibayar sebagian = <b>' + rp(belum.length + sebagian.length) + '</b> faktur';
   $('out').innerHTML = h;
