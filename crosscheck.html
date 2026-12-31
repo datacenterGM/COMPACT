@@ -60,6 +60,8 @@ document.documentElement.setAttribute('data-theme',t==='dark'?'dark':'light');})
 <div class="bar">
   <button class="btn sub-tab on" data-v="rek">Rekonsiliasi</button>
   <button class="btn sub-tab" data-v="pj">Penjualan vs Uang Masuk</button>
+  <button class="btn sub-tab" data-v="pj" data-d="cek">Data Penjualan cek Uang Masuk</button>
+  <button class="btn sub-tab" data-v="pj" data-d="selisih">Selisih Data Penjualan cek Uang Masuk</button>
 </div>
 <div class="bar">
   <label class="f">BULAN<select id="mon"></select></label>
@@ -200,7 +202,7 @@ function renderPJ() {
   }
   function td(v, c) { return '<td class="' + (c || '') + '">' + v + '</td>'; }
   function tombol(id, label) { return '<button class="btn det-tab' + (S.det === id ? ' on' : '') + '" data-d="' + id + '">' + label + '</button>'; }
-  h += '<div class="det-bar">' + tombol('belum', 'Belum Ada UM (' + belum.length + ')') + tombol('seb', 'Dibayar Sebagian (' + sebagian.length + ')') + tombol('anom', 'Data Anomali (' + anom.length + ')') + tombol('cek', 'Data Penjualan cek Uang Masuk') + tombol('selisih', 'Selisih Data Penjualan cek Uang Masuk') + '</div>';
+  h += '<div class="det-bar">' + tombol('belum', 'Belum Ada UM (' + belum.length + ')') + tombol('seb', 'Dibayar Sebagian (' + sebagian.length + ')') + tombol('anom', 'Data Anomali (' + anom.length + ')') + '</div>';
   if (S.det === 'belum') h += '<div class="card"><h2>DAFTAR FAKTUR BELUM ADA UM (' + belum.length + ')</h2>' + tabel(['Tanggal', 'No. Faktur', 'Customer', 'Sales', 'Jenis', 'Nominal'],
     belum.map(function (f) { return '<tr>' + td(dmy(f.tk), 'c') + td(pe(f.no), 'c') + td(pe(f.cust)) + td(pe(f.sales), 'c') + td(f.p === 'CASH' ? 'Cash' : 'Tempo', 'c') + td(rp(f.tot), 'r') + '</tr>'; })) + '</div>';
   if (S.det === 'seb') h += '<div class="card"><h2>TEMPO DIBAYAR SEBAGIAN (' + sebagian.length + ')</h2>' + tabel(['Tanggal', 'No. Faktur', 'Customer', 'Sales', 'Total Faktur', 'Sudah Dibayar', 'Sisa'],
@@ -288,13 +290,24 @@ $('out').addEventListener('click', function (ev) {
 document.querySelectorAll('.sub-tab').forEach(function (b) {
   b.addEventListener('click', function () {
     S.view = b.dataset.v;
-    document.querySelectorAll('.sub-tab').forEach(function (x) { x.classList.toggle('on', x === b); });
+    if (b.dataset.d) S.det = b.dataset.d;
+    else if (S.det === 'cek' || S.det === 'selisih') S.det = '';
+    tandaiTab();
     $('btnXls').style.display = S.view === 'pj' ? 'none' : '';
     if (S.snap) render();
   });
 });
 
+/* tandai satu subtab aktif di baris atas */
+function tandaiTab() {
+  var atas = S.det === 'cek' || S.det === 'selisih';
+  document.querySelectorAll('.sub-tab').forEach(function (x) {
+    x.classList.toggle('on', x.dataset.v === S.view && (x.dataset.d ? x.dataset.d === S.det : !(S.view === 'pj' && atas)));
+  });
+}
+
 function render() {
+  tandaiTab();
   var sn = S.snap, o = $('out');
   $('ringkas').innerHTML = '';
   if (S.view === 'pj') { calc(S.mon); renderPJ(); return; }
