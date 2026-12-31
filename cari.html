@@ -233,6 +233,9 @@
     .btn-cek { border-color: #dc2626; color: #dc2626; font-weight: 700; }
     .btn-cek:hover { border-color: #dc2626; color: #dc2626; }
     .btn-cek.on, .btn-cek.on:hover { background: #dc2626; color: #fff; }
+    .search-bar.cek .field, .search-bar.cek .btn-search, .search-bar.cek .btn-reset:not(.btn-cek):not(#btnXls) { display: none; }
+    .panels.cek .panel.pj { display: none; }
+    .panels.cek { grid-template-columns: 1fr !important; }
     #bodyPJ tr[data-fk] { cursor: pointer; }
     table.grid tr.pick td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
     @media (max-width: 700px) { table.grid tr.pick { outline: 2px solid var(--accent); } table.grid tr.pick td { box-shadow: none; } }
@@ -1049,17 +1052,23 @@
     const renderUMMonths = keys => umMulti.render(keys);
     const catMulti = makeMonthMulti('qCat', x => x, 'Semua Kategori', false), salesMulti = makeMonthMulti('qSales', x => x, 'Semua Sales', false);
     const catSel = catMulti.sel, salesSel = salesMulti.sel;
-    /* tombol "Perlu Diperiksa": pengganti mengetik "merah" di kotak cari */
-    let cekMode = false;
+    /* tombol "Perlu Diperiksa": tampilan temuan sendiri, lepas dari pencarian global */
+    let cekMode = false, bulanSebelumCek = [];
     function setCek(on) {
+      if (on === cekMode) return;
       cekMode = on;
-      const b = document.getElementById('btnCek');
-      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+      /* temuan mulai dari semua bulan; pilihan bulan semula dikembalikan saat keluar */
+      if (on) bulanSebelumCek = [...umMonthSel];
+      umMonthSel.clear();
+      if (!on) bulanSebelumCek.forEach(m => umMonthSel.add(m));
+      renderUMMonths([...umMonthsSet].sort().reverse());
+      const btn = document.getElementById('btnCek');
+      btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on));
+      btn.textContent = on ? '← Kembali ke Pencarian' : '⚠ Perlu Diperiksa';
+      document.querySelector('.search-bar').classList.toggle('cek', on);
+      document.getElementById('panels').classList.toggle('cek', on);
     }
-    function toggleCek() {
-      document.getElementById('qToko').value = '';
-      setCek(!cekMode); doSearch();
-    }
+    function toggleCek() { setCek(!cekMode); doSearch(); }
     function resetFilters() { setCek(false); document.getElementById('qPay').value = ''; catSel.clear(); salesSel.clear(); updateStatus(); doSearch(); }
 
     /* tabel dibuat memanjang sampai dasar layar */
@@ -1105,7 +1114,7 @@
       try {
         await loadExcelJS();
         const wb = new ExcelJS.Workbook();
-        const q = document.getElementById('qToko').value.trim();
+        const q = cekMode ? 'PERLU DIPERIKSA' : document.getElementById('qToko').value.trim();
         const bPJ = document.getElementById('qMonthPJBtn').textContent.trim();
         const bUM = document.getElementById('qMonthUMBtn').textContent.trim();
         const now = new Date();
@@ -1228,6 +1237,8 @@
     let limPJ = STEP, limUM = STEP;
     function doSearch(keep) {
       if (keep !== true) limPJ = limUM = STEP;
+      const box = document.getElementById('qToko');
+      if (norm(box.value) === 'merah') { box.value = ''; setCek(true); }   /* kebiasaan lama tetap jalan */
       doSearchCore(); markLinked(); fitTables();
     }
     const moreRow = (side, shown, all, cols) => all > shown
@@ -1380,7 +1391,7 @@
     let expPJ = [], expUM = [];   /* data yang sedang tampil, dipakai untuk unduh Excel */
     function doSearchCore() {
       expPJ = []; expUM = [];
-      const q = norm(document.getElementById('qToko').value);
+      const q = cekMode ? '' : norm(document.getElementById('qToko').value);
       const monthPJs = [...pjMonthSel].sort();                       /* bulan tanggal faktur penjualan (boleh lebih dari satu) */
       const monthPJ = monthPJs.length ? monthPJs[monthPJs.length - 1] : '';   /* terbaru: petunjuk tahun */
       const monthUMs = [...umMonthSel].sort();
@@ -1414,7 +1425,7 @@
       };
 
       /* ketik "merah" = tampilkan semua faktur Uang Masuk (semua toko) yang tidak ada di Penjualan */
-      const modeMerah = cekMode || q === 'merah';
+      const modeMerah = cekMode;
       const semuaFkPJ = new Set(modeMerah ? pjRows.map(r => String(r['No. Faktur'] || '').trim().toUpperCase()) : []);
 
       const fkLebih = modeMerah ? fakturLebihBayar(umRows) : new Set();
@@ -1531,12 +1542,10 @@
           }
           if (!monthUMs.includes(mk)) return false;
         }
-        if (salesSel.size && !salesSel.has(skey(r.sales))) return false;
+        if (!modeMerah && salesSel.size && !salesSel.has(skey(r.sales))) return false;
         if (modeMerah) {
           const k = String(r.faktur || '').trim().toUpperCase();
-          if (!(fkLebih.has(k) || cekTanpaPJ(k, r.tglFaktur, semuaFkPJ) || cekBedaTanggal(k, r.tglFaktur, tglFkPJ))) return false;
-          /* kotak cari tetap bisa dipakai untuk menyaring hasil pemeriksaan */
-          return !q || q === 'merah' || norm([r.toko, r.alamat, r.faktur, r.sales].join(' ')).includes(q);
+          return fkLebih.has(k) || cekTanpaPJ(k, r.tglFaktur, semuaFkPJ) || cekBedaTanggal(k, r.tglFaktur, tglFkPJ);
         }
         if (!q) return true;
         if (nominal != null) {
@@ -1688,7 +1697,7 @@
       let o = null;
       try { o = JSON.parse(localStorage.getItem('cari_goto') || 'null'); localStorage.removeItem('cari_goto'); } catch (e) {}
       if (!o || !o.q || Date.now() - o.ts > 60000) return;
-      pjMonthSel.clear(); umMonthSel.clear();
+      setCek(false); pjMonthSel.clear(); umMonthSel.clear();
       renderUMMonths([...umMonthsSet].sort().reverse()); pjMulti.render([...pjMonthsSet].sort().reverse());
       document.getElementById('qToko').value = o.q;
       resetFilters();   // juga menjalankan pencarian
