@@ -230,6 +230,9 @@
     .modal .num { text-align: right; white-space: nowrap; }
     .btn-reset { align-self: flex-end; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--muted); font-size: 0.78rem; cursor: pointer; }
     .btn-reset:hover { border-color: var(--accent); color: var(--text); }
+    .btn-cek { border-color: #dc2626; color: #dc2626; font-weight: 700; }
+    .btn-cek:hover { border-color: #dc2626; color: #dc2626; }
+    .btn-cek.on, .btn-cek.on:hover { background: #dc2626; color: #fff; }
     #bodyPJ tr[data-fk] { cursor: pointer; }
     table.grid tr.pick td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
     @media (max-width: 700px) { table.grid tr.pick { outline: 2px solid var(--accent); } table.grid tr.pick td { box-shadow: none; } }
@@ -467,6 +470,7 @@
         <div class="msel big" id="qSales" title="Filter sales (bisa pilih lebih dari satu) — berlaku untuk Penjualan & Uang Masuk"><button type="button" class="msel-btn" id="qSalesBtn">Semua Sales</button><div class="msel-pop" id="qSalesPop"></div></div>
       </div>
       <button type="button" class="btn-reset" onclick="resetFilters()" title="Hapus filter kategori & sales">✕ Reset</button>
+      <button type="button" class="btn-reset btn-cek" id="btnCek" onclick="toggleCek()" aria-pressed="false" title="Tampilkan faktur Uang Masuk yang tidak ada di Penjualan, lebih bayar, atau beda tanggal faktur">⚠ Perlu Diperiksa</button>
       <div class="status-line" id="statusLine">
         <span><span class="dot warn" id="dotPJ"></span> Penjualan: memuat...</span>
         <span><span class="dot warn" id="dotUM"></span> Uang Masuk: memuat...</span>
@@ -1045,7 +1049,18 @@
     const renderUMMonths = keys => umMulti.render(keys);
     const catMulti = makeMonthMulti('qCat', x => x, 'Semua Kategori', false), salesMulti = makeMonthMulti('qSales', x => x, 'Semua Sales', false);
     const catSel = catMulti.sel, salesSel = salesMulti.sel;
-    function resetFilters() { document.getElementById('qPay').value = ''; catSel.clear(); salesSel.clear(); updateStatus(); doSearch(); }
+    /* tombol "Perlu Diperiksa": pengganti mengetik "merah" di kotak cari */
+    let cekMode = false;
+    function setCek(on) {
+      cekMode = on;
+      const b = document.getElementById('btnCek');
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+    }
+    function toggleCek() {
+      document.getElementById('qToko').value = '';
+      setCek(!cekMode); doSearch();
+    }
+    function resetFilters() { setCek(false); document.getElementById('qPay').value = ''; catSel.clear(); salesSel.clear(); updateStatus(); doSearch(); }
 
     /* tabel dibuat memanjang sampai dasar layar */
     function fitTables() {
@@ -1372,7 +1387,7 @@
       const monthUM = monthUMs.length ? monthUMs[monthUMs.length - 1] : ''; /* bulan terbaru dipakai sbg petunjuk tahun */   /* bulan tanggal uang masuk (bisa beda, mis. jual Agustus bayar September) */
 
       const pay = document.getElementById('qPay').value;   /* hanya menyaring Penjualan; Uang Masuk tetap semua */
-      if (!pay && !q && !monthPJ && !monthUM && !catSel.size && !salesSel.size) {
+      if (!cekMode && !pay && !q && !monthPJ && !monthUM && !catSel.size && !salesSel.size) {
         document.getElementById('hintBox').style.display = 'block';
         document.getElementById('panels').style.display = 'none';
         return;
@@ -1399,7 +1414,7 @@
       };
 
       /* ketik "merah" = tampilkan semua faktur Uang Masuk (semua toko) yang tidak ada di Penjualan */
-      const modeMerah = q === 'merah';
+      const modeMerah = cekMode || q === 'merah';
       const semuaFkPJ = new Set(modeMerah ? pjRows.map(r => String(r['No. Faktur'] || '').trim().toUpperCase()) : []);
 
       const fkLebih = modeMerah ? fakturLebihBayar(umRows) : new Set();
@@ -1519,7 +1534,9 @@
         if (salesSel.size && !salesSel.has(skey(r.sales))) return false;
         if (modeMerah) {
           const k = String(r.faktur || '').trim().toUpperCase();
-          return fkLebih.has(k) || cekTanpaPJ(k, r.tglFaktur, semuaFkPJ) || cekBedaTanggal(k, r.tglFaktur, tglFkPJ);
+          if (!(fkLebih.has(k) || cekTanpaPJ(k, r.tglFaktur, semuaFkPJ) || cekBedaTanggal(k, r.tglFaktur, tglFkPJ))) return false;
+          /* kotak cari tetap bisa dipakai untuk menyaring hasil pemeriksaan */
+          return !q || q === 'merah' || norm([r.toko, r.alamat, r.faktur, r.sales].join(' ')).includes(q);
         }
         if (!q) return true;
         if (nominal != null) {
