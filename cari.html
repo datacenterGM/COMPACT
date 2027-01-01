@@ -448,10 +448,15 @@
       .msel-btn { line-height: 20px; }
       .msel-pop { top: 26px; }
     }
-      #bodyUM tr.tanpa-pj td { background: #fecaca !important; color: #7f1d1d !important; }
-    #bodyUM tr.beda-tgl td { background: #fdba74 !important; color: #111 !important; }
-    #bodyUM tr.lebih-bayar td { background: #fecaca !important; color: #7f1d1d !important; }
-    #bodyUM tr.lebih-bayar td[data-label="Minyak"], #bodyUM tr.lebih-bayar td[data-label="Rupa"] { background: #fde047 !important; color: #111 !important; font-weight: 700; }
+      #bodyUM tr.tanpa-pj td, #bodyUM tr.lebih-bayar td { background: #fef0f0 !important; color: inherit !important; }
+    #bodyUM tr.beda-tgl td { background: #fff7ed !important; color: inherit !important; }
+    #bodyUM tr.lebih-bayar td[data-label="Minyak"], #bodyUM tr.lebih-bayar td[data-label="Rupa"] { background: #fef6c7 !important; font-weight: 700; }
+    /* garis tipis di kiri sebagai penanda jenis temuan */
+    #bodyUM tr.beda-tgl td:first-child { box-shadow: inset 3px 0 0 #fb923c; }
+    #bodyUM tr.tanpa-pj td:first-child, #bodyUM tr.lebih-bayar td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
+    html[data-theme="dark"] #bodyUM tr.tanpa-pj td, html[data-theme="dark"] #bodyUM tr.lebih-bayar td { background: rgba(239,68,68,.12) !important; }
+    html[data-theme="dark"] #bodyUM tr.beda-tgl td { background: rgba(249,115,22,.10) !important; }
+    html[data-theme="dark"] #bodyUM tr.lebih-bayar td[data-label="Minyak"], html[data-theme="dark"] #bodyUM tr.lebih-bayar td[data-label="Rupa"] { background: rgba(250,204,21,.18) !important; }
   </style>
   <script>
     (function () {
