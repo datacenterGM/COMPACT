@@ -449,6 +449,8 @@
       .msel-pop { top: 26px; }
     }
       #bodyUM td.ada-selisih { background: #fde047 !important; color: #111 !important; font-weight: 700; }
+    #bodyUM tr.beda-nilai td[data-label="Tagihan"] { background: #ede9fe !important; color: #5b21b6 !important; font-weight: 700; }
+    html[data-theme="dark"] #bodyUM tr.beda-nilai td[data-label="Tagihan"] { background: rgba(139,92,246,.25) !important; color: #c4b5fd !important; }
     /* hanya kolom yang bermasalah yang diberi warna, bukan satu baris */
     #bodyUM tr.beda-tgl td[data-label="Tgl Faktur"] { background: #ffedd5 !important; color: #9a3412 !important; font-weight: 700; }
     #bodyUM tr.tanpa-pj td[data-label="No. Faktur"] { background: #fee2e2 !important; color: #991b1b !important; font-weight: 700; }
@@ -1311,8 +1313,9 @@
          Faktur dari bulan yang data penjualannya belum dimuat tidak ditandai. */
       const semuaPJ = new Set(pjRows.map(r => up(r['No. Faktur'])));
       const lebih = fakturLebihBayar(umRows);
-      const tglPJ = tanggalPJ();
+      const tglPJ = tanggalPJ(), nilai = nilaiPJ();
       um.forEach(t => {
+        t.classList.toggle('beda-nilai', cekBedaNilai(fk(t), t.dataset.tag, nilai));
         const bedaTgl = cekBedaTanggal(fk(t), t.dataset.tglf, tglPJ);
         t.classList.toggle('beda-tgl', bedaTgl);
         const lebihBayar = lebih.has(fk(t));
@@ -1409,9 +1412,16 @@
     }
 
     /* kolom Analisa (hanya di tampilan Perlu Diperiksa): jelaskan temuan tiap faktur */
+    /* nilai faktur di Penjualan (jumlah semua item) untuk dibandingkan dengan Tagihan di UM */
+    function nilaiPJ() {
+      return new Map(pjRows.map(r => [String(r['No. Faktur'] || '').trim().toUpperCase(), Number(r._totalFaktur) || 0]).filter(x => x[0]));
+    }
+    function cekBedaNilai(k, tagihan, nilai) {
+      return Number(tagihan) > 0 && nilai.has(k) && Math.abs(Number(tagihan) - nilai.get(k)) >= 2;   // toleransi pembulatan
+    }
     function buatAnalisa() {
       const up = v => String(v || '').trim().toUpperCase();
-      const pj = new Map(), um = new Map(), tglPJ = tanggalPJ(), lebih = fakturLebihBayar(umRows);
+      const pj = new Map(), um = new Map(), nilai = nilaiPJ(), tglPJ = tanggalPJ(), lebih = fakturLebihBayar(umRows);
       const semuaPJ = new Set(pjRows.map(r => up(r['No. Faktur'])));
       pjRows.forEach(r => {
         const k = up(r['No. Faktur']); if (!k) return;
@@ -1446,6 +1456,10 @@
           hasil.push(t);
         }
         if (a && r.section !== 'DROPPING' && !sameStore(r.toko, a.nama)) hasil.push('Nama di Penjualan: ' + a.nama + ', cek No. Faktur');
+        if (nilai.has(k)) {
+          const v = nilai.get(k), d = (Number(r.tagihan) || 0) - v;
+          hasil.unshift('Nilai Penjualan ' + fmt(v) + (cekBedaNilai(k, r.tagihan, nilai) ? ', Tagihan UM beda ' + (d > 0 ? '+' : '−') + fmt(Math.abs(d)) : ''));
+        }
         return hasil.join('; ');
       };
     }
@@ -1491,6 +1505,7 @@
       const semuaFkPJ = new Set(modeMerah ? pjRows.map(r => String(r['No. Faktur'] || '').trim().toUpperCase()) : []);
 
       const fkLebih = modeMerah ? fakturLebihBayar(umRows) : new Set();
+      const nilaiFkPJ = modeMerah ? nilaiPJ() : new Map();
 
       const tglFkPJ = modeMerah ? tanggalPJ() : new Map();
 
@@ -1607,7 +1622,7 @@
         if (!modeMerah && salesSel.size && !salesSel.has(skey(r.sales))) return false;
         if (modeMerah) {
           const k = String(r.faktur || '').trim().toUpperCase();
-          return fkLebih.has(k) || cekTanpaPJ(k, r.tglFaktur, semuaFkPJ) || cekBedaTanggal(k, r.tglFaktur, tglFkPJ);
+          return fkLebih.has(k) || cekTanpaPJ(k, r.tglFaktur, semuaFkPJ) || cekBedaTanggal(k, r.tglFaktur, tglFkPJ) || cekBedaNilai(k, r.tagihan, nilaiFkPJ);
         }
         if (!q) return true;
         if (nominal != null) {
