@@ -730,6 +730,7 @@
         </label>
         <button type="button" id="btnTipis" class="btn-tipis only-lengkap" title="Tampilkan hanya produk Fitri dengan margin di bawah 2%">Fitri Margin Tipis</button>
         <button type="button" id="btnMix" class="btn-mix only-lengkap" style="display:none" title="Faktur yang berisi produk Fitri dan Rupa-Rupa sekaligus (anomali)">⚠ Faktur Campur (<span id="mixCnt">0</span>)</button>
+        <button type="button" id="btnExcel" class="btn-tipis only-lengkap" title="Simpan data yang sedang tampil (ikut semua filter) ke Excel" onclick="saveExcel()">⬇ Excel</button>
         <div class="menu-wrap">
           <button class="menu-btn" id="menuBtn" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1620,6 +1621,42 @@
         if (k && !fi.has(k)) fi.set(k, i);
       }
       st.firstIdx = fi;
+    }
+
+    /* Simpan ke Excel: semua baris (semua halaman) yang lolos filter bulan/tanggal/sales/bayar/produk/pencarian.
+       Baris batal tidak ikut, sama seperti hitungan TOTAL di layar. */
+    function saveExcel() {
+      applyFilter('lengkap');
+      const rows = tabState.lengkap.filtered.filter(r => !batalMap[fkey(r)] && !r._pair);
+      if (!rows.length) { alert('Tidak ada data untuk disimpan pada filter ini.'); return; }
+      const head = ['Tanggal', 'No. Faktur', 'Produk', 'Jumlah', 'Satuan', 'Discount', 'Harga Jual', 'Total', 'Total Faktur', 'Sales', 'Customer', 'Alamat', 'Pembayaran', 'Margin', '% Margin', 'Harga Beli', 'Harga Jual Setelah Disc', 'Kd Customer'];
+      const serial = t => {   // dd/mm/yy -> tanggal asli Excel
+        const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/);
+        return m ? (Date.UTC(m[3].length === 2 ? 2000 + +m[3] : +m[3], m[2] - 1, +m[1]) - Date.UTC(1899, 11, 30)) / 864e5 : (t || '');
+      };
+      const seen = new Set();
+      let sTotal = 0, sFaktur = 0, sMargin = 0;
+      const data = rows.map(r => {
+        const k = fkey(r), pertama = !k || !seen.has(k); seen.add(k);
+        const total = Number(r.Total) || 0, disc = Number(r.Discount) || 0, jual = Number(r['Harga Jual']) || 0, beli = Number(r['Harga Beli']) || 0;
+        const margin = total - beli * (Number(r.Jumlah) || 0), tf = pertama ? (k ? (invTotals.get(k) || 0) : total) : '';
+        sTotal += total; sMargin += margin; if (pertama) sFaktur += Number(tf) || 0;
+        return [serial(r.Tanggal), r['No. Faktur'] || '', r.Produk || '', Number(r.Jumlah) || 0, r.Satuan || '', disc || '', jual, total, tf,
+          r.Sales || '', r.Customer || '', r.Alamat || '', r.Pembayaran || '', margin, total ? margin / total : '', beli, disc ? jual - disc : '', r['Kd Customer'] || ''];
+      });
+      data.push(['TOTAL', '', '', '', '', '', '', sTotal, sFaktur, '', '', '', '', sMargin, sTotal ? sMargin / sTotal : '', '', '', '']);
+      const ws = XLSX.utils.aoa_to_sheet([head, ...data]);
+      for (let i = 1; i <= data.length; i++) {
+        for (let c = 0; c < head.length; c++) {
+          const cell = ws[XLSX.utils.encode_cell({ r: i, c })];
+          if (cell && cell.t === 'n') cell.z = c === 0 ? 'dd/mm/yyyy' : c === 14 ? '0.0%' : '#,##0';
+        }
+      }
+      ws['!cols'] = [11, 16, 28, 8, 7, 9, 11, 12, 13, 10, 26, 24, 11, 11, 9, 11, 12, 14].map(wch => ({ wch }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Penjualan');
+      const periode = dateFrom ? dateFrom : monthFilter ? monthSel.options[monthSel.selectedIndex].text.replace(/\s*\(.*\)/, '') : 'Semua-Bulan';
+      XLSX.writeFile(wb, 'PJ_' + periode.trim().replace(/[^\w-]+/g, '-') + '.xlsx');
     }
 
     // Filter khusus tab Data Lengkap
