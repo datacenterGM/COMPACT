@@ -1383,6 +1383,7 @@
     }
 
     /* nomor faktur yang total bayarnya (semua baris UM) melebihi tagihan */
+    const TOLERANSI = 100;   /* selisih di bawah Rp100 dianggap pembulatan */
     function fakturLebihBayar(list) {
       const per = new Map();
       list.forEach(r => {
@@ -1392,7 +1393,7 @@
         x.bayar += (Number(r.mCash) || 0) + (Number(r.mTf) || 0) + (Number(r.rCash) || 0) + (Number(r.rTf) || 0);
         per.set(k, x);
       });
-      return new Set([...per].filter(([, x]) => x.tagihan > 0 && Math.round(x.bayar - x.tagihan) > 0).map(([k]) => k));
+      return new Set([...per].filter(([, x]) => x.tagihan > 0 && Math.round(x.bayar - x.tagihan) >= TOLERANSI).map(([k]) => k));
     }
 
     /* tanggal lengkap -> YYYYMMDD; tanpa tahun / kosong -> '' */
@@ -1419,16 +1420,24 @@
       return new Map(pjRows.map(r => [String(r['No. Faktur'] || '').trim().toUpperCase(), Number(r._totalFaktur) || 0]).filter(x => x[0]));
     }
     /* Tagihan dianggap benar bila sama dengan nilai faktur, atau sama dengan SISA-nya setelah dikurangi pembayaran (cicilan) */
-    function cekBedaNilai(k, tagihan, nilai) {
-      const t = Number(tagihan) || 0;
-      if (!(t > 0) || !nilai.has(k)) return false;
+    /* semua kemungkinan sisa tagihan: nilai faktur dikurangi pembayaran yang ada (semua bulan) */
+    function daftarSisa(k, nilai) {
       let sisa = [nilai.get(k)];
       umRows.forEach(r => {
         if (String(r.faktur || '').trim().toUpperCase() !== k || sisa.length > 512) return;
         const b = (Number(r.mCash) || 0) + (Number(r.mTf) || 0) + (Number(r.rCash) || 0) + (Number(r.rTf) || 0);
         if (b) sisa = [...new Set(sisa.concat(sisa.map(v => v - b)))];
       });
-      return !sisa.some(v => Math.abs(t - v) < 2);   // toleransi pembulatan
+      return sisa;
+    }
+    /* selisih Tagihan terhadap nilai faktur / sisa cicilan yang paling dekat */
+    function selisihNilai(k, t, nilai) {
+      return daftarSisa(k, nilai).filter(v => v > 0).map(v => t - v).reduce((a, b) => Math.abs(b) < Math.abs(a) ? b : a);
+    }
+    function cekBedaNilai(k, tagihan, nilai) {
+      const t = Number(tagihan) || 0;
+      if (!(t > 0) || !nilai.has(k) || !(nilai.get(k) > 0)) return false;
+      return Math.abs(selisihNilai(k, t, nilai)) >= TOLERANSI;
     }
     function buatAnalisa() {
       const up = v => String(v || '').trim().toUpperCase();
@@ -1468,9 +1477,10 @@
         }
         if (a && r.section !== 'DROPPING' && !sameStore(r.toko, a.nama)) hasil.push('Nama di Penjualan: ' + a.nama + ', cek No. Faktur');
         if (nilai.has(k)) {
-          const v = nilai.get(k), d = (Number(r.tagihan) || 0) - v;
+          const v = nilai.get(k), t = Number(r.tagihan) || 0;
           const salah = cekBedaNilai(k, r.tagihan, nilai);
-          hasil.unshift('Nilai Penjualan ' + fmt(v) + (salah ? ', Tagihan UM beda ' + (d > 0 ? '+' : '−') + fmt(Math.abs(d)) : (Math.abs(d) >= 2 ? ', Tagihan = sisa cicilan' : '')));
+          const d = salah ? selisihNilai(k, t, nilai) : t - v;
+          hasil.unshift('Nilai Penjualan ' + fmt(v) + (salah ? ', Tagihan UM beda ' + (d > 0 ? '+' : '−') + fmt(Math.abs(d)) : (Math.abs(d) >= TOLERANSI ? ', Tagihan = sisa cicilan' : '')));
         }
         return hasil.join('; ');
       };
