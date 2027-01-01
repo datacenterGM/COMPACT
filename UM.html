@@ -4931,7 +4931,7 @@ function tagihanUnik(rows) {
     // supaya otomatis diterapkan ulang bila file Excel bulan itu di-upload ulang.
     let _rinRows = [];
     let _korX = null;
-    const KOR_F = [['faktur', 'No. faktur'], ['toko', 'Nama toko'], ['alamat', 'Alamat'], ['sales', 'Sales'], ['ket', 'Keterangan (Ket)'], ['section', 'Bagian (Section)']];
+    const KOR_F = [['faktur', 'No. faktur'], ['toko', 'Nama toko'], ['alamat', 'Alamat'], ['sales', 'Sales'], ['ket', 'Keterangan (Ket)'], ['section', 'Bagian (Section)'], ['tglFaktur', 'Tgl faktur']];
     const KOR_SEC = [['PIUTANG', 'Piutang Tempo'], ['DROPPING', 'Cash Dropping']];
     function korSecLbl(v) { const o = KOR_SEC.find(z => z[0] === v); return o ? o[1] : (v || '—'); }
     const KOR_AMT = ['tagihan', 'mCash', 'mTf', 'rCash', 'rTf'];
@@ -4955,7 +4955,7 @@ function tagihanUnik(rows) {
     }
     async function korLoadDB() { try { const v = await idbGet('koreksi'); return (v && v.items && typeof v.items === 'object') ? v : { v: 1, items: {} }; } catch (e) { return { v: 1, items: {} }; } }
     async function korSaveDB(db) { await idbSet('koreksi', db); }
-    function korPick(x, fields) { const o = {}; fields.forEach(f => { o[f] = (f === 'faktur' || f === 'toko' || f === 'alamat' || f === 'sales' || f === 'ket' || f === 'section') ? String(x[f] == null ? '' : x[f]) : (+x[f] || 0); }); return o; }
+    function korPick(x, fields) { const o = {}; fields.forEach(f => { o[f] = (f === 'faktur' || f === 'toko' || f === 'alamat' || f === 'sales' || f === 'ket' || f === 'section' || f === 'tglFaktur') ? String(x[f] == null ? '' : x[f]) : (+x[f] || 0); }); return o; }
     async function applyKoreksi(mk) {
       const db = await korLoadDB(); let n = 0;
       const items = Object.values(db.items).filter(it => it.mk === mk);
@@ -5004,6 +5004,7 @@ function tagihanUnik(rows) {
         '<div class="kor-ro"><div><span>Tanggal laporan</span>' + esc(x.tgl) + '</div><div><span>Section</span>' + (x.section === 'PIUTANG' ? 'Piutang' : 'Dropping') + '</div><div><span>Tgl faktur</span>' + esc(x.tglFaktur || '—') + '</div>' +
         '</div>' +
         '<div class="kor-grid">' +
+          '<div><label for="kTglF">Tgl faktur (hari/bulan/tahun)</label><input class="kor-in" id="kTglF" value="' + esc(x.tglFaktur || '') + '" placeholder="25/11/2026" autocomplete="off"></div>' +
           '<div><label for="kFaktur">No. faktur</label><input class="kor-in" id="kFaktur" value="' + esc(x.faktur) + '"></div>' +
           '<div><label for="kToko">Nama toko</label><input class="kor-in" id="kToko" value="' + esc(x.toko) + '"></div>' +
           '<div><label for="kAlamat">Alamat</label><input class="kor-in" id="kAlamat" value="' + esc(x.alamat) + '"></div>' +
@@ -5058,7 +5059,13 @@ function tagihanUnik(rows) {
       const x = _korX; if (!x) return;
       const loc = korFind(x); if (!loc) { toast('Baris tidak ditemukan', 'error'); return; }
       const gv = id => (document.getElementById(id).value || '').trim();
-      const nv = { faktur: gv('kFaktur'), toko: gv('kToko'), alamat: gv('kAlamat'), sales: gv('kSales'), ket: gv('kKet'), section: gv('kSection') || x.section };
+      const nv = { faktur: gv('kFaktur'), toko: gv('kToko'), alamat: gv('kAlamat'), sales: gv('kSales'), ket: gv('kKet'), section: gv('kSection') || x.section, tglFaktur: gv('kTglF') };
+      if (nv.tglFaktur !== String(x.tglFaktur || '') && nv.tglFaktur) {   // hanya diperiksa bila diubah
+        const m = nv.tglFaktur.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4}|\d{2})$/);
+        const y = m ? +(m[3].length === 2 ? '20' + m[3] : m[3]) : 0, t = m ? new Date(y, m[2] - 1, +m[1]) : null;
+        if (!m || y < 2000 || t.getMonth() !== m[2] - 1 || t.getDate() !== +m[1]) { toast('Tgl faktur tidak valid. Contoh: 25/11/2026', 'error'); return; }
+        nv.tglFaktur = m[1].padStart(2, '0') + '/' + m[2].padStart(2, '0') + '/' + y;
+      }
       if (!nv.faktur) { toast('No. faktur tidak boleh kosong', 'error'); return; }
       const na = {};
       for (const f of KOR_AMT) {
@@ -5077,6 +5084,7 @@ function tagihanUnik(rows) {
       if (!kor.origAmt) kor.origAmt = korPick(x, KOR_AMT);   // nominal asli dari Excel (kunci pencocokan saat upload ulang)
       const amtKey = kor.origAmt;
       if (kor.orig.ket === undefined) kor.orig.ket = prev.ket;
+      if (kor.orig.tglFaktur === undefined) kor.orig.tglFaktur = prev.tglFaktur;
       if (kor.orig.section === undefined) kor.orig.section = prev.section;   // koreksi lama → section asli = section saat ini (belum pernah pindah)   // koreksi lama (sebelum fitur Ket) → simpan Ket asli
       kor.hist = kor.hist.concat([{ at: Date.now(), note, ch }]);
       const day = korDayOf(x);
