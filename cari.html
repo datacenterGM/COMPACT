@@ -451,6 +451,7 @@
       #bodyUM td.ada-selisih { background: #fde047 !important; color: #111 !important; font-weight: 700; }
     #bodyUM tr.beda-nilai td[data-label="Tagihan"] { background: #ede9fe !important; color: #5b21b6 !important; font-weight: 700; }
     html[data-theme="dark"] #bodyUM tr.beda-nilai td[data-label="Tagihan"] { background: rgba(139,92,246,.25) !important; color: #c4b5fd !important; }
+    #panels.cek #bodyUM td[data-label="No. Faktur"] { cursor: pointer; text-decoration: underline; }
     /* hanya kolom yang bermasalah yang diberi warna, bukan satu baris */
     #bodyUM tr.beda-tgl td[data-label="Tgl Faktur"] { background: #ffedd5 !important; color: #9a3412 !important; font-weight: 700; }
     #bodyUM tr.tanpa-pj td[data-label="No. Faktur"] { background: #fee2e2 !important; color: #991b1b !important; font-weight: 700; }
@@ -1071,10 +1072,11 @@
     function setCek(on) {
       if (on === cekMode) return;
       cekMode = on;
-      /* temuan mulai dari semua bulan; pilihan bulan semula dikembalikan saat keluar */
+      /* temuan mulai dari bulan terbaru; pilihan bulan semula dikembalikan saat keluar */
       if (on) bulanSebelumCek = [...umMonthSel];
       umMonthSel.clear();
       if (!on) bulanSebelumCek.forEach(m => umMonthSel.add(m));
+      else { const terbaru = [...umMonthsSet].sort().pop(); if (terbaru) umMonthSel.add(terbaru); }
       renderUMMonths([...umMonthsSet].sort().reverse());
       const btn = document.getElementById('btnCek');
       btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', String(on));
@@ -1416,8 +1418,17 @@
     function nilaiPJ() {
       return new Map(pjRows.map(r => [String(r['No. Faktur'] || '').trim().toUpperCase(), Number(r._totalFaktur) || 0]).filter(x => x[0]));
     }
+    /* Tagihan dianggap benar bila sama dengan nilai faktur, atau sama dengan SISA-nya setelah dikurangi pembayaran (cicilan) */
     function cekBedaNilai(k, tagihan, nilai) {
-      return Number(tagihan) > 0 && nilai.has(k) && Math.abs(Number(tagihan) - nilai.get(k)) >= 2;   // toleransi pembulatan
+      const t = Number(tagihan) || 0;
+      if (!(t > 0) || !nilai.has(k)) return false;
+      let sisa = [nilai.get(k)];
+      umRows.forEach(r => {
+        if (String(r.faktur || '').trim().toUpperCase() !== k || sisa.length > 512) return;
+        const b = (Number(r.mCash) || 0) + (Number(r.mTf) || 0) + (Number(r.rCash) || 0) + (Number(r.rTf) || 0);
+        if (b) sisa = [...new Set(sisa.concat(sisa.map(v => v - b)))];
+      });
+      return !sisa.some(v => Math.abs(t - v) < 2);   // toleransi pembulatan
     }
     function buatAnalisa() {
       const up = v => String(v || '').trim().toUpperCase();
@@ -1458,7 +1469,8 @@
         if (a && r.section !== 'DROPPING' && !sameStore(r.toko, a.nama)) hasil.push('Nama di Penjualan: ' + a.nama + ', cek No. Faktur');
         if (nilai.has(k)) {
           const v = nilai.get(k), d = (Number(r.tagihan) || 0) - v;
-          hasil.unshift('Nilai Penjualan ' + fmt(v) + (cekBedaNilai(k, r.tagihan, nilai) ? ', Tagihan UM beda ' + (d > 0 ? '+' : '−') + fmt(Math.abs(d)) : ''));
+          const salah = cekBedaNilai(k, r.tagihan, nilai);
+          hasil.unshift('Nilai Penjualan ' + fmt(v) + (salah ? ', Tagihan UM beda ' + (d > 0 ? '+' : '−') + fmt(Math.abs(d)) : (Math.abs(d) >= 2 ? ', Tagihan = sisa cicilan' : '')));
         }
         return hasil.join('; ');
       };
@@ -1758,10 +1770,17 @@
       const c = e.target.closest('td.pcell'); if (!c) return;
       openFaktur(c.parentElement.dataset.ik);
     });
+    function cariFaktur(q) {
+      setCek(false); pjMonthSel.clear(); umMonthSel.clear();
+      renderUMMonths([...umMonthsSet].sort().reverse()); pjMulti.render([...pjMonthsSet].sort().reverse());
+      document.getElementById('qToko').value = q;
+      resetFilters();   // juga menjalankan pencarian
+    }
     /* klik baris Uang Masuk -> buka tab UM, sub tab Rincian Harian, langsung ke baris yang sama */
     document.getElementById('bodyUM').addEventListener('click', e => {
       if (e.target.closest('a, button, input, select')) return;
       const tr = e.target.closest('tr[data-fk]'); if (!tr) return;
+      if (cekMode && tr.dataset.fk && e.target.closest('td[data-label="No. Faktur"]')) { cariFaktur(tr.dataset.fk); return; }
       const o = { faktur: tr.dataset.fk || '', toko: tr.dataset.toko || '', sec: tr.dataset.sec || '', tgl: tr.dataset.tgl || '',
                   mk: tr.dataset.mk || '', tag: Number(tr.dataset.tag) || 0, q: tr.dataset.fk || tr.dataset.toko || '', ts: Date.now() };
       try { localStorage.setItem('um_goto', JSON.stringify(o)); } catch (x) {}
