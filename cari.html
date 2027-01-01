@@ -277,10 +277,10 @@
     /* faktur cocok tapi nama toko di Uang Masuk beda dengan Penjualan = kemungkinan salah ketik di UM */
     tr.total-row td.beda { background: #fde047 !important; }       /* total Tagihan beda dengan total bayar */
     html[data-theme="dark"] tr.total-row td.beda { background: #713f12 !important; }
-    tr.nol-bayar td { background: #fef9c3 !important; }          /* Minyak & Rupa sama-sama 0 */
-    html[data-theme="dark"] tr.nol-bayar td { background: rgba(250,204,21,.18) !important; }
-    tr.mismatch td { background: rgba(244,114,182,.30) !important; }
-    tr.mismatch:hover td { background: rgba(244,114,182,.42) !important; }
+    tr.nol-bayar td[data-label="Minyak"], tr.nol-bayar td[data-label="Rupa"] { background: #fef9c3 !important; }          /* Minyak & Rupa sama-sama 0 */
+    html[data-theme="dark"] tr.nol-bayar td[data-label="Minyak"], html[data-theme="dark"] tr.nol-bayar td[data-label="Rupa"] { background: rgba(250,204,21,.18) !important; }
+    tr.mismatch td[data-label="Nama Toko"] { background: rgba(244,114,182,.30) !important; }
+    tr.mismatch:hover td[data-label="Nama Toko"] { background: rgba(244,114,182,.42) !important; }
     /* No. Faktur di Data Penjualan yang masih TITIP (belum lunas) */
     #bodyPJ tr td.fk.fk-titip { background: #fef08a !important; }
     html[data-theme="dark"] #bodyPJ tr td.fk.fk-titip { background: rgba(250,204,21,.28) !important; }
@@ -448,15 +448,13 @@
       .msel-btn { line-height: 20px; }
       .msel-pop { top: 26px; }
     }
-      #bodyUM tr.tanpa-pj td, #bodyUM tr.lebih-bayar td { background: #fef0f0 !important; color: inherit !important; }
-    #bodyUM tr.beda-tgl td { background: #fff7ed !important; color: inherit !important; }
-    #bodyUM tr.lebih-bayar td[data-label="Minyak"], #bodyUM tr.lebih-bayar td[data-label="Rupa"] { background: #fef6c7 !important; font-weight: 700; }
-    /* garis tipis di kiri sebagai penanda jenis temuan */
-    #bodyUM tr.beda-tgl td:first-child { box-shadow: inset 3px 0 0 #fb923c; }
-    #bodyUM tr.tanpa-pj td:first-child, #bodyUM tr.lebih-bayar td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
-    html[data-theme="dark"] #bodyUM tr.tanpa-pj td, html[data-theme="dark"] #bodyUM tr.lebih-bayar td { background: rgba(239,68,68,.12) !important; }
-    html[data-theme="dark"] #bodyUM tr.beda-tgl td { background: rgba(249,115,22,.10) !important; }
-    html[data-theme="dark"] #bodyUM tr.lebih-bayar td[data-label="Minyak"], html[data-theme="dark"] #bodyUM tr.lebih-bayar td[data-label="Rupa"] { background: rgba(250,204,21,.18) !important; }
+      /* hanya kolom yang bermasalah yang diberi warna, bukan satu baris */
+    #bodyUM tr.beda-tgl td[data-label="Tgl Faktur"] { background: #ffedd5 !important; color: #9a3412 !important; font-weight: 700; }
+    #bodyUM tr.tanpa-pj td[data-label="No. Faktur"] { background: #fee2e2 !important; color: #991b1b !important; font-weight: 700; }
+    #bodyUM tr.lebih-bayar td[data-label="Tagihan"], #bodyUM tr.lebih-bayar td[data-label="Minyak"], #bodyUM tr.lebih-bayar td[data-label="Rupa"] { background: #fee2e2 !important; color: #991b1b !important; font-weight: 700; }
+    html[data-theme="dark"] #bodyUM tr.beda-tgl td[data-label="Tgl Faktur"] { background: rgba(249,115,22,.22) !important; color: #fdba74 !important; }
+    html[data-theme="dark"] #bodyUM tr.tanpa-pj td[data-label="No. Faktur"] { background: rgba(239,68,68,.22) !important; color: #fca5a5 !important; }
+    html[data-theme="dark"] #bodyUM tr.lebih-bayar td[data-label="Tagihan"], html[data-theme="dark"] #bodyUM tr.lebih-bayar td[data-label="Minyak"], html[data-theme="dark"] #bodyUM tr.lebih-bayar td[data-label="Rupa"] { background: rgba(239,68,68,.22) !important; color: #fca5a5 !important; }
   </style>
   <script>
     (function () {
