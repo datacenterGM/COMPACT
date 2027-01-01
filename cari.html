@@ -448,7 +448,8 @@
       .msel-btn { line-height: 20px; }
       .msel-pop { top: 26px; }
     }
-      /* hanya kolom yang bermasalah yang diberi warna, bukan satu baris */
+      #bodyUM td.ada-selisih { background: #fde047 !important; color: #111 !important; font-weight: 700; }
+    /* hanya kolom yang bermasalah yang diberi warna, bukan satu baris */
     #bodyUM tr.beda-tgl td[data-label="Tgl Faktur"] { background: #ffedd5 !important; color: #9a3412 !important; font-weight: 700; }
     #bodyUM tr.tanpa-pj td[data-label="No. Faktur"] { background: #fee2e2 !important; color: #991b1b !important; font-weight: 700; }
     #bodyUM tr.lebih-bayar td[data-label="Tagihan"], #bodyUM tr.lebih-bayar td[data-label="Minyak"], #bodyUM tr.lebih-bayar td[data-label="Rupa"] { background: #fee2e2 !important; color: #991b1b !important; font-weight: 700; }
@@ -1253,6 +1254,7 @@
     /* baris ditampilkan bertahap supaya tidak macet; total & Excel tetap menghitung SEMUA data */
     const STEP = 200;
     let limPJ = STEP, limUM = STEP;
+    let hanyaSelisih = false;   // tampilkan hanya faktur yang bayarnya beda dengan tagihan
     function doSearch(keep) {
       if (keep !== true) limPJ = limUM = STEP;
       const box = document.getElementById('qToko');
@@ -1625,6 +1627,38 @@
         return String(a.faktur || '').localeCompare(String(b.faktur || ''));
       });
 
+      /* selisih per faktur = total bayar (Minyak + Rupa) - tagihan, sama dengan cara baris TOTAL dihitung */
+      const kunci = (r, i) => String(r.faktur || '').trim().toUpperCase() || '#' + i;
+      const perFk = new Map();
+      umHit.forEach((r, i) => {
+        const k = kunci(r, i), x = perFk.get(k) || { tag: 0, bayar: 0, n: 0 };
+        x.tag = Math.max(x.tag, Number(r.tagihan) || 0);
+        x.bayar += (Number(r.mCash) || 0) + (Number(r.mTf) || 0) + (Number(r.rCash) || 0) + (Number(r.rTf) || 0);
+        x.n++; perFk.set(k, x);
+      });
+      const selisih = new Map();
+      perFk.forEach((x, k) => { const d = Math.round(x.bayar - x.tag); if (d) selisih.set(k, { d, n: x.n }); });
+      if (!selisih.size) hanyaSelisih = false;
+      if (hanyaSelisih) { const pilih = umHit.filter((r, i) => selisih.has(kunci(r, i))); umHit.length = 0; pilih.forEach(r => umHit.push(r)); }
+      /* kolom Selisih hanya muncul bila ada selisih */
+      const tabelUM = document.querySelector('.panel.um table');
+      tabelUM.querySelectorAll('.col-sel').forEach(x => x.remove());
+      if (selisih.size) {
+        const c = document.createElement('col'); c.className = 'col-sel'; c.style.width = '72px';
+        const cg = tabelUM.querySelector('colgroup'); cg.insertBefore(c, cg.children[9] || null);
+        const th = document.createElement('th'); th.className = 'col-sel'; th.textContent = 'Selisih';
+        const hr = tabelUM.querySelector('thead tr'); hr.insertBefore(th, hr.children[9] || null);
+      }
+      const tambahKol = selisih.size ? 1 : 0, sudah = new Set();
+      const teksSel = d => (d > 0 ? '+' : d < 0 ? '−' : '') + fmt(Math.abs(d));
+      const selSel = (r, i) => {
+        if (!selisih.size) return '';
+        const k = kunci(r, i), s = selisih.get(k);
+        if (!s) return '<td class="num" data-label="Selisih"></td>';
+        if (sudah.has(k)) return '<td class="num" data-label="Selisih" title="Faktur yang sama, selisih sudah ditulis di atas">↑ sama</td>';
+        sudah.add(k);
+        return `<td class="num ada-selisih" data-label="Selisih" title="${s.d > 0 ? 'Bayar lebih' : 'Bayar kurang'}${s.n > 1 ? ' (gabungan ' + s.n + ' baris faktur ini)' : ''}">${teksSel(s.d)}</td>`;
+      };
       const analisa = modeMerah ? buatAnalisa() : null;
       expUM = umHit.map(r => ({
         analisa: analisa ? analisa(r) : '',
@@ -1657,10 +1691,11 @@
             <td data-label="Alamat">${esc(r.alamat)}</td>
             <td class="num" data-label="Minyak" title="Cash: ${fmt(r.mCash)} · TF: ${fmt(r.mTf)}">${(r.mCash == null && r.mTf == null) ? '—' : fmt((r.mCash || 0) + (r.mTf || 0))}</td>
             <td class="num" data-label="Rupa" title="Cash: ${fmt(r.rCash)} · TF: ${fmt(r.rTf)}">${(r.rCash == null && r.rTf == null) ? '—' : fmt((r.rCash || 0) + (r.rTf || 0))}</td>
+            ${selSel(r, i)}
             <td class="center" data-label="Section">${esc(sec)}</td>${analisa ? `<td data-label="Analisa" style="white-space:normal">${esc(expUM[i].analisa)}</td>` : ''}
           </tr>`;
         }).join('');
-        html += moreRow('um', Math.min(limUM, umHit.length), umHit.length, analisa ? 11 : 10);
+        html += moreRow('um', Math.min(limUM, umHit.length), umHit.length, (analisa ? 11 : 10) + tambahKol);
         const beda = ringkas.total !== smc + smt + src + srt ? ' beda' : '';
         html += `<tr class="total-row">
           <td colspan="3">TOTAL (${ringkas.jumlah} faktur)</td>
@@ -1668,8 +1703,10 @@
           <td colspan="3"></td>
           <td class="num${beda}" data-label="Minyak">${fmt(smc + smt)}</td>
           <td class="num${src + srt ? beda : ''}" data-label="Rupa">${fmt(src + srt)}</td>
+          ${selisih.size ? `<td class="num beda" data-label="Selisih">${teksSel([...selisih.values()].reduce((t, x) => t + x.d, 0) || 0)}</td>` : ''}
           <td></td>${analisa ? '<td></td>' : ''}
         </tr>`;
+        if (selisih.size) html += `<tr class="total-row"><td colspan="${(analisa ? 11 : 10) + tambahKol}"><button type="button" class="btn-reset" onclick="event.stopPropagation(); hanyaSelisih = !hanyaSelisih; doSearch()">${hanyaSelisih ? 'Tampilkan semua faktur' : 'Lihat ' + selisih.size + ' faktur yang selisih saja'}</button></td></tr>`;
         bodyUM.innerHTML = html;
         metaUM.textContent = `${ringkas.jumlah.toLocaleString('id-ID')} faktur`;
       }
